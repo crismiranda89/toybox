@@ -18,6 +18,9 @@
   .tb-lang { background: #ffffff26; }
   /* a static lab bench along the bottom (no idle motion: cheap for the TV GPU) */
   .bench { position: absolute; left: 0; bottom: 0; width: 100%; height: 150px; pointer-events: none; }
+  /* the lab things: one tidy 300x160 cluster in the bottom-left corner (same size and place as the landing's toys) */
+  .props { position: absolute; left: 36px; bottom: 10px; width: 300px; height: 160px; pointer-events: none; }
+  body[data-rows="3"] .props { display: none; }
   .t-cards { background: linear-gradient(180deg, #ffb347, #f07a1a); }
   .t-letters { background: linear-gradient(180deg, #4fd1ff, #1f86e0); }
   .t-paint { background: linear-gradient(180deg, #ff7fb8, #e0408a); }
@@ -35,29 +38,32 @@
 <svg class="bench" viewBox="0 0 1920 150" preserveAspectRatio="none" aria-hidden="true">
   <rect x="0" y="96" width="1920" height="54" fill="#3a2a8a"/>
   <rect x="0" y="86" width="1920" height="14" fill="#6b54d6"/>
-  <!-- a few lab things standing on the bench -->
-  <g transform="translate(120 0)">
+</svg>
+
+<svg class="props" viewBox="0 0 300 160" aria-hidden="true">
+  <ellipse cx="150" cy="150" rx="140" ry="9" fill="#0003"/>
+  <g transform="translate(4 52)">
     <path d="M30 20 h24 v20 l22 40 q4 8 -6 8 h-56 q-10 0 -6 -8 l22 -40z" fill="#ffffff22" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
     <path d="M14 66 h56 l8 14 q3 8 -6 8 h-60 q-9 0 -6 -8z" fill="#3ff0c0"/>
   </g>
-  <g transform="translate(250 22)">
+  <g transform="translate(96 78)">
     <rect x="0" y="0" width="22" height="64" rx="10" fill="#ffffff22" stroke="#fff" stroke-width="4"/>
     <rect x="3" y="30" width="16" height="32" rx="7" fill="#ff7fb8"/>
-    <rect x="36" y="14" width="22" height="50" rx="10" fill="#ffffff22" stroke="#fff" stroke-width="4"/>
-    <rect x="39" y="36" width="16" height="26" rx="7" fill="#ffd23f"/>
+    <rect x="34" y="14" width="22" height="50" rx="10" fill="#ffffff22" stroke="#fff" stroke-width="4"/>
+    <rect x="37" y="36" width="16" height="26" rx="7" fill="#ffd23f"/>
   </g>
-  <g transform="translate(1640 10)">
-    <circle cx="60" cy="40" r="34" fill="#4fd1ff" stroke="#fff" stroke-width="4"/>
-    <path d="M30 40 q30 -18 60 0 M60 6 q-16 34 0 68" stroke="#29c46b" stroke-width="8" fill="none"/>
-    <rect x="52" y="74" width="16" height="10" fill="#fff"/>
+  <g transform="translate(168 90)"><rect x="0" y="0" width="80" height="54" rx="8" fill="#ffb347" stroke="#fff" stroke-width="4"/><rect x="10" y="10" width="60" height="8" rx="4" fill="#fff"/></g>
+  <g transform="translate(168 0)">
+    <circle cx="60" cy="48" r="34" fill="#4fd1ff" stroke="#fff" stroke-width="4"/>
+    <path d="M30 48 q30 -18 60 0 M60 14 q-16 34 0 68" stroke="#29c46b" stroke-width="8" fill="none"/>
+    <rect x="52" y="82" width="16" height="8" fill="#fff"/>
   </g>
-  <g transform="translate(1520 30)"><rect x="0" y="0" width="80" height="56" rx="8" fill="#ffb347" stroke="#fff" stroke-width="4"/><rect x="10" y="10" width="60" height="8" rx="4" fill="#fff"/></g>
 </svg>
 
 <!-- the shelf comes first in the page so the first arrow press lands on the first game -->
 <div class="shelf" id="shelf" data-floor="930">
   <!-- Animal Cards: magic wand opens an animal card -->
-  <div class="tile t-cards" data-dwell="700" data-href="../games/animal-cards/index.html" data-say-pt="Cartas de Animais" data-say-en="Animal Cards">
+  <div class="tile t-cards" data-dwell="700" data-href="../games/animal-cards/index.html" data-say-pt="Cartas dos Animais" data-say-en="Animal Cards">
     <div class="art"><svg viewBox="0 0 200 200" aria-hidden="true">
       <rect x="34" y="34" width="110" height="146" rx="16" fill="#fff" stroke="#ffe14d" stroke-width="6" transform="rotate(-8 89 107)"/>
       <g transform="rotate(-8 89 107)">
@@ -77,7 +83,7 @@
       </g>
       <g fill="#fff"><circle class="tw" cx="150" cy="30" r="5"/><circle class="tw d2" cx="190" cy="110" r="4"/><circle class="tw d1" cx="24" cy="30" r="4"/></g>
     </svg></div>
-    <div class="cap"><div class="label" data-pt="Animais" data-en="Animals"></div></div>
+    <div class="cap"><div class="label" data-pt="Cartas dos Animais" data-en="Animal Cards"></div></div>
   </div>
   <!-- Letter Paint: colour the first letter of the animal -->
   <div class="tile t-letters" data-dwell="700" data-href="../games/letter-paint/index.html" data-say-pt="Pintar Letras" data-say-en="Letter Paint">
@@ -92,7 +98,7 @@
       </g></g>
       <g fill="#fff"><circle class="tw" cx="40" cy="30" r="5"/><circle class="tw d2" cx="176" cy="40" r="4"/></g>
     </svg></div>
-    <div class="cap"><div class="label" data-pt="Letras" data-en="Letters"></div></div>
+    <div class="cap"><div class="label" data-pt="Pintar Letras" data-en="Letter Paint"></div></div>
   </div>
   <!-- Magic Paint: free painting on the TV -->
   <div class="tile t-paint" data-dwell="700" data-href="../games/paint/index.html" data-say-pt="Pintura Mágica" data-say-en="Magic Paint">
@@ -108,7 +114,7 @@
       </g></g>
       <path class="tw" d="M24 176 q30 -20 60 0 t60 0" stroke="#ffe14d" stroke-width="8" fill="none" stroke-linecap="round"/>
     </svg></div>
-    <div class="cap"><div class="label" data-pt="Pintar" data-en="Paint"></div></div>
+    <div class="cap"><div class="label" data-pt="Pintura Mágica" data-en="Magic Paint"></div></div>
   </div>
 </div>
 

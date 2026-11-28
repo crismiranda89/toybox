@@ -16,10 +16,15 @@
   // Shrink one-line labels until they fit their box (TV fonts differ from the Mac's).
   function fit() {
     document.querySelectorAll('.tile .label, .tile .sub, .fit').forEach(el => {
-      el.style.fontSize = '';
+      el.style.fontSize = ''; el.classList.remove('two');
       let fs = parseFloat(getComputedStyle(el).fontSize);
-      const min = el.matches('.shelf .tile .label') ? 26 : 20;   // kids' tile names never get tiny
+      const kid = el.matches('.shelf .tile .label'), min = kid ? 26 : 20;   // kids' tile names never get tiny
       while (el.scrollWidth > el.clientWidth + 1 && fs > min) { fs -= 2; el.style.fontSize = fs + 'px'; }
+      if (kid && el.scrollWidth > el.clientWidth + 1) {
+        // still too long: two lines at 27px (shrinking a little more only if a single word is very long)
+        el.style.fontSize = ''; el.classList.add('two'); fs = parseFloat(getComputedStyle(el).fontSize);
+        while ((el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && fs > 22) { fs -= 1; el.style.fontSize = fs + 'px'; }
+      }
     });
   }
   addEventListener('load', fit);
@@ -35,12 +40,18 @@
     const rows = Math.ceil(n / 6), cols = Math.ceil(n / rows);
     const floor = +(shelf.dataset.floor || 984);
     const blockH = rows * TH + (rows - 1) * GY + PLANK;
-    const top = Math.max(TOP + 20, Math.round((TOP + floor - blockH) / 2));
+    // the block's centre sits at 45% of the free space (a touch above the middle: it feels placed, not floating)
+    const top = Math.max(TOP + 44, Math.round(TOP + (floor - TOP) * 0.45 - blockH / 2));
     shelf.style.width = (cols * TW + (cols - 1) * GX) + 'px';
     shelf.style.top = top + 'px';
     let pl = document.querySelector('.planks');
     if (!pl) { pl = document.createElement('div'); pl.className = 'planks'; pl.setAttribute('aria-hidden', 'true'); shelf.parentNode.insertBefore(pl, shelf); }
     pl.innerHTML = '';
+    const wallW = cols * TW + (cols - 1) * GX + 2 * PAD + 48;
+    const wall = document.createElement('div'); wall.className = 'wall';
+    wall.style.width = wallW + 'px'; wall.style.left = Math.round((innerWidth - wallW) / 2) + 'px';
+    wall.style.top = (top - 34) + 'px'; wall.style.height = (blockH + 34 + 30) + 'px';
+    pl.appendChild(wall);
     for (let r = 0; r < rows; r++) {
       const inRow = Math.min(cols, n - r * cols), w = inRow * TW + (inRow - 1) * GX + 2 * PAD;
       const p = document.createElement('div'); p.className = 'plank';

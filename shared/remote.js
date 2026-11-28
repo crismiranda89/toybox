@@ -153,7 +153,8 @@
       [...s.childNodes].forEach((r, i) => {
         r.setAttribute('x', sw / 2); r.setAttribute('y', sw / 2); r.setAttribute('width', rw); r.setAttribute('height', rh);
         r.setAttribute('rx', rx); r.setAttribute('ry', rx); r.setAttribute('stroke-width', i ? sw : sw + 4);
-        r.setAttribute('stroke', i ? '#ffe14d' : '#2b2350');   // yellow on a dark under-stroke: reads on light and dark tiles r.setAttribute('stroke-linecap', 'round');
+        r.setAttribute('stroke', i ? '#ffe14d' : '#2b2350');   // yellow on a dark under-stroke: reads on light and dark tiles
+        r.setAttribute('stroke-linecap', 'round');
         r.style.strokeDasharray = s._len + ' ' + (s._len + 20);
       });
       s._w = w; s._h = h; s._q = -1;
@@ -165,11 +166,39 @@
   }
   T.edge = edge; T.edgeP = edgeP;
 
+  // ---- 'almost there' + a soft rising tone while the ring runs ----
+  // At 80% of the dwell the target gets .tb-press (pages style a tiny squash). On the hubs' tiles and the shared
+  // Home / PT-EN buttons a very quiet tone rises with the ring, so he hears that something is about to happen;
+  // it stops the moment he moves off (nothing chosen) and the choose beep follows when the ring closes.
+  let pressEl = null, tone = null;
+  const TONE_SEL = '[data-edge], .tb-home, .tb-seg, [data-tone]';
+  function press(el) { if (pressEl === el) return; if (pressEl) pressEl.classList.remove('tb-press'); pressEl = el; if (el) el.classList.add('tb-press'); }
+  function toneStop() {
+    if (!tone) return;
+    try { const n = T._ac.currentTime; tone.g.gain.cancelScheduledValues(n); tone.g.gain.setValueAtTime(tone.g.gain.value, n); tone.g.gain.exponentialRampToValueAtTime(0.0001, n + 0.08); tone.o.stop(n + 0.1); } catch (e) { }
+    tone = null;
+  }
+  function toneStart(el, msLeft) {
+    toneStop();
+    try {
+      const ac = T._ac; if (!ac || ac.state !== 'running') return;   // never wake audio just for this
+      const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime, d = Math.max(0.1, msLeft / 1000);
+      o.type = 'triangle'; o.frequency.setValueAtTime(392, n); o.frequency.linearRampToValueAtTime(740, n + d);
+      g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.035, n + 0.08);
+      o.connect(g).connect(ac.destination); o.start(n); o.stop(n + d + 0.05);
+      tone = { o, g, el, s: start };
+    } catch (e) { tone = null; }
+  }
   (function tick(now) {
     if (cur && cur.hasAttribute('data-no-dwell')) start = now;   // a gated target's dwell only counts once it is allowed
-    if (armed && cur && !done && cur.isConnected && cur.offsetParent !== null && !cur.hasAttribute('data-no-dwell')) {
+    const live = armed && cur && !done && cur.isConnected && cur.offsetParent !== null && !cur.hasAttribute('data-no-dwell');
+    if (tone && (!live || tone.el !== cur || tone.s !== start)) toneStop();
+    if (!live || now - start < (+(cur && cur.dataset.dwell) || DWELL_MS) * 0.8) press(null);
+    if (live) {
       const ms = +(cur.dataset.dwell || DWELL_MS) || DWELL_MS;
       const p = Math.max(0, Math.min(1, (now - start) / ms));
+      if (p >= 0.8 && p < 1) press(cur);
+      if (!tone && now - start > GRACE && p < 0.9 && cur.matches(TONE_SEL)) toneStart(cur, ms - (now - start));
       if (cur._tbUse === undefined || cur._tbUseW !== cur.offsetWidth) { cur._tbUseW = cur.offsetWidth; cur._tbUse = usesEdge(cur); }
       if (cur._tbUse) { ring.style.display = 'none'; mine = true; edge(cur, edgeP(now - start, ms)); }
       else {
@@ -177,7 +206,7 @@
         // the pointer ring also waits out the grace time, so passing over things never flickers
         ring.style.display = now - start > GRACE ? 'block' : 'none'; ring.firstChild.firstChild.style.strokeDashoffset = 113 * (1 - p);
       }
-      if (p >= 1) { done = true; ring.style.display = 'none'; if (mine) { mine = false; edge(null); } choose(cur); }
+      if (p >= 1) { done = true; ring.style.display = 'none'; if (mine) { mine = false; edge(null); } toneStop(); press(null); choose(cur); }
     } else { ring.style.display = 'none'; if (mine) { mine = false; edge(null); } }
     requestAnimationFrame(tick);
   })(performance.now());
@@ -197,8 +226,10 @@
 
   // ---- shared header bits (shared/toybox.css): Home label, PT/EN pill ----
   function ui() {
+    // the tab title follows the language too: <meta name="tb-title" data-pt="…" data-en="…">
+    const tt = document.querySelector('meta[name="tb-title"]'); if (tt) document.title = T.lang === 'pt' ? tt.dataset.pt : tt.dataset.en;
     document.querySelectorAll('.tb-label[data-tb-pt]').forEach(el => { el.textContent = T.lang === 'pt' ? el.dataset.tbPt : el.dataset.tbEn; });
-    document.querySelectorAll('.tb-lang [data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === T.lang));
+    document.querySelectorAll('.tb-lang [data-lang]').forEach(b => { b.classList.toggle('on', b.dataset.lang === T.lang); b.classList.toggle('tb-on', b.dataset.lang === T.lang); });
   }
   function uiInit() {
     ui();

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1920">
 <title>Pintura Mágica</title>
+<meta name="tb-title" data-pt="Pintura Mágica" data-en="Magic Paint">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../../shared/toybox.css">
 <style>
-  /* canvas keeps its 1396x852 pixels (saves stay valid) and is drawn scaled to 1288x786 under the 120px header */
-  :root { --sc: .92254; }
+  /* canvas keeps its 1396x852 pixels (saves stay valid) and is drawn scaled to 1252x764 under the 120px header */
+  :root { --sc: .89671; }   /* 764/852: canvas 1252x764 at (334,136), a 24px+ safe margin all round */
   #ttl { color: #fff; text-shadow: 0 4px 0 #0004; }
-  :root { --bar: #2b2350; --tile: #3d3270; --tile2: #4d4090; --sel: #ffe14d; --ink: #fff; --paint: #e53935; }
+  :root { --bar: #2b2350; --tile: #4b3f8f; --tile2: #4d4090; --sel: #ffe14d; --ink: #fff; --paint: #e53935; }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #1d1838; color: var(--ink);
     font-family: "Toybox Round", "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
@@ -18,20 +19,22 @@
     align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 30px; text-align: center; line-height: 1.05; }
   .tile .ic { font-size: 74px; line-height: 1; display: flex; align-items: center; justify-content: center; }
   .ic svg { width: 86px; height: 86px; display: block; }
-  .tile.sel { box-shadow: inset 0 0 0 9px var(--sel); }
+  /* toolbar buttons: a lighter plum with a soft white rim (the selected one wears the shared .tb-on ring + check) */
+  .tile:not(.sw) { border: 4px solid #ffffff33; }
   /* canvas area */
-  #stage { position: absolute; left: 316px; top: 136px; width: 1396px; height: 852px; border-radius: 24px; overflow: hidden;
+  #stage { position: absolute; left: 334px; top: 136px; width: 1396px; height: 852px; border-radius: 24px; overflow: hidden;
     transform: scale(var(--sc)); transform-origin: 0 0;
     background: #fff; cursor: none; }
   #stage canvas, #stage svg.art { position: absolute; left: 0; top: 0; width: 1396px; height: 852px; }
   #stage svg.art { pointer-events: none; }
   /* lift strips next to the toolbars: the pen lifts here. Soft stripes + a dashed line in the paint colour */
-  .edge { position: absolute; pointer-events: none; opacity: .5; transition: opacity .3s;
-    background: repeating-linear-gradient(45deg, #7a6cc933 0 14px, transparent 14px 28px); }
-  #stage.pd .edge { opacity: .95; }
-  .edge.l { left: 0; top: 0; width: 70px; height: 852px; border-right: 5px dashed var(--paint); }
-  .edge.r { right: 0; top: 0; width: 70px; height: 852px; border-left: 5px dashed var(--paint); }
-  .edge.b { left: 70px; bottom: 0; width: 1256px; height: 60px; border-top: 5px dashed var(--paint); }
+  /* softer now: faint 15% stripes + a thin dashed line (soft purple: white dashes would vanish on the white page) */
+  .edge { position: absolute; pointer-events: none; opacity: .7; transition: opacity .3s;
+    background: repeating-linear-gradient(45deg, #7a6cc926 0 14px, transparent 14px 28px); }
+  #stage.pd .edge { opacity: 1; }
+  .edge.l { left: 0; top: 0; width: 70px; height: 852px; border-right: 3px dashed #7a6cc966; }
+  .edge.r { right: 0; top: 0; width: 70px; height: 852px; border-left: 3px dashed #7a6cc966; }
+  .edge.b { left: 70px; bottom: 0; width: 1256px; height: 60px; border-top: 3px dashed #7a6cc966; }
   /* left toolbar (Pen tile at the bottom, out of the way) */
   /* shared coral Home + PT/EN pill (shared/toybox.css), sized to the 234 px toolbar */
   /* the shared header: Home top-left, PT/EN top-right (both the standard size, shared/toybox.css), the
@@ -45,7 +48,7 @@
   #clear { left: 41px; top: 492px; width: 234px; height: 150px; gap: 0; }
   #clear .ic svg { width: 64px; height: 64px; }
   /* the Pen tile shows the STATE: green + pencil = painting is on; grey + hand = paused */
-  #pen { left: 41px; top: 660px; width: 234px; height: 262px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
+  #pen { left: 41px; top: 660px; width: 234px; height: 240px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
   #pen.locked { background: #6b5f88; box-shadow: none; }
   /* right toolbar */
   #brush { left: 1645px; top: 136px; width: 234px; height: 150px; gap: 2px; }
@@ -54,18 +57,18 @@
   .size canvas { width: 178px; height: 110px; display: block; }
   .size.off canvas { opacity: .35; }
   #s0 { top: 302px; } #s1 { top: 440px; } #s2 { top: 578px; }
-  #eraser { left: 1645px; top: 714px; width: 234px; height: 208px; gap: 2px; }
+  #eraser { left: 1645px; top: 714px; width: 234px; height: 186px; gap: 2px; }
   #eraser svg { width: 120px; height: 72px; }
   /* colour row: each swatch's hit area touches its neighbours (no dead gaps); the visible tile sits inside a transparent border */
-  #colors { position: absolute; left: 0; top: 930px; width: 1920px; height: 150px; }
-  .sw { top: 0; width: 191.4px; height: 150px; border-radius: 32px; border: 8px solid transparent; background-clip: padding-box !important; }
+  #colors { position: absolute; left: 40px; top: 920px; width: 1840px; height: 120px; }
+  .sw { top: 0; width: 184px; height: 120px; border-radius: 32px; border: 8px solid transparent; background-clip: padding-box !important; }
   #colors .sw.tb-hover, #colors .sw.tb-focus { outline-offset: -7px; }
-  .sw.sel { box-shadow: inset 0 0 0 8px var(--sel), inset 0 0 0 16px #fff; }   /* inset only: never under the neighbours */
-  .sw .say { position: absolute; left: 0; right: 0; bottom: 14px; font-size: 40px; color: #fff; opacity: 0; transition: opacity .2s;
+  .sw.tb-on::before { right: 2px; top: 2px; }   /* the shared selected look (inset ring: never under the neighbours) */
+  .sw .say { position: absolute; left: 0; right: 0; bottom: 14px; font-size: 30px; white-space: nowrap; color: #fff; opacity: 0; transition: opacity .2s;
     text-shadow: 0 3px 0 #000a, 0 0 6px #000; }
   .sw.said .say { opacity: 1; }
   /* "clear everything?" question, over the canvas: No is on the side he comes from, Yes far away */
-  #ask { position: absolute; left: 316px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 35;
+  #ask { position: absolute; left: 334px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 35;
     background: #1d1838e6; display: none; }
   #ask.show { display: block; }
   #ask .q { position: absolute; left: 0; right: 0; top: 70px; text-align: center; font-size: 76px; font-weight: 900; color: #fff; }
@@ -78,7 +81,7 @@
   #no canvas { display: block; width: 270px; height: 165px; border-radius: 16px; box-shadow: 0 0 0 6px #fff; background: #fff; }
   #no .keep span { position: absolute; right: -34px; top: -34px; } #no .keep svg { width: 84px; height: 84px; display: block; filter: drop-shadow(0 3px 0 #0006); }
   /* drawers */
-  .drawer { position: absolute; left: 316px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 30;
+  .drawer { position: absolute; left: 334px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 30;
     background: #2b2350f2; display: none; flex-wrap: wrap; align-content: center; justify-content: center; gap: 20px; padding: 20px; }
   .drawer.show { display: flex; }
   .drawer .tile { position: relative; width: 206px; height: 250px; font-size: 28px; }
@@ -117,7 +120,7 @@
   .conf { position: absolute; top: -30px; width: 22px; height: 30px; border-radius: 5px; pointer-events: none; z-index: 40;
     animation: fall 1.7s ease-in forwards; }
   @keyframes fall { to { transform: translate(var(--dx), 920px) rotate(var(--rot)); opacity: .2; } }
-  #cheer { position: absolute; left: 316px; top: 440px; width: 1288px; text-align: center; font-size: 110px; font-weight: 900;
+  #cheer { position: absolute; left: 334px; top: 440px; width: 1252px; text-align: center; font-size: 110px; font-weight: 900;
     color: #ffe14d; -webkit-text-stroke: 4px #2b2350; pointer-events: none; z-index: 41; display: none; }
   #cheer.show { display: block; animation: pop 1.6s ease-out forwards; }
   @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 20% { transform: scale(1.1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
@@ -227,7 +230,7 @@ const RAINBOW_CSS = 'linear-gradient(135deg,#e53935,#fb8c00,#fdd835,#43a047,#1e8
 const colorsEl = $('colors');
 COLORS.forEach((k, i) => {
   const d = document.createElement('div');
-  d.className = 'tile sw'; d.dataset.dwell = ''; d.style.left = (3 + i * 191.4) + 'px';
+  d.className = 'tile sw'; d.dataset.dwell = ''; d.style.left = (i * 184) + 'px';
   d.style.background = k.c === 'rainbow' ? RAINBOW_CSS : k.c;
   d.innerHTML = '<span class="say"></span>';
   d.addEventListener('choose', () => {
@@ -411,7 +414,7 @@ function note(ic, txt) {
 // When the pointer runs into a lift strip, the fast straight run that went there is dropped (it was a trip to the toolbar).
 const cv = $('cv'), ctx = cv.getContext('2d');
 const tail = $('tail'), tctx = tail.getContext('2d');
-const W = 1396, H = 852, OX = 316, OY = 136, SC = 786 / 852;   // canvas pixels -> screen: scale(SC) at (OX,OY)
+const W = 1396, H = 852, OX = 334, OY = 136, SC = 764 / 852;   // canvas pixels -> screen: scale(SC) at (OX,OY)
 const ZONE = { l: 70, r: 70, t: 0, b: 60 };      // pen lifts in these edge strips (next to the toolbars)
 const REST_MS = 750, REST_PX = 36;               // rest this long (within this radius, smoothed) to put the pen down
 const WET_MS = 2500;                              // newest part of the stroke stays "wet" (removable) this long
@@ -901,14 +904,14 @@ function drawPreviews() {
 // ---------------- UI refresh ----------------
 function refresh() {
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = T.t(L[el.dataset.t]));
-  BRUSHES.forEach((b, i) => { b.el.querySelector('.nm').textContent = T.t(b); b.el.classList.toggle('sel', i === st.brush); });
-  COLORS.forEach((k, i) => k.el.classList.toggle('sel', i === st.color && st.tool !== 'eraser'));
+  BRUSHES.forEach((b, i) => { b.el.querySelector('.nm').textContent = T.t(b); b.el.classList.toggle('tb-on', i === st.brush); });
+  COLORS.forEach((k, i) => k.el.classList.toggle('tb-on', i === st.color && st.tool !== 'eraser'));
   const isE = st.tool === 'eraser', col = COLORS[st.color].c, paintCss = col === 'rainbow' ? RAINBOW_CSS : col;
-  $('eraser').classList.toggle('sel', isE); $('brush').classList.toggle('sel', !isE);
+  $('eraser').classList.toggle('tb-on', isE);   // the Brush tile opens the drawer: it never looks 'selected' next to its size
   const b0 = BRUSHES[st.brush];
   $('brushIc').innerHTML = brushIcon(b0); $('brushNm').textContent = T.t(b0);
   document.documentElement.style.setProperty('--paint', isE ? '#9a8fd0' : (col === 'rainbow' ? '#8e24aa' : col));
-  document.querySelectorAll('.size').forEach((el, i) => el.classList.toggle('sel', i === st.size && !isBucket()));
+  document.querySelectorAll('.size').forEach((el, i) => el.classList.toggle('tb-on', i === st.size && !isBucket()));
   drawPreviews();
   // the Pen tile shows the current STATE (a non-reader reads the picture as "what is happening now"):
   // painting on -> green tile, pencil, "A pintar"; paused -> grey tile, hand, "Pausa". Choosing it flips it.

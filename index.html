@@ -31,7 +31,7 @@
   /* a floor along the bottom and a small toy pile on it, bottom-left: static (no idle motion);
      touch a toy and it wiggles with a little boop (just for fun, nothing opens) */
   .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; background: #ffffff26; border-top: 6px solid #ffffff40; pointer-events: none; }
-  .toys { position: absolute; left: 36px; bottom: 10px; width: 300px; height: 218px; pointer-events: none; }
+  .toys { position: absolute; left: 36px; bottom: 10px; width: 300px; height: 160px; pointer-events: none; }
   body[data-rows="3"] .toys { display: none; }   /* 13+ games: the shelf needs the floor */
   .toys .toy { pointer-events: visiblePainted; transform-box: fill-box; transform-origin: 50% 100%; }
   @keyframes toywig { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg) translateY(-14px); } 45% { transform: rotate(8deg) translateY(-6px); } 70% { transform: rotate(-4deg); } }
@@ -67,7 +67,7 @@
       <polygon class="tw d3" points="40,30 45,42 58,43 48,51 52,64 40,56 28,64 32,51 22,43 35,42" fill="#ffe14d"/>
       <polygon class="tw d1" points="166,40 169,48 177,48 171,53 173,61 166,56 159,61 161,53 155,48 163,48" fill="#ffe14d"/>
     </svg></div>
-    <div class="cap"><div class="label" data-pt="Laboratório" data-en="Wonder Lab"></div></div>
+    <div class="cap"><div class="label" data-pt="Laboratório Mágico" data-en="Wonder Lab"></div></div>
   </div>
   <!-- Pulse Rail Kids (forest + wand) -->
   <div class="tile t-kids" data-dwell="700" data-href="https://crismiranda89.github.io/tv-drums/pulserail-kids/?from=toybox">
@@ -114,7 +114,7 @@
       </g>
       <polygon class="tw" points="160,24 166,38 181,39 170,48 174,63 160,55 146,63 150,48 139,39 154,38" fill="#fff" stroke="#e86a00" stroke-width="3"/>
     </svg></div>
-    <div class="cap"><div class="label" data-pt="Aventura" data-en="Adventure"></div></div>
+    <div class="cap"><div class="label" data-pt="Aventura em Família" data-en="Family Adventure"></div></div>
   </div>
 </div>
 
@@ -141,7 +141,7 @@
 </div>
 
 <div class="floor" aria-hidden="true"></div>
-<svg class="toys" viewBox="0 0 440 320" aria-hidden="true">
+<svg class="toys" viewBox="-10 70 450 240" aria-hidden="true">
   <ellipse cx="220" cy="300" rx="210" ry="14" fill="#0002"/>
   <g transform="translate(-30 -60)">
   <g class="toy" data-boop="523"><rect x="40" y="250" width="110" height="110" rx="14" fill="#ff4f6d" stroke="#fff" stroke-width="6"/>

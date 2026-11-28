@@ -12,8 +12,8 @@
   const L = {
     title: { pt: 'Cartas dos Animais', en: 'Animal Cards' },
     more: { pt: 'Mais animais', en: 'More animals' },
-    hear: { pt: 'Ouvir outra vez', en: 'Hear again' },
-    write: { pt: 'Escrever', en: 'Write it' },
+    hear: { pt: 'Ouvir', en: 'Hear' },
+    write: { pt: 'Escrever', en: 'Write' },
     close: { pt: 'Fechar', en: 'Close' },
     yay: { pt: 'Boa!', en: 'Yay!' },
     hello: { pt: 'Escolhe um animal com a varinha mágica!', en: 'Pick an animal with the magic wand!' },
@@ -131,8 +131,13 @@
     // the meadow SVG is 'slice'-scaled to the window: map screen px to SVG units
     const k = 1920 / Math.max(innerWidth, innerHeight * 16 / 9), ox = (innerWidth * k - 1920) / 2, oy = (innerHeight * k - 1080) / 2;
     const X = x => x * k - ox, Y = y => y * k - oy;
-    sun.setAttribute('transform', `translate(${X(st.left + 60)} ${Y(st.top + 6)})`);
-    const gap0 = t.right + 30, gap1 = st.left - 20, w = gap1 - gap0, cx = X(gap0 + w / 2);
+    // the sun stands on its own in the gap between the progress pill and PT/EN (never behind the number)
+    const lg = document.querySelector('.tb-lang').getBoundingClientRect();
+    const sx = Math.min(lg.left - 120, Math.max(st.right + 130, 1350));
+    sun.setAttribute('transform', `translate(${X(sx)} ${Y(78)}) scale(.72)`);
+    // a cloud in the free gap left of the title (between Home and the wand icon), only if there is room
+    const t0 = $('title').querySelector('.wand-ico').getBoundingClientRect(), hm = $('home').getBoundingClientRect();
+    const gap0 = hm.right + 30, gap1 = t0.left - 20, w = gap1 - gap0, cx = X(gap0 + w / 2);
     clouds.innerHTML = w > 260 ? `<ellipse cx="${cx}" cy="${Y(150)}" rx="80" ry="30"/><ellipse cx="${cx + 45}" cy="${Y(130)}" rx="54" ry="34"/><ellipse cx="${cx - 50}" cy="${Y(140)}" rx="40" ry="24"/>` : '';
   }
   addEventListener('resize', placeSky);
@@ -190,11 +195,12 @@
     field.innerHTML = '';
     shown.forEach((a, i) => {
       const el = document.createElement('div');
-      el.className = 'tile animal' + (seen.has(a.id) ? ' seen' : '');
+      el.className = 'tile animal' + (seen.has(a.id) ? ' seen tb-on' : '');
+      el.style.setProperty('--c', a.color);
       el.dataset.dwell = '';
       el.dataset.id = a.id;
       el.style.animationDelay = (i * 0.05) + 's';
-      el.innerHTML = `<span class="pic">${a.emoji}</span><span class="nm"></span><span class="badge">${STAR}</span>`;
+      el.innerHTML = `<span class="pic">${animalPic(a)}</span><span class="nm"></span><span class="badge">${STAR}</span>`;
       el.addEventListener('choose', () => { if (!layer && !picking) pick(el, a); });
       field.appendChild(el);
     });
@@ -336,7 +342,7 @@
   }
   function fillCard(a) {
     const n = nameOf(a);
-    $('cardPic').innerHTML = `<span>${a.emoji}</span>`;
+    $('cardPic').innerHTML = `<span>${animalPic(a)}</span>`;
     $('cardPic').style.background = a.color;
     $('cardName').innerHTML = `<span class="first">${n[0]}</span>${n.slice(1)}`;
     $('cardFact').textContent = a[T.lang].fact;
@@ -362,7 +368,7 @@
     fillCard(a);
     const c = $('card'); c.style.animation = 'none';
     // grow out of the chosen tile (the card sits centred, 262 px from the top)
-    if (from) c.style.transformOrigin = `${from.left + from.width / 2 - (innerWidth - 1740) / 2}px ${from.top + from.height / 2 - 262}px`;
+    if (from) c.style.transformOrigin = `${from.left + from.width / 2 - (innerWidth - 1680) / 2}px ${from.top + from.height / 2 - 262}px`;
     else c.style.transformOrigin = '';
     void c.offsetWidth; c.style.animation = '';
     openLayer('card');
@@ -373,7 +379,7 @@
     sayTimer = setTimeout(sayCard, Math.max(500, ms + 150)); sayPending = true;
     if (isNew) {
       seen.add(a.id); saveSeen();
-      const el = field.querySelector(`.animal[data-id="${a.id}"]`); if (el) el.classList.add('seen');
+      const el = field.querySelector(`.animal[data-id="${a.id}"]`); if (el) el.classList.add('seen', 'tb-on');
       confetti();
       setTimeout(flySticker, 650);
     }
@@ -387,7 +393,7 @@
   }
   function flySticker() {
     if (layer !== 'card') return bumpCounter();   // card already closed: just count it
-    const from = $('cardPic').getBoundingClientRect(), to = $('stars').querySelector('.star').getBoundingClientRect();
+    const from = $('cardPic').getBoundingClientRect(), to = $('stars').querySelector('svg').getBoundingClientRect();
     const s = document.createElement('div');
     s.className = 'sticker'; s.innerHTML = STAR;
     const x0 = from.left + from.width * 0.85, y0 = from.top + from.height * 0.15;
@@ -409,7 +415,7 @@
   }
   function openTrophy() {
     if (layer) return;
-    $('trophyRow').innerHTML = A.map(a => `<span>${a.emoji}</span>`).join('');
+    $('trophyRow').innerHTML = A.map(a => `<span>${animalPic(a)}</span>`).join('');
     const c = $('trophyCard'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
     openLayer('trophy');
     confetti(); setTimeout(confetti, 900);
@@ -477,7 +483,7 @@
     if (!e.isTrusted) return;   // refreshDwell()'s synthetic nudge: the wand stays put
     const x = e.clientX, y = e.clientY;
     wand.style.display = 'block';
-    wand.style.transform = `translate(${x - 18}px, ${y - 18}px)`;
+    wand.style.transform = `translate(${x - 100}px, ${y - 100}px)`;   // the star tip is the pointer; the stick points up-left
     const now = performance.now();
     if (now - lastSpark > 45 && Math.hypot(x - sx, y - sy) > 14) {
       lastSpark = now; sx = x; sy = y;

@@ -8,9 +8,10 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .tile { position: relative; border-radius: 28px; display: flex; align-items: center; justify-content: center; transition: transform .18s ease; }
 [data-dwell].tb-hover:not([data-no-dwell]) { transform: translateY(-6px) scale(1.04); outline: none; }
 /* a tile asleep under a resting wand: a pulsing dashed ring says "move the wand" (opacity only: cheap on the TV GPU) */
-.tile.asleep::before { content: ''; position: absolute; inset: 10px; border: 7px dashed #fff; border-radius: 20px; pointer-events: none; animation: dashPulse 1s ease-in-out infinite alternate; z-index: 2; }
-.animal.asleep::before { border-color: #8a4dff; }
-@keyframes dashPulse { from { opacity: .25; } to { opacity: 1; } }
+/* (::after, so it never fights the shared 'selected' ::before badge) - a soft solid ring, not dashes */
+.tile.asleep::after { content: ''; position: absolute; inset: 10px; border: 6px solid #ffffffcc; border-radius: 20px; pointer-events: none; animation: dashPulse 1.2s ease-in-out infinite alternate; z-index: 2; }
+.animal.asleep::after { border-color: #2b235040; }
+@keyframes dashPulse { from { opacity: .2; } to { opacity: .9; } }
 /* ...and after a beat its picture/icon wiggles */
 .ctile.nudge svg, .home.nudge svg, .ctile.nudge .bigLetter, .tile.animal.nudge .pic { animation: nudge .9s ease-in-out infinite; }
 /* our own keyboard focus ring while a card is open (same look as remote.js) */
@@ -22,17 +23,12 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 /* Home is the shared coral button (shared/toybox.css). While a card is open it steps away: the card's own
    Fechar tile closes it (one Close, not two; Back on the remote also closes the card). */
 body.modal #home { display: none; }
-#title { gap: 12px; font-size: 56px; color: #5b2fb0; overflow: hidden; right: 520px; left: 260px;
+#title { gap: 12px; font-size: 56px; color: #5b2fb0; overflow: hidden; right: 260px; left: 260px;
   text-shadow: 3px 3px 0 #fff, -3px 3px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff, 0 6px 0 #fff; }
 #titleText { overflow: hidden; text-overflow: ellipsis; }
 .wand-ico { width: 64px; height: 64px; flex: none; }
-#stars { position: absolute; right: 280px; top: 16px; height: 96px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 48px; padding: 0 26px 14px 14px; font-size: 48px; font-weight: 900; color: #e08a00; box-shadow: 0 8px 0 #0002; flex: none; }
-#stars .star { width: 56px; height: 56px; display: block; }
-#stars.pop .star { animation: pop .6s ease; }
-#starTotal { font-size: 34px; color: #a0702a; }
-/* a filling bar under the number: progress a 4-year-old can see without reading "/16" */
-#starJar { position: absolute; left: 22px; right: 22px; bottom: 10px; height: 14px; border-radius: 8px; background: #f1e6cc; overflow: hidden; }
-#starFill { position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(90deg, #ffc21a, #ff8a00); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
+/* the found-animals pill sits straight after the title (shared/toybox.css .tb-prog, same as Letter Paint) */
+#stars { text-shadow: none; }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.6) rotate(20deg); } 100% { transform: scale(1); } }
 
 /* ---- animal field ---- */
@@ -47,8 +43,11 @@ body.modal #home { display: none; }
 .animal:nth-child(2n) .pic { animation-delay: -1.2s; }
 .animal:nth-child(3n) .pic { animation-delay: -2.1s; }
 .animal .nm { font-size: 34px; font-weight: 900; margin-top: 10px; white-space: nowrap; max-width: 216px; overflow: hidden; }
-.animal .badge { position: absolute; top: -12px; right: -12px; width: 56px; height: 56px; display: none; z-index: 7; }
-.animal.seen .badge { display: block; }
+/* a found animal wears the shared 'selected' look (white ring + green check, shared/toybox.css .tb-on)
+   on its own soft colour, so the ring shows */
+.animal.seen { background: var(--c, #fff6d6); }
+.animal .badge { display: none; }
+.animal .pic .apic, #cardPic .apic, #trophyRow .apic { width: 1em; height: 1em; display: block; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes popin { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .more { flex-direction: column; gap: 10px; background: linear-gradient(160deg, #ff6fb5, #a66bff 50%, #49b8ff); color: #fff; box-shadow: 0 8px 0 #0003; text-align: center; }
@@ -68,9 +67,9 @@ body.modal #sun, body.modal #clouds { display: none; }
 .layer { position: fixed; inset: 0; z-index: 5; background: #1b1440b3; display: flex; align-items: flex-start; justify-content: center; padding-top: 200px; perspective: 2000px; }
 .layer[hidden] { display: none; }
 /* the magic card: a strong edge in the animal's colour, a white rim and a gold inner line, a slight tilt */
-#card { --edge: #8a4dff; width: 1740px; height: 770px; border-radius: 60px; background: #fff; border: 20px solid var(--edge);
+#card { --edge: #8a4dff; width: 1680px; height: 770px; border-radius: 60px; background: #fff; border: 20px solid var(--edge);
   box-shadow: 0 0 0 10px #fff, inset 0 0 0 8px #ffd34d, 0 18px 0 8px #00000040; display: flex; flex-direction: column; padding: 26px 56px 36px; animation: flip .6s cubic-bezier(.2,.9,.3,1.2) both; }
-@keyframes flip { from { transform: rotateY(90deg) scale(.25); } to { transform: rotate(-.6deg); } }
+@keyframes flip { from { transform: rotateY(90deg) scale(.25); } to { transform: none; } }
 #trophyCard { --edge: #ffc21a; }
 @keyframes flipT { from { transform: rotateY(90deg) scale(.6); } to { transform: none; } }
 #cardFace { flex: 1; display: flex; align-items: center; gap: 50px; min-height: 0; }
@@ -83,16 +82,15 @@ body.modal #sun, body.modal #clouds { display: none; }
 #cardName { font-size: 160px; font-weight: 900; line-height: 1; color: #ff6f3c; letter-spacing: 4px; }
 #cardName .first { color: #8a4dff; }
 #cardFact { font-size: 62px; font-weight: 700; line-height: 1.2; margin-top: 40px; color: #2b2340; }
-#cardTiles { display: flex; gap: 56px; justify-content: center; height: 230px; flex: none; }
+#cardTiles { display: flex; gap: 40px; justify-content: center; height: 230px; flex: none; }
 .ctile { width: 500px; height: 230px; flex-direction: row; gap: 26px; color: #fff; box-shadow: 0 10px 0 #0003; }
 .ctile svg { width: 120px; height: 120px; flex: none; }
-.ctile .lbl { font-size: 58px; font-weight: 900; line-height: 1; }
-#lblHear { font-size: 54px; line-height: 1.02; }
+.ctile .lbl { font-size: 60px; font-weight: 900; line-height: 1; white-space: nowrap; }
 .ctile .bigLetter { font-size: 150px; font-weight: 900; line-height: 1; margin-right: -30px; }
 .ctile .pencil { width: 90px; height: 90px; margin-top: 60px; }
 #btnHear { background: #2fb5ff; }
-#btnWrite { background: #8a4dff; width: 540px; }
-#btnClose { background: #ff5a6e; width: 420px; }
+#btnWrite { background: #8a4dff; }
+#btnClose { background: #ff5a6e; }
 #btnYay { background: #39c46b; width: 460px; }
 
 /* trophy */
@@ -121,7 +119,7 @@ body.modal #sun, body.modal #clouds { display: none; }
 #card, #trophyCard { position: relative; z-index: 1; }
 /* while a layer is open the title steps back (it sat bright above the dark overlay) */
 #title { transition: opacity .3s; }
-body.modal #title { opacity: 0; }
+body.modal #title .wand-ico, body.modal #titleText { opacity: 0; transition: opacity .3s; }
 /* "More animals" resting under the wand: the dice wiggles to say "move me / wait" */
 .more.nudge .dice { animation: nudge .9s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg) scale(1.05); } 75% { transform: rotate(14deg) scale(1.05); } }
