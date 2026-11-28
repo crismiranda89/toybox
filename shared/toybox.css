@@ -1,0 +1,42 @@
+/* Toybox shared look: one font, one Home button, one PT/EN pill, one "choosing" cue.
+   Loaded by every page (hubs and games) so the whole Toybox feels like one toy.
+   Markup:
+     <div class="tb-home" id="home" data-dwell> HOUSE_SVG <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
+     <div class="tb-lang"><div class="tb-seg" data-dwell data-lang="pt"> FLAG <b>PT</b></div><div class="tb-seg" data-dwell data-lang="en"> FLAG <b>EN</b></div></div>
+   shared/remote.js fills the label, marks the active language (.on), switches language on choose,
+   and draws the dwell cue as a ring that runs around the button's own border (.tb-edge). */
+@font-face { font-family: "Toybox Round"; src: url("../assets/quicksand-bold.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+
+.tb-home, .tb-lang, .tb-seg { font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif; box-sizing: border-box; }
+
+/* ---- Home: coral, white house + word, same everywhere ---- */
+.tb-home { position: relative; width: 220px; height: 130px; border: 0; padding: 0 18px 0 14px; border-radius: 34px;
+  background: #ff7a59; color: #fff; box-shadow: 0 8px 0 #c4502f;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .15s ease; }
+.tb-home > svg { width: 72px; height: 72px; flex: none; display: block; }
+.tb-home .tb-label { font-size: 36px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 2px 0 #0003; }
+
+/* ---- PT / EN: one pill, two halves ---- */
+.tb-lang { position: relative; display: flex; gap: 6px; padding: 6px; border-radius: 36px; background: #2b235040; box-sizing: border-box; }
+.tb-seg { position: relative; width: 144px; height: 98px; border-radius: 30px; border: 0;
+  background: #d8ccff; color: #2b2350; display: flex; align-items: center; justify-content: center; gap: 10px;
+  transition: transform .15s ease; }
+.tb-seg > svg { width: 60px; height: 40px; border-radius: 6px; box-shadow: 0 0 0 3px #fff; flex: none; display: block; }
+.tb-seg b { font-size: 34px; font-weight: 900; line-height: 1; }
+.tb-seg.on { background: #fff; box-shadow: inset 0 0 0 6px #ffcc33; }
+
+/* hover / D-pad focus: a border INSIDE the button (nothing outside moves), a tiny lift */
+.tb-home[data-dwell].tb-hover, .tb-home[data-dwell].tb-focus,
+.tb-seg[data-dwell].tb-hover, .tb-seg[data-dwell].tb-focus { outline: none; transform: translateY(-4px); }
+.tb-home::after, .tb-seg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  border: 6px solid transparent; }
+.tb-home.tb-hover::after, .tb-seg.tb-hover::after { border-color: #ffffff73; }   /* soft: the running ring is the cue */
+.tb-home.tb-focus::after, .tb-seg.tb-focus::after { border: 6px dashed #ffe14d; }
+.tb-seg.on.tb-hover::after { border-color: #2b235040; }
+
+/* ---- the choosing cue: one ring that travels round the chosen thing's border ---- */
+.tb-edge { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+.tb-edge rect { fill: none; stroke-linecap: round; }
+.tb-edge .u { stroke: #2b235066; }
+.tb-edge .o { stroke: #fff; }

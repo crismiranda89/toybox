@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=1920">
 <title>Pintura Mágica</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
 <style>
   :root { --bar: #2b2350; --tile: #3d3270; --tile2: #4d4090; --sel: #ffe14d; --ink: #fff; --paint: #e53935; }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #1d1838; color: var(--ink);
-    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
   .tile { position: absolute; border-radius: 28px; background: var(--tile); display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 30px; text-align: center; line-height: 1.05; }
   .tile .ic { font-size: 74px; line-height: 1; display: flex; align-items: center; justify-content: center; }
@@ -28,11 +29,13 @@
   .edge.r { right: 0; top: 0; width: 70px; height: 852px; border-left: 5px dashed var(--paint); }
   .edge.b { left: 70px; bottom: 0; width: 1256px; height: 60px; border-top: 5px dashed var(--paint); }
   /* left toolbar (Pen tile at the bottom, out of the way) */
-  #home { left: 14px; top: 14px; width: 234px; height: 130px; background: #ff7a59; gap: 2px; }
-  #home .ic svg { width: 64px; height: 64px; }
-  #lang { left: 14px; top: 156px; width: 234px; height: 70px; font-size: 36px; flex-direction: row; gap: 0; border-radius: 20px; }
-  #lang b { padding: 0 12px; opacity: .45; } #lang b.on { opacity: 1; color: var(--sel); }
-  #undo { left: 14px; top: 238px; width: 234px; height: 180px; background: #2f7fd0; }
+  /* shared coral Home + PT/EN pill (shared/toybox.css), sized to the 234 px toolbar */
+  #home { position: absolute; left: 14px; top: 14px; width: 234px; }
+  #lang { position: absolute; left: 14px; top: 156px; width: 234px; background: #ffffff1f; }
+  #lang .tb-seg { width: 108px; height: 90px; gap: 6px; }
+  #lang .tb-seg > svg { width: 42px; height: 28px; border-radius: 4px; }
+  #lang .tb-seg b { font-size: 28px; }
+  #undo { left: 14px; top: 270px; width: 234px; height: 148px; background: #2f7fd0; gap: 0; }
   #undo.empty { opacity: .4; }
   #pages { left: 14px; top: 430px; width: 234px; height: 140px; gap: 2px; }
   #pages .ic svg { width: 76px; height: 76px; }
@@ -128,8 +131,11 @@
 
 <!-- the colour row comes first in the page so the D-pad's first arrow press lands on a colour, never on Home -->
 <div id="colors"></div>
-<div class="tile" id="home" data-dwell="1800"><span class="ic" data-i="home"></span><span data-t="home"></span></div>
-<div class="tile" id="lang" data-dwell><b data-l="pt">PT</b>|<b data-l="en">EN</b></div>
+<div class="tb-home" id="home" data-dwell="1100"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
+<div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1100" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1100" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
 <div class="tile" id="undo" data-dwell><span class="ic" data-i="undo"></span><span data-t="undo"></span></div>
 <div class="tile" id="pages" data-dwell><span class="ic" data-i="pictures"></span><span data-t="pages"></span></div>
 <div class="tile" id="clear" data-dwell="1500"><span class="ic" id="clearIc"></span><span id="clearTx"></span></div>
@@ -388,7 +394,6 @@ $('undo').addEventListener('choose', undo);
 const goHome = () => { leave(); location.href = '../../lab/index.html'; };
 $('home').addEventListener('choose', goHome);
 document.addEventListener('back', () => { if (drawerOpen) closeDrawers(); else if (askEl.classList.contains('show')) closeAsk(); else goHome(); });
-$('lang').addEventListener('choose', () => T.setLang(T.lang === 'pt' ? 'en' : 'pt'));
 document.addEventListener('langchange', refresh);
 $('pen').addEventListener('choose', () => { setLocked(!st.locked); });
 function setLocked(on) {
@@ -893,7 +898,6 @@ function drawPreviews() {
 // ---------------- UI refresh ----------------
 function refresh() {
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = T.t(L[el.dataset.t]));
-  document.querySelectorAll('#lang b').forEach(b => b.classList.toggle('on', b.dataset.l === T.lang));
   BRUSHES.forEach((b, i) => { b.el.querySelector('.nm').textContent = T.t(b); b.el.classList.toggle('sel', i === st.brush); });
   COLORS.forEach((k, i) => k.el.classList.toggle('sel', i === st.color && st.tool !== 'eraser'));
   const isE = st.tool === 'eraser', col = COLORS[st.color].c, paintCss = col === 'rainbow' ? RAINBOW_CSS : col;

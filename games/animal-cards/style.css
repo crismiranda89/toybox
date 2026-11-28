@@ -2,7 +2,7 @@
 /* the wand + the fat progress bar are our dwell cue; remote.js's white ring on top made the wand a magnifying glass */
 #tb-ring { display: none !important; }
 /* No web fonts (offline, no CDN): a heavy rounded-ish stack; webOS falls back to its own sans. */
-html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #7fd3ff; font-family: "Baloo 2", "Nunito", "Arial Rounded MT Bold", "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif; color: #2b2340; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #7fd3ff; font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif; color: #2b2340; user-select: none; -webkit-user-select: none; }
 #meadow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
 
 .tile { position: relative; border-radius: 36px; display: flex; align-items: center; justify-content: center; transition: transform .18s ease; }
@@ -22,42 +22,32 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .tile.charging { box-shadow: 0 0 0 10px #ffe14d, 0 12px 0 #0002 !important; }
 
 /* ---- top bar ---- */
-#bar { position: fixed; top: 0; left: 0; right: 0; height: 250px; z-index: 6; display: flex; align-items: center; gap: 30px; padding: 0 40px; pointer-events: none; }
+#bar { position: fixed; top: 0; left: 0; right: 0; height: 170px; z-index: 6; display: flex; align-items: center; gap: 30px; padding: 0 40px; pointer-events: none; }
 #bar > * { pointer-events: auto; }
-.home { width: 220px; height: 220px; background: #ff7a59; box-shadow: 0 10px 0 #c4502f; flex-direction: column; flex: none; }
-.home svg { width: 130px; height: 130px; }
+/* Home is the shared coral button (shared/toybox.css); while a card is open it becomes a red Close */
+.home { flex: none; }
 .home .ico-close, .home .lbl { display: none; }
-.home .lbl { font-size: 40px; font-weight: 900; color: #fff; line-height: 1; margin-top: -4px; }
-/* while a card is open the Home tile becomes the big Close tile */
-.home.asClose { background: #ff5a6e; box-shadow: 0 10px 0 #b8293a, 0 0 0 8px #fff; }
-.home.asClose .ico-home { display: none; }
-.home.asClose .ico-close { display: block; width: 110px; height: 110px; }
-/* just a big X: the card has its own labelled Close tile */
-.home.asClose .ico-close { width: 140px; height: 140px; }
-#title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 62px; font-weight: 900; color: #5b2fb0; white-space: nowrap; overflow: hidden;
+.home.asClose { background: #ff5a6e; box-shadow: 0 8px 0 #b8293a, 0 0 0 6px #fff; }
+.home.asClose .ico-home, .home.asClose .tb-label:not(.lbl) { display: none; }
+.home.asClose .ico-close { display: block; width: 64px; height: 64px; }
+.home.asClose .lbl { display: block; }
+#title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 58px; font-weight: 900; color: #5b2fb0; white-space: nowrap; overflow: hidden;
   text-shadow: 3px 3px 0 #fff, -3px 3px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff, 0 7px 0 #fff; }
 #titleText { overflow: hidden; text-overflow: ellipsis; }
 .wand-ico { width: 72px; height: 72px; flex: none; }
-#stars { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 60px; padding: 14px 34px 14px 20px; font-size: 76px; font-weight: 900; color: #e08a00; box-shadow: 0 8px 0 #0002; flex: none; }
-#stars .star { width: 90px; height: 90px; display: block; }
+#stars { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 60px; padding: 10px 30px 10px 18px; font-size: 60px; font-weight: 900; color: #e08a00; box-shadow: 0 8px 0 #0002; flex: none; }
+#stars .star { width: 70px; height: 70px; display: block; }
 #stars.pop .star { animation: pop .6s ease; }
-#starTotal { font-size: 52px; color: #a0702a; }
+#starTotal { font-size: 42px; color: #a0702a; }
 #stars { position: relative; padding-bottom: 30px; }
 /* a filling bar under the number: progress a 4-year-old can see without reading "/16" */
 #starJar { position: absolute; left: 26px; right: 26px; bottom: 12px; height: 16px; border-radius: 8px; background: #f1e6cc; overflow: hidden; }
 #starFill { position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(90deg, #ffc21a, #ff8a00); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.6) rotate(20deg); } 100% { transform: scale(1); } }
-#lang { display: flex; gap: 20px; flex: none; }
-/* solid white tiles (nothing shows through); only the flag + letters dim when not chosen */
-.langbtn { width: 220px; height: 220px; flex-direction: column; gap: 8px; background: #fff; box-shadow: 0 8px 0 #0002; }
-.langbtn svg, .langbtn b { opacity: .45; }
-.langbtn.on { box-shadow: 0 0 0 8px #ffe14d, 0 8px 0 #0002; }
-.langbtn.on svg, .langbtn.on b { opacity: 1; }
-.langbtn svg { width: 120px; height: 80px; border-radius: 10px; }
-.langbtn b { font-size: 54px; line-height: 1; }
+.tb-lang { flex: none; }
 
 /* ---- animal field ---- */
-#field { position: fixed; left: 40px; right: 40px; top: 270px; bottom: 30px; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr) 300px; grid-template-rows: 1fr 1fr; gap: 34px; }
+#field { position: fixed; left: 40px; right: 40px; top: 196px; bottom: 30px; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr) 300px; grid-template-rows: 1fr 1fr; gap: 34px; }
 /* fill-mode backwards: popin must not keep holding transform, or the hover grow is lost */
 .animal { background: #fffffff2; flex-direction: column; box-shadow: 0 12px 0 #0000001f; animation: popin .45s ease backwards; }
 /* only animals not found yet bob ("pick me!"); found ones rest: fewer moving layers for the TV GPU */
@@ -83,7 +73,7 @@ body.modal #sun, body.modal #clouds { display: none; }
 @keyframes hop { 0% { transform: scale(1.06); } 50% { transform: scale(1.22) translateY(-30px) rotate(-4deg); } 100% { transform: scale(1.15) translateY(-10px); } }
 
 /* ---- layers (card, trophy) ---- */
-.layer { position: fixed; inset: 0; z-index: 5; background: #1b1440b3; display: flex; align-items: flex-start; justify-content: center; padding-top: 262px; perspective: 2000px; }
+.layer { position: fixed; inset: 0; z-index: 5; background: #1b1440b3; display: flex; align-items: flex-start; justify-content: center; padding-top: 200px; perspective: 2000px; }
 .layer[hidden] { display: none; }
 /* the magic card: a strong edge in the animal's colour, a white rim and a gold inner line, a slight tilt */
 #card { --edge: #8a4dff; width: 1740px; height: 770px; border-radius: 60px; background: #fff; border: 20px solid var(--edge);

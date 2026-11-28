@@ -1,5 +1,6 @@
-/* Toybox hub styles shared by index.html and lab/index.html */
-/* Bundled rounded font (Quicksand Bold, SIL OFL, assets/quicksand-bold.ttf) so the LG TV shows the
+/* Toybox hub styles shared by index.html and lab/index.html.
+   The Home button, PT/EN pill and the dwell cue come from shared/toybox.css (also used by the games).
+   Bundled rounded font (Quicksand Bold, SIL OFL, assets/quicksand-bold.ttf) so the LG TV shows the
    same playful letters as the Mac. Declared for every weight so the browser never fakes a bold. */
 @font-face { font-family: "Toybox Round"; src: url("quicksand-bold.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 * { box-sizing: border-box; }
@@ -11,43 +12,55 @@ body {
 }
 button { font: inherit; }
 
-/* PT | EN toggle, top-right */
-.lang { position: absolute; top: 28px; right: 36px; display: flex; gap: 18px; z-index: 20; }
-.lang-btn {
-  width: 220px; height: 220px; border-radius: 40px; flex-direction: column; border: 0;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  font-size: 50px; font-weight: 900; color: #2b2350; background: #ffffffcc;
-  box-shadow: 0 6px 0 #0002; transition: transform .15s;
-}
-.lang-btn svg { width: 108px; height: 72px; border-radius: 8px; box-shadow: 0 0 0 3px #fff; }
-.lang-btn.on { background: #fff; box-shadow: 0 0 0 7px #ffcc33, 0 6px 0 #0002; }
-.lang-btn:not(.on) { opacity: .75; }
+/* ---- one slim header bar, same on every hub: left = logo or Home, middle = title, right = PT/EN ---- */
+.top { position: absolute; left: 0; right: 0; top: 0; height: 150px; padding: 0 40px; z-index: 20;
+  display: flex; align-items: center; gap: 28px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.top .grow { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; pointer-events: none; }
+.top .tb-lang { margin-left: auto; }
 
-/* Big tiles */
+/* ---- the shelf: a regular grid of toy tiles. 4 x 2 by default; hub.js switches to 5 columns when there are more ---- */
+.shelf { position: absolute; left: 0; right: 0; top: 150px; bottom: 40px; display: grid;
+  grid-template-columns: repeat(4, 340px); grid-auto-rows: 300px; gap: 36px; justify-content: center; align-content: center; }
+.shelf.c5 { grid-template-columns: repeat(5, 300px); grid-auto-rows: 270px; gap: 30px; }
+.shelf.c5.r3 { grid-auto-rows: 236px; gap: 22px; top: 156px; }
+
 .tile {
-  position: relative; border-radius: 44px; border: 0; padding: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  position: relative; width: 100%; height: 100%; border-radius: 36px; border: 0; padding: 0;
   overflow: hidden; color: #fff; text-align: center;
-  box-shadow: 0 12px 0 #0003; transition: transform .18s ease;
+  box-shadow: 0 10px 0 #0003; transition: transform .16s ease, box-shadow .16s ease;
 }
-.tile .art { position: absolute; inset: 0 0 112px 0; display: flex; align-items: center; justify-content: center; }
-.tile .art svg { width: 86%; height: 92%; }
-.tile .cap { position: relative; width: 100%; height: 112px; background: #0000002e; display: flex; flex-direction: column; justify-content: center; }
-.tile .cap { padding: 0 24px; }
-.tile .label { font-size: 46px; font-weight: 900; line-height: 1.1; text-shadow: 0 3px 0 #0004; white-space: nowrap; }
-.tile .sub { white-space: nowrap; }
-.tile .sub { font-size: 30px; font-weight: 700; opacity: .92; margin-top: 4px; }
-.tile.tb-hover, .tile.tb-focus { transform: scale(1.05); z-index: 2; }
-.tile.going { transform: scale(1.12); transition: transform .35s cubic-bezier(.3, 1.8, .5, 1); }
+.tile .art { position: absolute; left: 0; right: 0; top: 0; bottom: 92px; display: flex; align-items: center; justify-content: center; }
+.tile .art svg { width: 80%; height: 92%; }
+.tile .cap { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; padding: 0 18px; background: #0000002e;
+  display: flex; align-items: center; justify-content: center; }
+.tile .label { width: 100%; font-size: 40px; font-weight: 900; line-height: 1.1; text-shadow: 0 3px 0 #0004; white-space: nowrap; overflow: hidden; }
+.shelf.c5 .tile .label { font-size: 34px; }
+.shelf.c5.r3 .tile .art { bottom: 76px; } .shelf.c5.r3 .tile .cap { height: 76px; }
+
+/* hover / D-pad focus: lift a little + a white border INSIDE the tile. Nothing else moves. */
+.tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 7px solid transparent; pointer-events: none; z-index: 5; }
+.tile[data-dwell].tb-hover, .tile[data-dwell].tb-focus { outline: none; transform: translateY(-8px) scale(1.03); box-shadow: 0 18px 0 #0002; z-index: 2; }
+.tile.tb-hover::after { border-color: #ffffff73; }   /* soft: the running ring (solid white) is the cue */
+.tile.tb-focus::after { border: 7px dashed #ffe14d; }
+.tile.tb-hover.tb-focus::after { border: 7px solid #ffffff73; }
+
+/* chosen: a quick squash-and-pop, then the page fades to the next page's colour (no zoom into the tile) */
+@keyframes pop { 0% { transform: translateY(-8px) scale(1.03); } 45% { transform: translateY(-2px) scale(.95); } 100% { transform: translateY(-8px) scale(1.06); } }
+.tile.pop { animation: pop .18s ease-out forwards; }
+#tb-fade { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 9000; opacity: 0; pointer-events: none; transition: opacity .15s linear; }
+#tb-fade.on { opacity: 1; }
+
+/* empty places on the shelf: room for the next games (not choosable) */
+.slot { border-radius: 36px; border: 5px dashed #ffffff40; background: #ffffff0d; display: flex; align-items: center; justify-content: center; }
+.slot svg { width: 64px; height: 64px; opacity: .35; }
 
 /* Idle motion, kept cheap for the TV GPU:
-   - at rest only the HTML .art boxes float (transform on an HTML element = compositor, no repaint);
+   - at rest nothing moves except ONE tile at a time doing a little 'peek' (hub.js picks the next one every 4 s);
    - the SVG details (.bob/.tw) only move on the ONE tile being hovered/focused;
    - after 20 s with no pointer/keys, body.still pauses everything. */
-@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.tile .art, .float { animation: float 4s ease-in-out infinite; }
-main .tile:nth-child(2) .art { animation-delay: -1s; } main .tile:nth-child(3) .art { animation-delay: -2s; }
-main .tile:nth-child(4) .art { animation-delay: -3s; } main .tile:nth-child(5) .art { animation-delay: -1.5s; }
+@keyframes peek { 0%, 100% { transform: none; } 30% { transform: translateY(-12px) rotate(-4deg); } 60% { transform: translateY(0) rotate(3deg); } 80% { transform: rotate(-1deg); } }
+.tile.peek .art { animation: peek .9s ease-in-out; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .bob { transform-box: fill-box; }
@@ -58,29 +71,31 @@ main .tile:nth-child(4) .art { animation-delay: -3s; } main .tile:nth-child(5) .
 .tile.tb-hover .tw.d2, .tile.tb-focus .tw.d2 { animation-delay: -.6s; }
 .tile.tb-hover .tw.d3, .tile.tb-focus .tw.d3 { animation-delay: -.9s; }
 body.still * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .bob, .tw, .tile .art, .float { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .bob, .tw, .tile .art { animation: none !important; } }
 
-/* our own dwell ring (hub.js): white progress on a dark track, readable on yellow and white tiles */
-#hub-ring { position: fixed; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px; pointer-events: none; z-index: 9999; display: none; }
-#hub-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-#hub-ring circle { fill: none; }
-#hub-ring .trk { stroke: #0007; stroke-width: 10; }
-#hub-ring .bar { stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 113; stroke-dashoffset: 113; }
+/* before the page is armed (pointer still resting where it was on the last page) show no hover:
+   nothing will happen until he moves */
+body:not(.armed) .tb-hover:not(.tb-focus) { transform: none !important; }
+body:not(.armed) .tile.tb-hover:not(.tb-focus) { box-shadow: 0 10px 0 #0003; }
+body:not(.armed) .tb-hover:not(.tb-focus)::after { border-color: transparent !important; }
 
-/* the chosen tile also fills up from left to right along its bottom edge while you hold still
-   (a 4-year-old reads "the bar is filling" better than a small ring). transform only: no repaint. */
-/* it sits on the line between the picture and the caption */
-.tile .fill { position: absolute; left: 0; top: -9px; width: 100%; height: 18px; background: #fff; transform-origin: 0 50%;
-  transform: scaleX(0); pointer-events: none; z-index: 3; opacity: .95; border-radius: 0 11px 11px 0; }
-/* before the page is armed (pointer still resting where it was on the last page) don't show the
-   white "selected" outline: nothing will happen until he moves */
-body:not(.armed) [data-dwell].tb-hover { outline: none; }
-body:not(.armed) .tile.tb-hover:not(.tb-focus) { transform: none; }
+/* ---- grown-ups card: small, dark, bottom-right corner, away from the kids' shelf ---- */
+.tile.grown { position: absolute; right: 40px; bottom: 30px; width: 270px; height: 136px; border-radius: 30px; z-index: 3;
+  background: linear-gradient(180deg, #2a1a5e, #120a33); box-shadow: 0 0 0 4px #ffffff55, 0 8px 0 #0003; }
+.tile.grown .art { right: auto; bottom: 0; width: 112px; }
+.tile.grown .art svg { width: 96px; height: 96px; }
+.tile.grown .cap { left: 104px; height: auto; top: 0; background: none; padding: 0 14px 0 0; flex-direction: column; align-items: flex-start; }
+.tile.grown .label { font-size: 32px; text-align: left; }
+.tile.grown .sub { font-size: 22px; opacity: .85; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tile.grown .sub svg { width: 30px; height: 22px; flex: none; }
+.tile.grown[data-dwell].tb-hover, .tile.grown[data-dwell].tb-focus { transform: translateY(-6px); }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 55% { transform: rotate(3deg); } 80% { transform: rotate(-1deg); } }
+.tile.grown.ask { animation: wiggle .5s ease-out; box-shadow: 0 0 0 7px #ffe14d, 0 8px 0 #0003; }
 
 /* a tile with data-confirm (grown-ups game) shows its question while it is asking */
-.tile .askmsg { position: absolute; left: 14px; right: 14px; top: 14px; bottom: 110px; z-index: 4; display: none;
-  flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 26px;
-  background: #ffe14d; color: #2b2350; box-shadow: 0 6px 0 #0003; pointer-events: none; text-shadow: none; }
-.tile .askmsg b { font-size: 36px; line-height: 1.1; }
-.tile .askmsg span { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.tile .askmsg { position: absolute; left: 8px; top: 8px; right: 8px; bottom: 8px; z-index: 4; display: none;
+  flex-direction: column; align-items: center; justify-content: center; border-radius: 24px;
+  background: #ffe14d; color: #2b2350; pointer-events: none; text-shadow: none; }
+.tile .askmsg b { font-size: 30px; line-height: 1.1; }
+.tile .askmsg span { font-size: 24px; font-weight: 800; line-height: 1.1; margin-top: 2px; }
 .tile.ask .askmsg { display: flex; }

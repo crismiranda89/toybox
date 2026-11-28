@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Letter Paint</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
 <style>
   :root { --bg: #2b2f6b; --panel: #3b4190; --ink: #fff; --accent: #ffd23f; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: radial-gradient(circle at 50% 40%, #3d4499 0%, #23275a 80%); color: var(--ink);
-    font-family: "Arial Rounded MT Bold", "Nunito", "Helvetica Neue", Arial, sans-serif; user-select: none; }
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Helvetica Neue", Arial, sans-serif; user-select: none; }
   #app { position: relative; width: 1920px; height: 1080px; margin: 0 auto; transform-origin: 0 0; }
 
   .tile { position: absolute; width: 220px; height: 220px; border-radius: 36px; background: var(--panel);
@@ -19,16 +20,11 @@
   .tile .ic { font-size: 96px; line-height: 1; }
   .tile > * + * { margin-top: 6px; }   /* margins, not flex gap: older webOS Chromium */
   .tile.tb-hover { transform: scale(1.06); }
-  #home { left: 32px; top: 24px; background: #4cb3ff; }
+  #home { position: absolute; left: 32px; top: 24px; }   /* the shared coral Home button */
   #clear { left: 276px; top: 24px; background: #ff8a5c; }
   #next { right: 32px; top: 24px; background: #39c46b; }
-  .lang { top: 24px; width: 220px; font-size: 64px; background: #5a5fa8; }
-  /* PT/EN sit left of the progress bar, away from the stage -> Next path (top-right) */
-  #lang-pt { left: 540px; }
-  #lang-en { left: 784px; }
-  .lang.on { background: #ffd23f; color: #2b2f6b; box-shadow: 0 10px 0 #b8901c; }
-  .lang .flag { margin-top: 6px; width: 132px; height: 84px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 4px #fff8; display: block; }
-  .lang .flag svg { width: 100%; height: 100%; display: block; }
+  /* shared PT/EN pill (shared/toybox.css), left of the progress bar, away from the stage -> Next path (top-right) */
+  #lang { position: absolute; left: 540px; top: 24px; }
   /* after winning, the Next tile grows leftwards from its usual top-right slot into the progress bar's place
      (same spot the child already knows; one element: the D-pad never lands on a hidden tile).
      200 tall (bottom 224) and pulses only 4%: a gap above the stage so post-win scribbles don't land on it */
@@ -120,11 +116,13 @@
 </head>
 <body>
 <div id="app">
-  <div class="tile" id="home" data-dwell><span class="ic">🏠</span></div>
+  <div class="tb-home" id="home" data-dwell="1100"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
   <div class="tile" id="clear" data-dwell="1600"><span class="ic">🧽</span><span id="clear-t">Limpar</span></div>
   <div id="progress"><div id="bar"><div id="fill"></div></div><div id="star">⭐</div></div>
-  <div class="tile lang" id="lang-pt" data-dwell="1800">PT<span class="flag"><svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#da291c"/><rect width="12" height="20" fill="#046a38"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#fff" stroke-width=".8"/></svg></span></div>
-  <div class="tile lang" id="lang-en" data-dwell="1800">EN<span class="flag"><svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0,0L60,40M60,0L0,40" stroke="#fff" stroke-width="8"/><path d="M0,0L60,40M60,0L0,40" stroke="#c8102e" stroke-width="3"/><path d="M30,0V40M0,20H60" stroke="#fff" stroke-width="12"/><path d="M30,0V40M0,20H60" stroke="#c8102e" stroke-width="7"/></svg></span></div>
+  <div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1500" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1500" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
   <div class="tile" id="next" data-dwell><span class="ic">➡️</span><span id="next-t">Outro</span></div>
 
   <div id="card">
@@ -300,7 +298,6 @@
     $('clear-t').textContent = T.t({ pt: 'Limpar', en: 'Clear' });
     $('next-t').textContent = T.t({ pt: 'Outro', en: 'Next' });
     $('win').textContent = T.t({ pt: 'Muito bem!', en: 'Well done!' });
-    $('lang-pt').classList.toggle('on', T.lang === 'pt'); $('lang-en').classList.toggle('on', T.lang === 'en');
   }
   function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
   function letterLine() { const n = animal[T.lang].name, L = letterOf(animal); return T.lang === 'pt' ? `${L}, de ${n}` : `${L} is for ${n}`; }
@@ -633,8 +630,6 @@
   document.addEventListener('back', home);
   $('next').addEventListener('choose', nextAnimal);
   $('clear').addEventListener('choose', () => { if (won) return; setupLetter(); last = null; });
-  $('lang-pt').addEventListener('choose', () => { if (T.lang !== 'pt') T.setLang('pt'); });
-  $('lang-en').addEventListener('choose', () => { if (T.lang !== 'en') T.setLang('en'); });
   document.addEventListener('langchange', onLang);
   $('card').addEventListener('click', sayLetter);
   $('card').addEventListener('pointerenter', () => { if (performance.now() - lastSay > 3000) sayLetter(); });

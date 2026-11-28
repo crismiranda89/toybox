@@ -226,17 +226,13 @@
     $('lblHome').textContent = T.t(L.close);
     $('lblYay').textContent = T.t(L.yay);
     $('trophyText').textContent = T.t(L.allDone);
-    document.querySelectorAll('.langbtn').forEach(b => b.classList.toggle('on', b.dataset.lang === T.lang));
     $('starCount').textContent = seen.size;
     $('starTotal').textContent = '/' + A.length;
     $('starFill').style.transform = `scaleX(${(seen.size / (A.length || 1)).toFixed(3)})`;
     if (current) fillCard(current);
     placeSky();
   }
-  document.querySelectorAll('.langbtn').forEach(b => b.addEventListener('choose', () => {
-    if (b.dataset.lang === T.lang) return;
-    T.setLang(b.dataset.lang);
-  }));
+  // PT/EN: the shared pill (shared/remote.js switches the language and marks the active half)
   document.addEventListener('langchange', () => {
     labels();
     if (layer === 'card') sayCard();             // the whole card again, in the new language
@@ -261,7 +257,7 @@
     // remote.js keeps its dashed D-pad outline on the field tile behind the overlay: hide it, restore on close
     const ff = field.querySelector('.tb-focus'); if (ff) { fieldFocus = ff; ff.classList.remove('tb-focus'); }
     home.classList.add('asClose'); home.setAttribute('aria-label', T.t(L.close));
-    home.dataset.dwell = '1100';   // as Close it may be quicker; as Home (leaving the game) it is slow
+    home.dataset.dwell = '1100';   // same quick dwell as Close and as Home (one shared Home button everywhere)
     L0.el.hidden = false;
     // the layer's tiles (and Home-as-Close) wait a moment, then any of them under the resting wand
     // keeps sleeping until the wand leaves it, so a shaky hand can't choose by accident
@@ -289,7 +285,7 @@
     setK(null);
     document.body.classList.remove('modal');
     home.classList.remove('asClose'); home.setAttribute('aria-label', 'Home');
-    home.dataset.dwell = '1600';
+    home.dataset.dwell = '1100';
     fieldTiles().forEach(t => { t.dataset.dwell = ''; gate(t, 'modal', false); });
     if (fieldFocus && fieldFocus.isConnected) fieldFocus.classList.add('tb-focus'); fieldFocus = null;
     try { speechSynthesis.cancel(); } catch (e) { }
@@ -441,7 +437,8 @@
   function clearHov() { if (hov) hov.classList.remove('charging'); if (bar) bar.remove(); hov = null; bar = null; }
   (function tick(now) {
     // remote.js marks the tile under the pointer with .tb-hover (it already does the hit test)
-    const t = document.querySelector('[data-dwell].tb-hover');
+    // (the shared Home button and PT/EN pill draw their own ring round the border: shared/remote.js)
+    const t = document.querySelector('[data-dwell].tb-hover:not(.tb-home):not(.tb-seg)');
     if (t !== hov) { clearHov(); hov = t; hovStart = now; }
     if (hov) {
       if (!hov.isConnected) clearHov();
