@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Animal Cards</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- meadow backdrop (static SVG, drawn once) -->
+<svg id="meadow" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd3ff"/><stop offset="1" stop-color="#d8f3ff"/>
+    </linearGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fe07a"/><stop offset="1" stop-color="#5cbf4f"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6fd160"/><stop offset="1" stop-color="#3fa83a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g id="sun"><circle cx="0" cy="0" r="96" fill="#ffe46b" opacity=".3"/><circle cx="0" cy="0" r="70" fill="#ffe46b"/></g>
+  <g id="clouds" fill="#fff" opacity=".9"></g>
+  <path d="M0 520 Q 300 380 640 470 T 1300 450 T 1920 420 V1080 H0Z" fill="url(#hill1)"/>
+  <path d="M0 640 Q 420 540 900 620 T 1920 590 V1080 H0Z" fill="url(#hill2)"/>
+  <g id="flowers"></g>
+</svg>
+
+<header id="bar">
+  <div class="tile home" id="home" data-dwell="1600" aria-label="Home">
+    <svg class="ico-home" viewBox="0 0 64 64"><path d="M8 32 L32 10 L56 32" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 30 V54 H27 V40 H37 V54 H49 V30" fill="#fff"/></svg>
+    <svg class="ico-close" viewBox="0 0 64 64"><path d="M16 16 L48 48 M48 16 L16 48" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>
+    <span class="lbl" id="lblHome"></span>
+  </div>
+  <div id="title">
+    <svg class="wand-ico" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-45 32 32)"><rect x="28" y="16" width="8" height="46" rx="4" fill="#5b3a8c"/><rect x="28" y="16" width="8" height="9" rx="3" fill="#fff"/></g><path d="M14 2 L17 9 L25 11 L18 15 L20 23 L14 18 L8 23 L10 15 L3 11 L11 9Z" fill="#ffe14d" stroke="#ff9f1c" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <span id="titleText"></span>
+  </div>
+  <div id="stars" aria-live="polite">
+    <svg class="star" viewBox="0 0 40 40"><path d="M20 2 L25 14 L38 15 L28 24 L31 37 L20 30 L9 37 L12 24 L2 15 L15 14Z" fill="#ffc21a" stroke="#e08a00" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    <span id="starCount">0</span><span id="starTotal"></span>
+    <span id="starJar" aria-hidden="true"><i id="starFill"></i></span>
+  </div>
+  <div id="lang">
+    <div class="tile langbtn" data-lang="pt" data-dwell aria-label="Português">
+      <svg viewBox="0 0 60 40"><rect width="24" height="40" fill="#046a38"/><rect x="24" width="36" height="40" fill="#da291c"/><circle cx="24" cy="20" r="9" fill="#ffe14d"/><circle cx="24" cy="20" r="5" fill="#da291c"/></svg>
+      <b>PT</b>
+    </div>
+    <div class="tile langbtn" data-lang="en" data-dwell aria-label="English">
+      <svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg>
+      <b>EN</b>
+    </div>
+  </div>
+</header>
+
+<main id="field"></main>
+
+<!-- the big card -->
+<div id="overlay" class="layer" hidden>
+  <div class="confettiBox" aria-hidden="true"></div>
+  <div id="card">
+    <div id="cardFace">
+      <div id="cardPic"></div>
+      <div id="cardText">
+        <div id="cardName"></div>
+        <div id="cardFact"></div>
+      </div>
+    </div>
+    <div id="cardTiles">
+      <div class="tile ctile" id="btnHear" data-dwell aria-label="Hear again">
+        <svg viewBox="0 0 64 64"><path d="M10 24 H22 L36 12 V52 L22 40 H10Z" fill="#fff"/><path d="M44 22 Q52 32 44 42" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M50 14 Q64 32 50 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+        <span class="lbl" id="lblHear"></span>
+      </div>
+      <div class="tile ctile" id="btnWrite" data-dwell="1400" aria-label="Write it">
+        <span class="bigLetter" id="writeLetter">A</span>
+        <svg class="pencil" viewBox="0 0 64 64"><g transform="rotate(45 32 32)"><rect x="24" y="4" width="16" height="42" rx="3" fill="#ffd34d"/><rect x="24" y="4" width="16" height="8" rx="3" fill="#ff8fb1"/><path d="M24 46 L32 60 L40 46Z" fill="#f4d3a6"/><path d="M29.5 55 L32 60 L34.5 55Z" fill="#2b2340"/></g></svg>
+        <span class="lbl" id="lblWrite"></span>
+      </div>
+      <div class="tile ctile" id="btnClose" data-dwell aria-label="Close">
+        <svg viewBox="0 0 64 64"><path d="M16 16 L48 48 M48 16 L16 48" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>
+        <span class="lbl" id="lblClose"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- all animals found -->
+<div id="trophy" class="layer" hidden>
+  <div class="confettiBox" aria-hidden="true"></div>
+  <div id="trophyCard">
+    <svg id="cup" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M50 44 Q14 44 18 72 Q22 96 56 100" fill="none" stroke="#e08a00" stroke-width="10" stroke-linecap="round"/>
+      <path d="M150 44 Q186 44 182 72 Q178 96 144 100" fill="none" stroke="#e08a00" stroke-width="10" stroke-linecap="round"/>
+      <path d="M50 30 H150 V70 Q150 125 100 132 Q50 125 50 70Z" fill="#ffc21a" stroke="#e08a00" stroke-width="6" stroke-linejoin="round"/>
+      <rect x="88" y="130" width="24" height="26" fill="#e08a00"/>
+      <rect x="58" y="154" width="84" height="26" rx="8" fill="#8a4dff"/>
+      <path d="M100 52 L107 68 L124 69 L111 80 L115 97 L100 88 L85 97 L89 80 L76 69 L93 68Z" fill="#fff"/>
+    </svg>
+    <div id="trophyBody">
+      <div id="trophyText"></div>
+      <div id="trophyRow"></div>
+    </div>
+    <div class="tile ctile" id="btnYay" data-dwell aria-label="OK">
+      <svg viewBox="0 0 64 64"><path d="M14 34 L27 47 L52 18" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="lbl" id="lblYay"></span>
+    </div>
+  </div>
+</div>
+
+<div id="fx"></div>
+<div id="wand" aria-hidden="true">
+  <svg viewBox="0 0 120 120" width="120" height="120">
+    <g transform="rotate(-45 60 60)">
+      <rect x="54" y="30" width="12" height="88" rx="6" fill="#5b3a8c"/>
+      <rect x="54" y="30" width="12" height="16" rx="4" fill="#fff"/>
+      <rect x="54" y="100" width="12" height="16" rx="4" fill="#ffd34d"/>
+    </g>
+    <path d="M18 2 L23 13 L35 16 L25 23 L28 35 L18 28 L8 35 L11 23 L1 16 L13 13Z" fill="#ffe14d" stroke="#ff9f1c" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<script src="../../shared/remote.js"></script>
+<script src="../../shared/animals.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+/* Toybox hub styles shared by index.html and lab/index.html */
+/* Bundled rounded font (Quicksand Bold, SIL OFL, assets/quicksand-bold.ttf) so the LG TV shows the
+   same playful letters as the Mac. Declared for every weight so the browser never fakes a bold. */
+@font-face { font-family: "Toybox Round"; src: url("quicksand-bold.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  color: #2b2350; user-select: none; -webkit-user-select: none;
+  width: 100vw; height: 100vh; position: relative;
+}
+button { font: inherit; }
+
+/* PT | EN toggle, top-right */
+.lang { position: absolute; top: 28px; right: 36px; display: flex; gap: 18px; z-index: 20; }
+.lang-btn {
+  width: 220px; height: 220px; border-radius: 40px; flex-direction: column; border: 0;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 50px; font-weight: 900; color: #2b2350; background: #ffffffcc;
+  box-shadow: 0 6px 0 #0002; transition: transform .15s;
+}
+.lang-btn svg { width: 108px; height: 72px; border-radius: 8px; box-shadow: 0 0 0 3px #fff; }
+.lang-btn.on { background: #fff; box-shadow: 0 0 0 7px #ffcc33, 0 6px 0 #0002; }
+.lang-btn:not(.on) { opacity: .75; }
+
+/* Big tiles */
+.tile {
+  position: relative; border-radius: 44px; border: 0; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  overflow: hidden; color: #fff; text-align: center;
+  box-shadow: 0 12px 0 #0003; transition: transform .18s ease;
+}
+.tile .art { position: absolute; inset: 0 0 112px 0; display: flex; align-items: center; justify-content: center; }
+.tile .art svg { width: 86%; height: 92%; }
+.tile .cap { position: relative; width: 100%; height: 112px; background: #0000002e; display: flex; flex-direction: column; justify-content: center; }
+.tile .cap { padding: 0 24px; }
+.tile .label { font-size: 46px; font-weight: 900; line-height: 1.1; text-shadow: 0 3px 0 #0004; white-space: nowrap; }
+.tile .sub { white-space: nowrap; }
+.tile .sub { font-size: 30px; font-weight: 700; opacity: .92; margin-top: 4px; }
+.tile.tb-hover, .tile.tb-focus { transform: scale(1.05); z-index: 2; }
+.tile.going { transform: scale(1.12); transition: transform .35s cubic-bezier(.3, 1.8, .5, 1); }
+
+/* Idle motion, kept cheap for the TV GPU:
+   - at rest only the HTML .art boxes float (transform on an HTML element = compositor, no repaint);
+   - the SVG details (.bob/.tw) only move on the ONE tile being hovered/focused;
+   - after 20 s with no pointer/keys, body.still pauses everything. */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.tile .art, .float { animation: float 4s ease-in-out infinite; }
+main .tile:nth-child(2) .art { animation-delay: -1s; } main .tile:nth-child(3) .art { animation-delay: -2s; }
+main .tile:nth-child(4) .art { animation-delay: -3s; } main .tile:nth-child(5) .art { animation-delay: -1.5s; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.bob { transform-box: fill-box; }
+.tile.tb-hover .bob, .tile.tb-focus .bob { animation: bob 1.6s ease-in-out infinite; }
+.tile.tb-hover .bob.d1, .tile.tb-focus .bob.d1 { animation-delay: -.4s; }
+.tile.tb-hover .tw, .tile.tb-focus .tw { animation: twinkle 1.2s ease-in-out infinite; }
+.tile.tb-hover .tw.d1, .tile.tb-focus .tw.d1 { animation-delay: -.3s; }
+.tile.tb-hover .tw.d2, .tile.tb-focus .tw.d2 { animation-delay: -.6s; }
+.tile.tb-hover .tw.d3, .tile.tb-focus .tw.d3 { animation-delay: -.9s; }
+body.still * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .bob, .tw, .tile .art, .float { animation: none !important; } }
+
+/* our own dwell ring (hub.js): white progress on a dark track, readable on yellow and white tiles */
+#hub-ring { position: fixed; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px; pointer-events: none; z-index: 9999; display: none; }
+#hub-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#hub-ring circle { fill: none; }
+#hub-ring .trk { stroke: #0007; stroke-width: 10; }
+#hub-ring .bar { stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 113; stroke-dashoffset: 113; }
+
+/* the chosen tile also fills up from left to right along its bottom edge while you hold still
+   (a 4-year-old reads "the bar is filling" better than a small ring). transform only: no repaint. */
+/* it sits on the line between the picture and the caption */
+.tile .fill { position: absolute; left: 0; top: -9px; width: 100%; height: 18px; background: #fff; transform-origin: 0 50%;
+  transform: scaleX(0); pointer-events: none; z-index: 3; opacity: .95; border-radius: 0 11px 11px 0; }
+/* before the page is armed (pointer still resting where it was on the last page) don't show the
+   white "selected" outline: nothing will happen until he moves */
+body:not(.armed) [data-dwell].tb-hover { outline: none; }
+body:not(.armed) .tile.tb-hover:not(.tb-focus) { transform: none; }
+
+/* a tile with data-confirm (grown-ups game) shows its question while it is asking */
+.tile .askmsg { position: absolute; left: 14px; right: 14px; top: 14px; bottom: 110px; z-index: 4; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 26px;
+  background: #ffe14d; color: #2b2350; box-shadow: 0 6px 0 #0003; pointer-events: none; text-shadow: none; }
+.tile .askmsg b { font-size: 36px; line-height: 1.1; }
+.tile .askmsg span { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.tile.ask .askmsg { display: flex; }

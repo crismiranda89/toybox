@@ -1,0 +1,30 @@
+# Toybox — game studio for the living-room TV
+
+Toybox is a small game studio for the living-room TV: one landing page with an icon per game.
+Players: young children (pt-PT and English) using an LG TV Magic Remote (a pointer that moves like a mouse;
+clicking is hard for little hands, so **nothing needs a click**: hover = choose, see shared/remote.js).
+
+## Rules for every page
+- Plain static HTML/JS/CSS, no build step, no CDN, no external requests (runs offline from GitHub Pages).
+- 1920x1080 TV first. Targets at least 220 px. Big, friendly, colourful, high contrast. Few words; pictures and sound do the talking.
+- Include `shared/remote.js` (relative path). Choosable things get `data-dwell`; react with `el.addEventListener('choose', …)`.
+  Clicks, Enter and D-pad arrows also work through it. `document` gets a `back` event for the remote's Back button.
+- Language: `Toybox.lang` ('pt' | 'en'), `Toybox.setLang()`, `Toybox.t({pt, en})`, `langchange` event. Default pt. Every page shows a PT/EN toggle (flags or "PT | EN").
+- `Toybox.speak(text)` reads aloud (best effort, the TV may have no voice); always show the text too. `Toybox.beep()` for sfx.
+- Every game has a big Home button (top-left) back to the landing page `../../index.html` (Wonder Lab games go back to `../../lab/index.html`).
+- No losing, no timers that punish, no scary things. Celebrate (confetti, sounds) on success.
+- Performance: the TV is a weak Mali-G52 GPU. Prefer DOM/SVG or a single 2D canvas; no full-screen blur/shadow filters animating every frame; keep it smooth.
+- Add `<link rel="icon" href="data:,">` to avoid favicon 404s.
+- No trademarked characters or logos (e.g. Paw Patrol): use our own generic art and names.
+
+## Layout
+- `index.html` — Toybox landing (all games)
+- `lab/index.html` — Wonder Lab (learning games hub)
+- `games/animal-cards/`, `games/letter-paint/`, `games/paint/` — Wonder Lab games
+- `shared/remote.js` (pointer/dwell/keys/lang/speech), `shared/animals.js` (animal data, pt+en)
+- External games (linked, live elsewhere): Pulse Rail https://crismiranda89.github.io/tv-drums/pulserail/ ,
+  Pulse Rail Kids https://crismiranda89.github.io/tv-drums/pulserail-kids/ , Drums https://crismiranda89.github.io/tv-drums/
+
+## Testing
+`node tools/shot.mjs <page> <out-prefix> [steps.json]` — headless Chrome at 1920x1080: replays pointer moves/glides,
+waits, keys, takes screenshots, prints console errors and a rough fps. Look at the screenshots.

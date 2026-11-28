@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter Paint</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #2b2f6b; --panel: #3b4190; --ink: #fff; --accent: #ffd23f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(circle at 50% 40%, #3d4499 0%, #23275a 80%); color: var(--ink);
+    font-family: "Arial Rounded MT Bold", "Nunito", "Helvetica Neue", Arial, sans-serif; user-select: none; }
+  #app { position: relative; width: 1920px; height: 1080px; margin: 0 auto; transform-origin: 0 0; }
+
+  .tile { position: absolute; width: 220px; height: 220px; border-radius: 36px; background: var(--panel);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 34px; font-weight: 800; box-shadow: 0 10px 0 #0004; transition: transform .15s; }
+  .tile .ic { font-size: 96px; line-height: 1; }
+  .tile > * + * { margin-top: 6px; }   /* margins, not flex gap: older webOS Chromium */
+  .tile.tb-hover { transform: scale(1.06); }
+  #home { left: 32px; top: 24px; background: #4cb3ff; }
+  #clear { left: 276px; top: 24px; background: #ff8a5c; }
+  #next { right: 32px; top: 24px; background: #39c46b; }
+  .lang { top: 24px; width: 220px; font-size: 64px; background: #5a5fa8; }
+  /* PT/EN sit left of the progress bar, away from the stage -> Next path (top-right) */
+  #lang-pt { left: 540px; }
+  #lang-en { left: 784px; }
+  .lang.on { background: #ffd23f; color: #2b2f6b; box-shadow: 0 10px 0 #b8901c; }
+  .lang .flag { margin-top: 6px; width: 132px; height: 84px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 4px #fff8; display: block; }
+  .lang .flag svg { width: 100%; height: 100%; display: block; }
+  /* after winning, the Next tile grows leftwards from its usual top-right slot into the progress bar's place
+     (same spot the child already knows; one element: the D-pad never lands on a hidden tile).
+     200 tall (bottom 224) and pulses only 4%: a gap above the stage so post-win scribbles don't land on it */
+  #next.big { width: 600px; height: 200px; flex-direction: row; font-size: 64px; font-weight: 900;
+    box-shadow: 0 12px 0 #1f7a40; animation: pulse 1.2s ease-in-out infinite; z-index: 4; }
+  #next.back { animation: bounce .45s ease-out; }
+  @keyframes bounce { 0% { transform: scale(.5); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  #next.big .ic { font-size: 110px; }
+  #next.big > * + * { margin: 0 0 0 20px; }
+  #next.big.tb-hover { animation: none; transform: scale(1.06); }
+  #progress.gone, #clear.gone { display: none; }
+
+  /* progress in the top bar */
+  #progress { position: absolute; left: 1048px; top: 70px; width: 600px; height: 128px; display: flex; align-items: center; }
+  #star { margin-left: 18px; }
+  #bar { flex: 1; height: 60px; border-radius: 30px; background: #0003; border: 6px solid #fff6; overflow: hidden; }
+  #fill { height: 100%; width: 100%; border-radius: 30px; background: linear-gradient(90deg, #ffd23f, #ff7ac8);
+    transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s; will-change: transform; }   /* transform, not width: no layout while painting */
+  #star { font-size: 96px; line-height: 1; transition: transform .3s; filter: grayscale(1) opacity(.5); }
+  #star.done { filter: none; transform: scale(1.25) rotate(-12deg); }
+  #star.ping { animation: ping .5s ease-out; filter: none; }
+  @keyframes ping { 40% { transform: scale(1.5) rotate(15deg); } }
+
+  /* animal card on the left */
+  #card { position: absolute; z-index: 3; left: 32px; top: 290px; width: 470px; height: 760px; border-radius: 44px; background: #f4e6c8;
+    color: #2b2f6b; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 12px 0 #0004; }
+  #card .pic { font-size: 280px; line-height: 1.05; }
+  #card > * + * { margin-top: 10px; }
+  #card .name { font-size: 104px; font-weight: 900; letter-spacing: 2px; }
+  #card .name b { color: #e8344e; font-size: 1.25em; }
+  #card .say { font-size: 46px; font-weight: 800; opacity: .8; text-align: center; padding: 0 20px; }
+  #card .say b { color: #e8344e; }
+  #card .pic.hop { animation: hop .55s ease-out 3; }
+  #card.won .pic:not(.hop) { animation: joy 1.4s ease-in-out infinite; }   /* keeps saying 'you did it' until Next */
+  @keyframes joy { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-34px) rotate(-5deg); } 50% { transform: translateY(0) scale(1.05, .95); } 75% { transform: translateY(-18px) rotate(4deg); } }
+  @keyframes hop { 40% { transform: translateY(-70px) rotate(-6deg); } 70% { transform: translateY(0) scale(1.08, .92); } }
+  /* lasting win marker on the card (not over the letter) */
+  #badge { position: absolute; right: -22px; top: -14px; font-size: 150px; line-height: 1; display: none; transform: rotate(14deg);
+    filter: drop-shadow(0 6px 0 #0004); }
+  #card.won #badge { display: block; animation: pop .5s ease-out, wiggle 1.6s ease-in-out .5s infinite; }
+  @keyframes wiggle { 0%, 100% { transform: rotate(14deg) scale(1); } 50% { transform: rotate(-6deg) scale(1.12); } }
+  #stage.cheer canvas { animation: cheer .7s ease-out; }
+  #stage.whoosh canvas { animation: whoosh .6s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes whoosh { 0% { transform: translateX(-260px) rotate(-25deg) scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes cheer { 30% { transform: scale(1.05) rotate(-2deg); } 60% { transform: scale(.98) rotate(1.5deg); } }
+
+  /* paint area */
+  #stage { position: absolute; left: 540px; top: 260px; width: 800px; height: 800px; border-radius: 48px; background: #fffdf6;
+    box-shadow: 0 12px 0 #0004; overflow: hidden; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 800px; height: 800px; }
+  #outline, #base { pointer-events: none; }
+  #card.tb-focus { outline: 8px dashed #ffe14d; outline-offset: 6px; }
+  #stage.tb-focus { outline: 8px dashed #ffe14d; outline-offset: 6px; }
+  #stage.tb-focus #brush .tip { box-shadow: 0 0 0 4px #0005, 0 0 0 12px #ffe14d; }
+  #brush.bump .tip { animation: bump .25s ease-out; }
+  @keyframes bump { 50% { transform: translate(var(--bx), var(--by)); } }
+  .spark { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; z-index: 5; pointer-events: none; background: #fff6a8;
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: spark .8s ease-out forwards; }
+  @keyframes spark { 0% { transform: scale(.2) rotate(0); opacity: 1; } 60% { transform: scale(1.3) rotate(60deg); opacity: 1; } 100% { transform: translateY(-50px) scale(.4) rotate(120deg); opacity: 0; } }
+  /* moved with transform only (no layout per pointermove); the bump animation lives on the inner tip */
+  #brush { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; display: none; z-index: 5; will-change: transform; }
+  #brush .tip { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; border-radius: 50%; border: 6px solid #fff;
+    box-shadow: 0 0 0 4px #0005; }
+
+  /* colour swatches on the right */
+  #swatches { position: absolute; left: 1388px; top: 290px; width: 500px; display: grid; grid-template-columns: 220px 220px; gap: 36px 40px; }
+  .sw { position: relative; width: 220px; height: 220px; border-radius: 50%; box-shadow: 0 10px 0 #0004, inset 0 -14px 0 #0002;
+    border: 8px solid #fff3; transition: transform .15s; }
+  .sw.tb-hover { transform: scale(1.06); }
+  .sw.on { border: 14px solid #fff; transform: scale(1.08); }
+  .sw.on::after { content: "🖌️"; position: absolute; right: -16px; bottom: -16px; font-size: 72px; }
+  .spark.big { width: 110px; height: 110px; margin: -55px 0 0 -55px; background: #fff; animation-duration: 1.1s; }
+  .sw .spark { left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; }
+  .sw.rainbow { background: conic-gradient(#ff3b3b, #ffb13b, #ffe93b, #4cd964, #3bb3ff, #8a5cff, #ff3bd0, #ff3b3b); }
+
+  /* celebration */
+  #win { display: none; padding: 4px 30px 12px; border-radius: 50px; background: #2b2f6b; font-size: 72px; font-weight: 900;
+    color: #ffd23f; text-shadow: 0 5px 0 #b8350f; white-space: nowrap; }
+  #card.won #win { display: block; animation: pop .5s ease-out, winpulse 1.4s ease-in-out .5s infinite; }
+  @keyframes winpulse { 50% { transform: scale(1.07); } }
+  @keyframes pulse { 50% { transform: scale(1.04); } }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .confetti { position: absolute; top: -40px; width: 26px; height: 40px; border-radius: 6px; z-index: 7; pointer-events: none;
+    animation: fall linear forwards; }
+  @keyframes fall { to { transform: translate3d(var(--dx), 1180px, 0) rotate(var(--rot)); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="tile" id="home" data-dwell><span class="ic">🏠</span></div>
+  <div class="tile" id="clear" data-dwell="1600"><span class="ic">🧽</span><span id="clear-t">Limpar</span></div>
+  <div id="progress"><div id="bar"><div id="fill"></div></div><div id="star">⭐</div></div>
+  <div class="tile lang" id="lang-pt" data-dwell="1800">PT<span class="flag"><svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#da291c"/><rect width="12" height="20" fill="#046a38"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#fff" stroke-width=".8"/></svg></span></div>
+  <div class="tile lang" id="lang-en" data-dwell="1800">EN<span class="flag"><svg viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0,0L60,40M60,0L0,40" stroke="#fff" stroke-width="8"/><path d="M0,0L60,40M60,0L0,40" stroke="#c8102e" stroke-width="3"/><path d="M30,0V40M0,20H60" stroke="#fff" stroke-width="12"/><path d="M30,0V40M0,20H60" stroke="#c8102e" stroke-width="7"/></svg></span></div>
+  <div class="tile" id="next" data-dwell><span class="ic">➡️</span><span id="next-t">Outro</span></div>
+
+  <div id="card">
+    <div class="pic" id="pic"></div>
+    <div class="name" id="name"></div>
+    <div class="say" id="say"></div>
+    <div id="win"></div>
+    <div id="badge">⭐</div>
+  </div>
+
+  <div id="stage">
+    <canvas id="base" width="800" height="800"></canvas>
+    <canvas id="paint" width="800" height="800"></canvas>
+    <canvas id="outline" width="800" height="800"></canvas>
+    <div id="brush"><div class="tip" id="tip"></div></div>
+  </div>
+
+  <div id="swatches"></div>
+
+</div>
+
+<script src="../../shared/remote.js"></script>
+<script src="../../shared/animals.js"></script>
+<script>
+(function () {
+  const T = window.Toybox, A = window.ANIMALS || [];
+  const $ = id => document.getElementById(id);
+  const W = 800, H = 800, BRUSH = 48;          // brush radius in canvas px
+  const GOAL = 0.68;                           // ~70%: friendly for a jittery pointer; the bar scales to it
+  const NEXT_DWELL = 1500, NEXT_GRACE = 1100;  // after a win: longer dwell on the big Next, and none at all for ~1 s
+
+  // fit the 1920x1080 layout to whatever the window is
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    const app = $('app');
+    app.style.transform = `scale(${s})`;
+    app.style.marginLeft = Math.max(0, (innerWidth - 1920 * s) / 2) + 'px';
+    app.style.marginTop = Math.max(0, (innerHeight - 1080 * s) / 2) + 'px';
+    app.style.marginRight = 0;
+    scale = s;
+  }
+  let scale = 1, lastSay = 0;
+  addEventListener('resize', fit);
+
+  // remote.js only re-evaluates hover on a real pointer move; after the layout changes under a still pointer
+  // (Next shrinking back, grace period ending) we nudge it: leave, then come back, which also restarts the dwell timer.
+  function rehover() {
+    const p = T.pointer; if (!p.active) return;
+    const x = p.x, y = p.y;
+    dispatchEvent(new PointerEvent('pointermove', { clientX: -50, clientY: -50 }));
+    dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }));
+  }
+
+  // ---- colours ----
+  const COLORS = ['#ff3b3b', '#ff9f1c', '#ffd60a', '#2ec96b', '#2f8cff', 'rainbow'];
+  const CNAMES = [{ pt: 'vermelho', en: 'red' }, { pt: 'laranja', en: 'orange' }, { pt: 'amarelo', en: 'yellow' },
+    { pt: 'verde', en: 'green' }, { pt: 'azul', en: 'blue' }, { pt: 'arco-íris', en: 'rainbow' }];
+  let color = COLORS[0], hue = 0;
+  const sw = $('swatches');
+  COLORS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'sw' + (c === 'rainbow' ? ' rainbow' : '');
+    if (c !== 'rainbow') d.style.background = c;
+    d.dataset.dwell = '450';
+    d.addEventListener('choose', () => pickColor(c, d));
+    sw.appendChild(d);
+  });
+  function pickColor(c, el, quiet) {
+    const same = color === c && el.classList.contains('on');
+    color = c;
+    [...sw.children].forEach(x => x.classList.toggle('on', x === el));
+    $('tip').style.background = c === 'rainbow' ? 'conic-gradient(#ff3b3b,#ffe93b,#4cd964,#3bb3ff,#ff3bd0,#ff3b3b)' : c;
+    T.beep(520 + COLORS.indexOf(c) * 90, 140, 'triangle');
+    if (quiet || same) return;
+    // a soft pop + sparkle on the swatch, and the colour's name (vocabulary)
+    setTimeout(() => T.beep(1240 + COLORS.indexOf(c) * 60, 80, 'sine', 0.08), 90);
+    const s = document.createElement('div'); s.className = 'spark'; el.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+    if (!won || performance.now() - lastSay > 2500) { lastSay = performance.now(); T.speak(T.t(CNAMES[COLORS.indexOf(c)])); }
+  }
+
+  // ---- animal / letter ----
+  // Layers: base (pale letter, refilled in colour at the win), paint (transparent strokes clipped to the letter
+  // with a mask, so the child's strokes survive the win fill), outline on top. No pixel readback at the win.
+  const params = new URLSearchParams(location.search);
+  let animal = A.find(a => a.id === params.get('animal')) || A[Math.floor(Math.random() * A.length)];
+  const base = $('base'), bctx = base.getContext('2d');
+  const paint = $('paint'), pctx = paint.getContext('2d');
+  const outl = $('outline'), octx = outl.getContext('2d');
+  const mask = document.createElement('canvas'); mask.width = W; mask.height = H;
+  const mctx = mask.getContext('2d', { willReadFrequently: true });   // read back once per letter
+  const maskG = document.createElement('canvas'); maskG.width = W; maskG.height = H;   // never read back: stays on the GPU for the per-dab composite
+  const gctx = maskG.getContext('2d');
+  const FONT = '"Arial Black", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif';
+  let pts = [], ptsXY = [], grid = null, painted = 0, total = 1, won = false, letterFont = '', lx = 0, ly = 0;
+  let lbox = { x0: 0, y0: 0, x1: W, y1: H };
+  const CELL = 14;   // coverage sample spacing
+
+  function letterOf(a) { return a[T.lang].name.charAt(0).toUpperCase(); }
+
+  // Measure the glyph by rendering it and scanning alpha (no measureText().actualBoundingBox*, which older webOS Chromium lacks).
+  // Only the region where the small test glyph can land is read back.
+  function glyphBox(L, size, ax, ay) {
+    const RX = 100, RY = 160, RW = 600, RH = 520;
+    mctx.globalCompositeOperation = 'source-over';
+    mctx.clearRect(0, 0, W, H);
+    mctx.font = `900 ${size}px ${FONT}`; mctx.textBaseline = 'alphabetic'; mctx.textAlign = 'left';
+    mctx.fillStyle = '#000'; mctx.fillText(L, ax, ay);
+    const d = mctx.getImageData(RX, RY, RW, RH).data;
+    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 0; y < RH; y += 2) for (let x = 0; x < RW; x += 2) if (d[(y * RW + x) * 4 + 3] > 40) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return x1 < 0 ? null : { x0: x0 + RX - ax, x1: x1 + RX + 2 - ax, y0: y0 + RY - ay, y1: y1 + RY + 2 - ay };
+  }
+  function setupLetter() {
+    const L = letterOf(animal);
+    // size the glyph to fill the box: render small, measure, scale (text scales linearly from its anchor)
+    const S = 300, b = glyphBox(L, S, 200, 560) || { x0: 0, x1: S * 0.8, y0: -S * 0.72, y1: 0 };
+    const k = Math.min(660 / (b.y1 - b.y0), 640 / (b.x1 - b.x0));
+    const size = Math.floor(S * k);
+    letterFont = `900 ${size}px ${FONT}`;
+    lx = W / 2 - k * (b.x0 + b.x1) / 2;
+    ly = H / 2 - k * (b.y0 + b.y1) / 2;
+    lbox = { x0: lx + k * b.x0 - 4, x1: lx + k * b.x1 + 4, y0: ly + k * b.y0 - 4, y1: ly + k * b.y1 + 4 };
+    shownLetter = L;
+
+    // mask = the glyph, opaque
+    mctx.clearRect(0, 0, W, H);
+    mctx.font = letterFont; mctx.textBaseline = 'alphabetic'; mctx.textAlign = 'left';
+    mctx.fillStyle = '#000'; mctx.fillText(L, lx, ly);
+    gctx.clearRect(0, 0, W, H); gctx.drawImage(mask, 0, 0);
+    // base = the glyph in a pale colour
+    bctx.clearRect(0, 0, W, H);
+    bctx.font = letterFont; bctx.textBaseline = 'alphabetic'; bctx.textAlign = 'left';
+    bctx.fillStyle = '#eef0ff'; bctx.fillText(L, lx, ly);
+    pctx.globalCompositeOperation = 'source-over';
+    pctx.clearRect(0, 0, W, H);
+
+    // coverage samples: points inside the glyph (one readback per letter, never at the win)
+    const img = mctx.getImageData(0, 0, W, H).data;
+    pts = []; ptsXY = []; const gx = Math.ceil(W / CELL), gy = Math.ceil(H / CELL);
+    grid = new Int32Array(gx * gy).fill(-1);
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      const px = i * CELL + CELL / 2 | 0, py = j * CELL + CELL / 2 | 0;
+      if (img[(py * W + px) * 4 + 3] > 200) { grid[j * gx + i] = pts.length; pts.push(0); ptsXY.push(px, py); }
+    }
+    grid.gx = gx; grid.gy = gy;
+    total = Math.max(1, pts.length); painted = 0; won = false; milestone = 0;
+
+    // outline layer (drawn once)
+    octx.clearRect(0, 0, W, H);
+    octx.font = letterFont; octx.textBaseline = 'alphabetic'; octx.textAlign = 'left';
+    octx.lineJoin = 'round';
+    octx.lineWidth = 22; octx.strokeStyle = '#2b2f6b'; octx.strokeText(L, lx, ly);
+    octx.lineWidth = 6; octx.strokeStyle = '#fff'; octx.setLineDash([18, 16]); octx.strokeText(L, lx, ly); octx.setLineDash([]);
+
+    updateProgress();
+    setWonLayout(false);
+  }
+
+  function sayHtml() {
+    const n = animal[T.lang].name, L = letterOf(animal);
+    return T.lang === 'pt' ? `<b>${L}</b> de ${esc(n)}` : `<b>${L}</b> is for ${esc(n)}`;
+  }
+  function renderCard() {
+    const n = animal[T.lang].name;
+    $('card').style.background = animal.color || '#f4e6c8';
+    $('pic').textContent = animal.emoji;
+    $('name').style.fontSize = Math.min(104, Math.floor(760 / n.length)) + 'px';
+    $('name').innerHTML = `<b>${esc(n.charAt(0))}</b>${esc(n.slice(1))}`;
+    $('say').innerHTML = sayHtml();
+    $('clear-t').textContent = T.t({ pt: 'Limpar', en: 'Clear' });
+    $('next-t').textContent = T.t({ pt: 'Outro', en: 'Next' });
+    $('win').textContent = T.t({ pt: 'Muito bem!', en: 'Well done!' });
+    $('lang-pt').classList.toggle('on', T.lang === 'pt'); $('lang-en').classList.toggle('on', T.lang === 'en');
+  }
+  function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+  function letterLine() { const n = animal[T.lang].name, L = letterOf(animal); return T.lang === 'pt' ? `${L}, de ${n}` : `${L} is for ${n}`; }
+  function sayLetter() { lastSay = performance.now(); T.speak(letterLine()); }
+  let sayTimer = 0;
+  function start(a) {
+    if (a) animal = a;
+    renderCard(); setupLetter(); last = null;
+    clearTimeout(sayTimer); lastSay = performance.now(); sayTimer = setTimeout(sayLetter, 250);
+  }
+  // language switch: keep the child's painting when the letter is the same (Tartaruga/Turtle, Porco/Pig, ...)
+  let shownLetter = '';
+  function onLang() {
+    if (letterOf(animal) === shownLetter) { renderCard(); clearTimeout(sayTimer); sayLetter(); }
+    else {   // new letter: make the restart feel intentional
+      start();
+      const st = $('stage'); st.classList.remove('whoosh', 'cheer'); void st.offsetWidth; st.classList.add('whoosh');
+      T.beep(392, 90, 'triangle', 0.1); setTimeout(() => T.beep(784, 140, 'triangle', 0.1), 110);
+    }
+  }
+
+  // ---- painting: wherever the pointer (or the D-pad brush) goes over the stage ----
+  let last = null;
+  const stage = $('stage'), brushEl = $('brush');
+  // the stage itself is never animated (only its canvases cheer/whoosh), and only changes on resize: cache its rect
+  let srect = null;
+  function stageRect() { return srect || (srect = stage.getBoundingClientRect()); }
+  addEventListener('resize', () => { srect = null; });
+  function toCanvas(e) {
+    const r = stageRect();
+    return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
+  }
+  function strokeColor() {
+    if (color !== 'rainbow') return color;
+    hue = (hue + 4) % 360; return `hsl(${hue},95%,55%)`;
+  }
+  // Long fast glides are split into ~60 px pieces so each destination-in composite stays small (weak TV GPU).
+  function dab(x0, y0, x1, y1, r = BRUSH) {
+    const bx0 = Math.min(x0, x1) - r - 2, by0 = Math.min(y0, y1) - r - 2, bx1 = Math.max(x0, x1) + r + 2, by1 = Math.max(y0, y1) + r + 2;
+    if (bx1 < lbox.x0 || bx0 > lbox.x1 || by1 < lbox.y0 || by0 > lbox.y1) return;   // nowhere near the letter
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 60));
+    for (let i = 0; i < n; i++) seg(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0 + (y1 - y0) * (i + 1) / n, r);
+    mark(x0, y0, x1, y1, r);
+  }
+  function seg(x0, y0, x1, y1, r) {
+    // whole pixels: a fractional clip/mask rect half-erases a 1px seam at every piece boundary
+    const bx0 = Math.max(0, Math.floor(Math.min(x0, x1) - r - 2)), by0 = Math.max(0, Math.floor(Math.min(y0, y1) - r - 2));
+    const bx1 = Math.min(W, Math.ceil(Math.max(x0, x1) + r + 2)), by1 = Math.min(H, Math.ceil(Math.max(y0, y1) + r + 2));
+    if (bx1 <= bx0 || by1 <= by0) return;
+    if (bx1 < lbox.x0 || bx0 > lbox.x1 || by1 < lbox.y0 || by0 > lbox.y1) return;   // nowhere near the letter
+    pctx.save();
+    pctx.beginPath(); pctx.rect(bx0, by0, bx1 - bx0, by1 - by0); pctx.clip();   // keeps destination-in local to this stroke
+    pctx.globalCompositeOperation = 'source-over';
+    const c = strokeColor();
+    if (x0 === x1 && y0 === y1) {   // a zero-length stroke draws nothing in Chrome: use a filled circle (OK splat, first touch)
+      pctx.fillStyle = c; pctx.beginPath(); pctx.arc(x0, y0, r, 0, Math.PI * 2); pctx.fill();
+    } else {
+      pctx.strokeStyle = c; pctx.lineWidth = r * 2; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+      pctx.beginPath(); pctx.moveTo(x0, y0); pctx.lineTo(x1, y1); pctx.stroke();
+    }
+    pctx.globalCompositeOperation = 'destination-in';
+    pctx.drawImage(maskG, bx0, by0, bx1 - bx0, by1 - by0, bx0, by0, bx1 - bx0, by1 - by0);
+    pctx.restore();
+  }
+  function mark(x0, y0, x1, y1, r) {
+    const R = r * 0.92, R2 = R * R, gx = grid.gx, gy = grid.gy;
+    const i0 = Math.max(0, Math.floor((Math.min(x0, x1) - R) / CELL)), i1 = Math.min(gx - 1, Math.floor((Math.max(x0, x1) + R) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(y0, y1) - R) / CELL)), j1 = Math.min(gy - 1, Math.floor((Math.max(y0, y1) + R) / CELL));
+    const dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy || 1;
+    let added = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = grid[j * gx + i]; if (k < 0 || pts[k]) continue;
+      const px = i * CELL + CELL / 2, py = j * CELL + CELL / 2;
+      let t = ((px - x0) * dx + (py - y0) * dy) / len2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = x0 + t * dx - px, ey = y0 + t * dy - py;
+      if (ex * ex + ey * ey <= R2) { pts[k] = 1; added++; }
+    }
+    if (added) { painted += added; updateProgress(true); }
+  }
+  // soft rising "sparkle" notes only while new area gets covered (pentatonic, so it never sounds wrong)
+  const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349];
+  let lastTick = 0, milestone = 0;
+  function updateProgress(fresh) {
+    const p = painted / total;
+    $('fill').style.transform = `scaleX(${Math.min(1, p / GOAL)})`;
+    $('clear').dataset.dwell = p > 0.3 ? '2800' : '1600';   // more to lose = a longer hold before wiping
+    if (won) return;
+    if (p >= GOAL) { celebrate(); return; }
+    // little "sticker" chime at 1/3 and 2/3 of the way
+    const m = Math.floor(p / GOAL * 3);
+    if (m > milestone) {
+      milestone = m; const st = $('star');
+      st.classList.remove('ping'); void st.offsetWidth; st.classList.add('ping');
+      T.beep(988, 90, 'triangle', 0.12); setTimeout(() => T.beep(1319, 140, 'triangle', 0.12), 90);
+      lastTick = performance.now();
+    } else if (fresh && performance.now() - lastTick > 260) {
+      lastTick = performance.now();
+      T.beep(SCALE[Math.min(SCALE.length - 1, Math.floor(p / GOAL * SCALE.length))], 70, 'triangle', 0.045);
+    }
+  }
+
+  let brushOn = false;
+  function showBrush(x, y) { if (!brushOn) { brushOn = true; brushEl.style.display = 'block'; } brushEl.style.transform = `translate3d(${x}px,${y}px,0)`; }
+  function hideBrush() { if (brushOn) { brushOn = false; brushEl.style.display = 'none'; } }
+  // Travel filter: no-click painting means every trip to the swatches/tiles crosses the letter. A fast 'whoosh'
+  // (well above a child's drawing speed) moves the brush without painting; slow scribbles always paint.
+  // Speed is tracked on the whole window, so a whoosh that enters the stage is already known to be fast.
+  const TRAVEL = 2.0;   // layout px per ms (~2000 px/s); a 4-year-old colouring in moves well under this
+  let px = -1, py = -1, pt = 0, fast = 0, vmax = 0;
+  addEventListener('pointermove', e => {
+    const now = performance.now();
+    if (px >= 0) {
+      const v = Math.hypot(e.clientX - px, e.clientY - py) / (scale || 1) / Math.max(8, now - pt);
+      fast = fast * 0.4 + v * 0.6;   // smoothed: one jumpy event never breaks a stroke
+      if (fast > vmax) vmax = fast;
+    }
+    px = e.clientX; py = e.clientY; pt = now;
+  }, { capture: true, passive: true });
+  stage.addEventListener('pointermove', e => {
+    const [x, y] = toCanvas(e);
+    showBrush(x, y);
+    if (fast < TRAVEL) { if (last) dab(last[0], last[1], x, y); else dab(x, y, x, y); }
+    last = [x, y]; bx = x; by = y;
+  });
+  stage.addEventListener('pointerleave', () => { last = null; if (kf !== stage) hideBrush(); });
+
+  // ---- D-pad: own navigation (remote.js scores by centre distance, which jumps to the wrong tile around the big stage,
+  // and has no way to paint). Arrows on the stage move the brush and paint; at the stage edge they leave to the nearest
+  // tile. OK on the stage = a big splat; OK on a tile chooses it. First press lands on the stage, never on Home. ----
+  let kf = null, bx = W / 2, by = H / 2;
+  const STEP = 36;
+  // put the D-pad brush where you'd start writing the letter: the top-left-most sample that sits well inside a stroke
+  // (all samples within 3 cells are letter too), so the brush is on the letter, not half on the outline
+  function brushToLetter() {
+    const gx = grid.gx, gy = grid.gy, inside = (i, j) => i >= 0 && j >= 0 && i < gx && j < gy && grid[j * gx + i] >= 0;
+    let best = 1e12, fb = 1e12; bx = W / 2; by = H / 2; let fx = bx, fy = by;
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      if (!inside(i, j)) continue;
+      const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2, d = y + 0.6 * x;
+      if (d < fb) { fb = d; fx = x; fy = y; }
+      if (d >= best) continue;
+      let ok = true;
+      for (let v = -3; v <= 3 && ok; v++) for (let u = -3; u <= 3; u++) if (!inside(i + u, j + v)) { ok = false; break; }
+      if (ok) { best = d; bx = x; by = y; }
+    }
+    if (best === 1e12) { bx = fx; by = fy; }
+  }
+  function setKF(el) {
+    if (kf) kf.classList.remove('tb-focus');
+    kf = el; bump = null;
+    if (el) el.classList.add('tb-focus');
+    if (el === stage) showBrush(bx, by);
+    else if (!stage.matches(':hover')) hideBrush();
+  }
+  // the card is a D-pad stop too (OK = hear the letter again), so Left from the letter never lands on Clear
+  function navItems() { return [stage, $('card'), ...[...document.querySelectorAll('[data-dwell]')].filter(el => el.offsetParent !== null)]; }
+  function rectOf(el) {
+    if (el !== stage || kf !== stage) return el.getBoundingClientRect();
+    const r = stageRect(), x = r.left + bx / W * r.width, y = r.top + by / H * r.height;
+    return { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };   // leaving the stage: measure from the brush
+  }
+  function navigate(dx, dy) {
+    const r0 = rectOf(kf);
+    let best = null, bs = 1e9;
+    for (const el of navItems()) {
+      if (el === kf) continue;
+      const r = el.getBoundingClientRect();
+      const along = dx > 0 ? r.left - r0.right : dx < 0 ? r0.left - r.right : dy > 0 ? r.top - r0.bottom : r0.top - r.bottom;
+      if (along < -4) continue;
+      const gap = dx ? Math.max(0, r.top - r0.bottom, r0.top - r.bottom) : Math.max(0, r.left - r0.right, r0.left - r.right);
+      const s = Math.max(0, along) + 3 * gap;
+      if (s < bs) { bs = s; best = el; }
+    }
+    if (!best) return;
+    if (best === stage) {   // enter the stage where we came from
+      const r = stageRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+      bx = Math.max(BRUSH, Math.min(W - BRUSH, (cx - r.left) / r.width * W));
+      by = Math.max(BRUSH, Math.min(H - BRUSH, (cy - r.top) / r.height * H));
+    }
+    setKF(best);
+  }
+  function moveBrush(dx, dy) {
+    const nx = Math.max(BRUSH, Math.min(W - BRUSH, bx + dx * STEP)), ny = Math.max(BRUSH, Math.min(H - BRUSH, by + dy * STEP));
+    if (nx === bx && ny === by) return false;    // at the edge: let the arrow leave the stage
+    dab(bx, by, nx, ny); bx = nx; by = ny; showBrush(bx, by);
+    return true;
+  }
+  let bump = null;
+  function nudge(dir) {
+    T.beep(196, 90, 'sine', 0.08);
+    brushEl.style.setProperty('--bx', dir[0] * 18 + 'px'); brushEl.style.setProperty('--by', dir[1] * 18 + 'px');
+    brushEl.classList.remove('bump'); void brushEl.offsetWidth; brushEl.classList.add('bump');
+  }
+  function splat() {
+    T.beep(330, 120, 'triangle', 0.12); setTimeout(() => T.beep(660, 120, 'triangle', 0.1), 70);
+    dab(bx, by, bx, by, BRUSH * 1.9);
+  }
+  addEventListener('keydown', e => {
+    const k = e.key;
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (dir) {
+      e.preventDefault(); e.stopPropagation();          // remote.js never sees arrows on this page
+      if (!kf || !kf.isConnected || kf.offsetParent === null) { brushToLetter(); setKF(stage); return; }
+      if (kf === stage) {
+        if (moveBrush(dir[0], dir[1])) { bump = null; return; }
+        if (e.repeat) return;                       // holding an arrow paints to the edge but never flies off it
+        if (bump !== k) { bump = k; nudge(dir); return; }   // at the edge: first press bumps, a second press leaves
+      }
+      bump = null;
+      navigate(dir[0], dir[1]);
+      return;
+    }
+    if (k === 'Enter' || k === 'OK' || e.keyCode === 13) {
+      if (!kf) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.repeat) return;
+      if (kf === stage) splat();
+      else if (kf.id === 'card') { sayLetter(); const pic = $('pic'); pic.classList.remove('hop'); void pic.offsetWidth; pic.classList.add('hop'); }
+      else T.choose(kf);
+    }
+  }, true);
+  // a real pointer move hands control back to the pointer
+  addEventListener('pointermove', e => {
+    if (!e.isTrusted || !kf) return;
+    if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) setKF(null);
+  }, { passive: true });
+
+  // ---- celebration ----
+  let graceTimer = 0;
+  function setWonLayout(on) {
+    const nx = $('next'), wasBig = nx.classList.contains('big');
+    $('card').classList.toggle('won', on);
+    $('progress').classList.toggle('gone', on);
+    $('clear').classList.toggle('gone', on);   // nothing can wipe a finished letter
+    nx.classList.toggle('big', on);
+    nx.dataset.dwell = on ? String(NEXT_DWELL) : '';
+    $('star').classList.toggle('done', on);
+    $('star').classList.remove('ping');
+    clearTimeout(graceTimer);
+    if (on) {
+      nx.setAttribute('data-no-dwell', '');
+      graceTimer = setTimeout(() => { nx.removeAttribute('data-no-dwell'); rehover(); }, NEXT_GRACE);
+    } else {
+      nx.removeAttribute('data-no-dwell');
+      clearInterval(glowTimer); cancelAnimationFrame(wipeRaf); $('pic').classList.remove('hop'); $('stage').classList.remove('cheer');
+      if (wasBig) { nx.classList.remove('tb-hover', 'back'); void nx.offsetWidth; nx.classList.add('back'); rehover(); }
+    }
+  }
+  $('next').addEventListener('animationend', e => { if (e.animationName === 'bounce') e.target.classList.remove('back'); });
+  // finish the letter: the base layer under the strokes is refilled in the brush colour (or a rainbow), revealed by a
+  // bottom-up wipe with sparkles. No getImageData, no per-pixel JS: the child's strokes stay on their own layer.
+  let wipeRaf = 0, glowTimer = 0;
+  function finishLetter() {
+    const fill = document.createElement('canvas'); fill.width = W; fill.height = H;
+    const f = fill.getContext('2d');
+    if (color === 'rainbow') {
+      const g = f.createLinearGradient(0, lbox.y0, 0, lbox.y1);
+      ['#ff3b3b', '#ff9f1c', '#ffd60a', '#2ec96b', '#2f8cff', '#8a5cff', '#ff3bd0'].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
+      f.fillStyle = g;
+    } else f.fillStyle = color;
+    f.font = letterFont; f.textBaseline = 'alphabetic'; f.textAlign = 'left';
+    f.fillText(shownLetter, lx, ly);
+    const top = Math.max(0, Math.floor(lbox.y0)), bot = Math.min(H, Math.ceil(lbox.y1));
+    const t0 = performance.now(), MS = 700; let doneY = bot, lastSpark = 0;
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / MS), y = Math.floor(bot - (bot - top) * p);
+      if (y < doneY) {
+        bctx.drawImage(fill, 0, y, W, doneY - y, 0, y, W, doneY - y); doneY = y;
+        if (now - lastSpark > 45) { lastSpark = now; sparkAt(y); }
+      }
+      if (p < 1) wipeRaf = requestAnimationFrame(step);
+    })(t0);
+  }
+  function sparkAt(y, big) {
+    const cand = [];
+    for (let i = 1; i < ptsXY.length; i += 2) if (Math.abs(ptsXY[i] - y) < CELL) cand.push(ptsXY[i - 1]);
+    if (!cand.length) return;
+    const s = document.createElement('div');
+    s.className = big ? 'spark big' : 'spark';
+    s.style.left = cand[Math.floor(Math.random() * cand.length)] + 'px'; s.style.top = y + 'px';
+    stage.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
+  function celebrate() {
+    won = true;
+    $('fill').style.transform = 'scaleX(1)';
+    setWonLayout(true);
+    finishLetter();
+    const st = $('stage'); st.classList.remove('cheer'); void st.offsetWidth; st.classList.add('cheer');
+    const pic = $('pic'); pic.classList.remove('hop'); void pic.offsetWidth; pic.classList.add('hop');
+    lastSay = performance.now();
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => T.beep(f, 180, 'triangle', 0.18), i * 130));
+    // one utterance (speak() cancels the previous one): praise, then the letter-name link again
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => { lastSay = performance.now(); T.speak(T.t({ pt: 'Muito bem! ', en: 'Well done! ' }) + letterLine()); }, 450);
+    confetti();
+    // gentle sparkles keep twinkling on the finished letter until Next (a few cheap DOM stars, no canvas work)
+    clearInterval(glowTimer);
+    glowTimer = setInterval(() => { if (won) sparkAt(lbox.y0 + Math.random() * (lbox.y1 - lbox.y0), true); }, 650);
+  }
+  function confetti() {
+    const app = $('app'), cols = ['#ff3b3b', '#ffd60a', '#2ec96b', '#2f8cff', '#ff7ac8', '#fff'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (Math.random() * 1920) + 'px';
+      c.style.background = cols[i % cols.length];
+      c.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+      c.style.setProperty('--rot', (Math.random() * 1080 - 540) + 'deg');
+      c.style.animationDuration = (1.8 + Math.random() * 1.6) + 's';
+      c.style.animationDelay = (Math.random() * 0.5) + 's';
+      app.appendChild(c);
+      c.addEventListener('animationend', () => c.remove());
+    }
+  }
+
+  // ---- tiles ----
+  // shuffle bag: every animal once before any repeat, and never the same first letter twice in a row
+  let bag = [];
+  function nextAnimal() {
+    if (!bag.length) { bag = A.filter(x => x !== animal); for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+    const L = letterOf(animal);
+    let k = bag.findIndex(x => letterOf(x) !== L); if (k < 0) k = 0;
+    const a = bag.splice(k, 1)[0];
+    start(a);
+    if (kf) { brushToLetter(); setKF(stage); }   // D-pad player goes straight back to painting
+  }
+  const home = () => { location.href = '../../lab/index.html'; };
+  $('home').addEventListener('choose', home);
+  document.addEventListener('back', home);
+  $('next').addEventListener('choose', nextAnimal);
+  $('clear').addEventListener('choose', () => { if (won) return; setupLetter(); last = null; });
+  $('lang-pt').addEventListener('choose', () => { if (T.lang !== 'pt') T.setLang('pt'); });
+  $('lang-en').addEventListener('choose', () => { if (T.lang !== 'en') T.setLang('en'); });
+  document.addEventListener('langchange', onLang);
+  $('card').addEventListener('click', sayLetter);
+  $('card').addEventListener('pointerenter', () => { if (performance.now() - lastSay > 3000) sayLetter(); });
+
+  $('star').addEventListener('animationend', e => e.target.classList.remove('ping'));
+  $('stage').addEventListener('animationend', e => { if (e.animationName === 'whoosh') $('stage').classList.remove('whoosh'); });
+  fit();
+  pickColor(COLORS[0], sw.children[0], true);
+  start();
+  window.__lp = {
+    get progress() { return painted / total; }, get letter() { return letterOf(animal); }, get won() { return won; },
+    get animal() { return animal.id; }, get focus() { return kf ? (kf.id || kf.className) : null; }, get brush() { return [bx, by]; }, get vmax() { return vmax; },
+  };
+})();
+</script>
+</body>
+</html>
