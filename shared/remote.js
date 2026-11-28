@@ -51,8 +51,11 @@
   //    was first seen, or has been off that first target for ARM_OFF_MS (a resting, trembling hand on
   //    the last page's tile must not choose the tile that now sits under it). body gets .armed.
   // Timings come from data-dwell (ms): hub tiles 700, Home / PT-EN 800, grown-ups 1500.
-  const FAST = 0.18, WIN = 250, CALM = 0.05, CALM_WIN = 120, EDGE = 0.06, ARM_PX = 80, ARM_OFF_MS = 350;
-  let cur = null, start = 0, done = false, samples = [];
+  //  - ANCHOR: where the dwell (re)started is remembered; if the pointer wanders more than ANCHOR_PX from it,
+  //    the dwell restarts there. A lazy drift (an arm resting on a lap, ~0.04 px/ms) never stays inside
+  //    ANCHOR_PX for a whole dwell, while a trembling hand (a few px back and forth) does.
+  const FAST = 0.18, WIN = 250, CALM = 0.05, CALM_WIN = 120, EDGE = 0.06, ARM_PX = 80, ARM_OFF_MS = 350, ANCHOR_PX = 24;
+  let cur = null, start = 0, done = false, samples = [], anchor = { x: 0, y: 0 };
   let armed = false, origin = null, firstEl = null, offSince = 0;
   function disarm() { armed = false; origin = null; firstEl = null; offSince = 0; if (document.body) document.body.classList.remove('armed'); }
   const ring = document.createElement('div');
@@ -107,9 +110,9 @@
     const fast = now - w.t > 30 && Math.hypot(x - w.x, y - w.y) / Math.max(now - w.t, WIN * 0.6) > FAST;
     if (el !== cur) {
       if (cur) cur.classList.remove('tb-hover');
-      cur = el; start = now; done = false;
+      cur = el; start = now; done = false; anchor = { x, y };
       if (cur) cur.classList.add('tb-hover');
-    } else if (cur && !done && (fast || calm > CALM || !inner(cur, x, y))) start = now;
+    } else if (cur && !done && (fast || calm > CALM || !inner(cur, x, y) || Math.hypot(x - anchor.x, y - anchor.y) > ANCHOR_PX)) { start = now; anchor = { x, y }; }
   }, { passive: true });
   addEventListener('click', e => { const el = target(e.clientX, e.clientY); if (el) { choose(el); done = true; } });
   // Coming back with the browser Back button can restore a frozen page: arm again from scratch.
@@ -118,9 +121,11 @@
   Object.defineProperty(T, 'hovered', { get: () => cur });
   Object.defineProperty(T, 'dwellStart', { get: () => (armed && !done ? start : performance.now()) });
   Object.defineProperty(T, 'armed', { get: () => armed });
-  // The shared buttons (Home, PT/EN: shared/toybox.css) and anything with [data-edge] show their dwell
-  // as a ring running round their own border instead of the ring at the pointer.
-  const EDGE_SEL = '.tb-home, .tb-seg, [data-edge]';
+  // ONE choosing cue for the whole Toybox: a yellow ring that runs round the chosen thing's own border.
+  // The shared buttons (Home, PT/EN), anything with [data-edge], and every [data-dwell] target at least
+  // EDGE_MIN px in both directions use it. Only small targets (or [data-ring]) keep the ring at the pointer.
+  const EDGE_SEL = '.tb-home, .tb-seg, [data-edge]', EDGE_MIN = 120;
+  const usesEdge = el => !el.hasAttribute('data-ring') && (el.matches(EDGE_SEL) || (el.offsetWidth >= EDGE_MIN && el.offsetHeight >= EDGE_MIN));
   // ---- edge ring: progress drawn round an element's border (one small SVG, only on the element being chosen) ----
   // Nothing shows for the first GRACE ms, so passing over a button never flickers.
   const GRACE = 150;
@@ -135,17 +140,20 @@
       s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', 'tb-edge'); s.setAttribute('aria-hidden', 'true');
       s.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:visible';
       ['u', 'o'].forEach(c => { const r = document.createElementNS(SVGNS, 'rect'); r.setAttribute('class', c); r.setAttribute('fill', 'none'); s.appendChild(r); });
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
       el.appendChild(s); el._tbEdge = s; s._w = 0;
     }
-    const w = el.offsetWidth, h = el.offsetHeight;
+    // drawn inside the padding box (a target's own border, e.g. a transparent hit margin, stays outside it)
+    const w = el.clientWidth, h = el.clientHeight;
     if (s._w !== w || s._h !== h) {
-      const sw = Math.min(w, h) >= 200 ? 10 : 8, rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      const cs = getComputedStyle(el), sw = Math.min(w, h) >= 200 ? 10 : 8;
+      const rad = Math.max(0, (parseFloat(cs.borderTopLeftRadius) || 0) - (parseFloat(cs.borderTopWidth) || 0));
       const rx = Math.max(0, Math.min(rad - sw / 2, (h - sw) / 2)), rw = w - sw, rh = h - sw;
       s._len = 2 * (rw + rh) - (8 - 2 * Math.PI) * rx;
       [...s.childNodes].forEach((r, i) => {
         r.setAttribute('x', sw / 2); r.setAttribute('y', sw / 2); r.setAttribute('width', rw); r.setAttribute('height', rh);
         r.setAttribute('rx', rx); r.setAttribute('ry', rx); r.setAttribute('stroke-width', i ? sw : sw + 4);
-        r.setAttribute('stroke', i ? '#fff' : '#2b235066'); r.setAttribute('stroke-linecap', 'round');
+        r.setAttribute('stroke', i ? '#ffe14d' : '#2b2350');   // yellow on a dark under-stroke: reads on light and dark tiles r.setAttribute('stroke-linecap', 'round');
         r.style.strokeDasharray = s._len + ' ' + (s._len + 20);
       });
       s._w = w; s._h = h; s._q = -1;
@@ -162,7 +170,8 @@
     if (armed && cur && !done && cur.isConnected && cur.offsetParent !== null && !cur.hasAttribute('data-no-dwell')) {
       const ms = +(cur.dataset.dwell || DWELL_MS) || DWELL_MS;
       const p = Math.max(0, Math.min(1, (now - start) / ms));
-      if (cur.matches(EDGE_SEL)) { ring.style.display = 'none'; mine = true; edge(cur, edgeP(now - start, ms)); }
+      if (cur._tbUse === undefined || cur._tbUseW !== cur.offsetWidth) { cur._tbUseW = cur.offsetWidth; cur._tbUse = usesEdge(cur); }
+      if (cur._tbUse) { ring.style.display = 'none'; mine = true; edge(cur, edgeP(now - start, ms)); }
       else {
         if (mine) { mine = false; edge(null); }
         // the pointer ring also waits out the grace time, so passing over things never flickers

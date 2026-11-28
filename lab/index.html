@@ -11,9 +11,9 @@
 <style>
   body { background: radial-gradient(ellipse at 50% 110%, #5b3fc4 0%, #2a1d6e 45%, #140f3d 100%); color: #fff; }
   .sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .top h1 { margin: 0; max-width: 100%; font-size: 62px; line-height: 1.05; color: #ffe98a; text-shadow: 0 5px 0 #0005;
-    display: inline-flex; align-items: center; gap: 18px; min-width: 0; }
-  .top h1 svg { width: 76px; height: 76px; flex: none; }
+  .top h1 { margin: 0; max-width: 100%; font-size: 56px; line-height: 1.05; color: #ffe98a; text-shadow: 0 5px 0 #0005;
+    display: inline-flex; align-items: center; gap: 16px; min-width: 0; }
+  .top h1 svg { width: 64px; height: 64px; flex: none; }
   .top h1 .fit { display: block; white-space: nowrap; overflow: hidden; min-width: 0; }
   .tb-lang { background: #ffffff26; }
   /* a static lab bench along the bottom (no idle motion: cheap for the TV GPU) */
@@ -55,7 +55,7 @@
 </svg>
 
 <!-- the shelf comes first in the page so the first arrow press lands on the first game -->
-<div class="shelf" id="shelf" data-dpad-up="#home">
+<div class="shelf" id="shelf" data-floor="930">
   <!-- Animal Cards: magic wand opens an animal card -->
   <div class="tile t-cards" data-dwell="700" data-href="../games/animal-cards/index.html" data-say-pt="Cartas de Animais" data-say-en="Animal Cards">
     <div class="art"><svg viewBox="0 0 200 200" aria-hidden="true">

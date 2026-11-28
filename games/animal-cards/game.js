@@ -8,7 +8,7 @@
 (function () {
   const T = window.Toybox, A = window.ANIMALS || [];
   const $ = id => document.getElementById(id);
-  const SHOW = 9, ARM_MS = 1200;   // 9 animals + 'more' = one tidy 5 x 2 grid
+  const SHOW = 11, ARM_MS = 1200;   // 11 animals + 'more' = one tidy 6 x 2 grid
   const L = {
     title: { pt: 'Cartas dos Animais', en: 'Animal Cards' },
     more: { pt: 'Mais animais', en: 'More animals' },
@@ -223,7 +223,6 @@
     $('lblHear').textContent = T.t(L.hear);
     $('lblWrite').textContent = T.t(L.write);
     $('lblClose').textContent = T.t(L.close);
-    $('lblHome').textContent = T.t(L.close);
     $('lblYay').textContent = T.t(L.yay);
     $('trophyText').textContent = T.t(L.allDone);
     $('starCount').textContent = seen.size;
@@ -256,10 +255,9 @@
     fieldTiles().forEach(t => { t.removeAttribute('data-dwell'); gate(t, 'modal', true); wake(t); });
     // remote.js keeps its dashed D-pad outline on the field tile behind the overlay: hide it, restore on close
     const ff = field.querySelector('.tb-focus'); if (ff) { fieldFocus = ff; ff.classList.remove('tb-focus'); }
-    home.classList.add('asClose'); home.setAttribute('aria-label', T.t(L.close));
     home.dataset.dwell = '800';   // same quick dwell as Close and as Home (one shared Home button everywhere)
     L0.el.hidden = false;
-    // the layer's tiles (and Home-as-Close) wait a moment, then any of them under the resting wand
+    // the layer's tiles wait a moment, then any of them under the resting wand
     // keeps sleeping until the wand leaves it, so a shaky hand can't choose by accident
     L0.tiles.forEach(t => gate(t, 'closed', false));
     arm();
@@ -284,7 +282,6 @@
     layer = null; current = null;
     setK(null);
     document.body.classList.remove('modal');
-    home.classList.remove('asClose'); home.setAttribute('aria-label', 'Home');
     home.dataset.dwell = '800';
     fieldTiles().forEach(t => { t.dataset.dwell = ''; gate(t, 'modal', false); });
     if (fieldFocus && fieldFocus.isConnected) fieldFocus.classList.add('tb-focus'); fieldFocus = null;
@@ -432,29 +429,7 @@
   document.addEventListener('back', () => { if (layer) closeLayer(); else goHome(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (layer) closeLayer(); else goHome(); } });
 
-  // ---------- dwell progress bar on the hovered tile (bigger cue than the pointer ring) ----------
-  let hov = null, hovStart = 0, bar = null;
-  function clearHov() { if (hov) hov.classList.remove('charging'); if (bar) bar.remove(); hov = null; bar = null; }
-  (function tick(now) {
-    // remote.js marks the tile under the pointer with .tb-hover (it already does the hit test)
-    // (the shared Home button and PT/EN pill draw their own ring round the border: shared/remote.js)
-    const t = document.querySelector('[data-dwell].tb-hover:not(.tb-home):not(.tb-seg)');
-    if (t !== hov) { clearHov(); hov = t; hovStart = now; }
-    if (hov) {
-      if (!hov.isConnected) clearHov();
-      else if (hov.hasAttribute('data-no-dwell')) { hovStart = now; if (bar) { bar.remove(); bar = null; } hov.classList.remove('charging'); }
-      else {
-        // remote.js restarts the dwell while the wand still travels (settle rule): follow its start time
-        const p = (now - Math.max(hovStart, T.dwellStart || 0)) / (+(hov.dataset.dwell) || T.DWELL_MS);
-        if (p >= 1) { if (bar) { bar.remove(); bar = null; } hov.classList.remove('charging'); hovStart = Infinity; }
-        else if (p > 0.08) {
-          if (!bar) { bar = document.createElement('div'); bar.className = 'prog'; bar.innerHTML = '<i></i>'; hov.appendChild(bar); hov.classList.add('charging'); }
-          bar.firstChild.style.transform = `scaleX(${p.toFixed(3)})`;
-        }
-      }
-    }
-    requestAnimationFrame(tick);
-  })(performance.now());
+  // (the dwell cue is the shared Toybox ring round the card's border, drawn by shared/remote.js)
 
   // ---------- confetti (short-lived DOM bits) ----------
   const fx = $('fx');

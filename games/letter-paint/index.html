@@ -39,12 +39,14 @@
   #clear.gone { display: none; }   /* the progress bar stays up, full, after a win */
 
   /* progress in the top bar */
-  #progress { position: absolute; left: 660px; top: 0; width: 600px; height: 120px; display: flex; align-items: center; }
-  #star { margin-left: 18px; }
-  #bar { flex: 1; height: 52px; border-radius: 30px; background: #0003; border: 6px solid #fff6; overflow: hidden; }
+  /* shared page title (toybox.css .tb-title): icon + 'Pintar Letras' + a compact progress pill (<=360px) */
+  #ttl { color: #fff; text-shadow: 0 4px 0 #0003; }
+  #progress { flex: none; width: 340px; height: 120px; display: flex; align-items: center; margin-left: 8px; }
+  #star { margin-left: 12px; }
+  #bar { flex: 1; height: 44px; border-radius: 30px; background: #0003; border: 6px solid #fff6; overflow: hidden; }
   #fill { height: 100%; width: 100%; border-radius: 30px; background: linear-gradient(90deg, #ffd23f, #ff7ac8);
     transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s; will-change: transform; }   /* transform, not width: no layout while painting */
-  #star { font-size: 80px; line-height: 1; transition: transform .3s; filter: grayscale(1) opacity(.5); }
+  #star { font-size: 60px; line-height: 1; transition: transform .3s; filter: grayscale(1) opacity(.5); }
   #star.done { filter: none; transform: scale(1.25) rotate(-12deg); }
   #star.ping { animation: ping .5s ease-out; filter: none; }
   @keyframes ping { 40% { transform: scale(1.5) rotate(15deg); } }
@@ -119,7 +121,7 @@
 <div id="app">
   <div class="tb-home" id="home" data-dwell="800"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
   <div class="tile act" id="clear" data-dwell="1600"><span class="ic">🧽</span><span id="clear-t">Limpar</span></div>
-  <div id="progress"><div id="bar"><div id="fill"></div></div><div id="star">⭐</div></div>
+  <div class="tb-title" id="ttl"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="14" fill="#fff"/><path d="M20 48 L32 16 L44 48 M24.5 37 H39.5" stroke="#8b5cf6" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="9" fill="#ff7ac8" stroke="#fff" stroke-width="3"/></svg><span class="tb-label" data-tb-pt="Pintar Letras" data-tb-en="Letter Paint"></span><div id="progress"><div id="bar"><div id="fill"></div></div><div id="star">⭐</div></div></div>
   <div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
     <div class="tb-seg" data-dwell="800" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
     <div class="tb-seg" data-dwell="800" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>

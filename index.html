@@ -31,7 +31,8 @@
   /* a floor along the bottom and a small toy pile on it, bottom-left: static (no idle motion);
      touch a toy and it wiggles with a little boop (just for fun, nothing opens) */
   .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; background: #ffffff26; border-top: 6px solid #ffffff40; pointer-events: none; }
-  .toys { position: absolute; left: 28px; bottom: 8px; width: 210px; height: 153px; pointer-events: none; }
+  .toys { position: absolute; left: 36px; bottom: 10px; width: 300px; height: 218px; pointer-events: none; }
+  body[data-rows="3"] .toys { display: none; }   /* 13+ games: the shelf needs the floor */
   .toys .toy { pointer-events: visiblePainted; transform-box: fill-box; transform-origin: 50% 100%; }
   @keyframes toywig { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg) translateY(-14px); } 45% { transform: rotate(8deg) translateY(-6px); } 70% { transform: rotate(-4deg); } }
   @keyframes bounce { 0%, 100% { transform: none; } 30% { transform: translateY(-50px); } 55% { transform: none; } 75% { transform: translateY(-16px); } }
@@ -49,7 +50,7 @@
 </svg>
 
 <!-- the shelf comes first in the page so the first arrow press lands on the first game -->
-<div class="shelf" id="shelf" data-dpad-up=".top .tb-seg">
+<div class="shelf" id="shelf" data-floor="984">
   <!-- Wonder Lab -->
   <div class="tile t-lab" data-dwell="700" data-href="lab/index.html" data-say-pt="Laboratório Mágico" data-say-en="Wonder Lab">
     <div class="art"><svg viewBox="0 0 200 160" aria-hidden="true">

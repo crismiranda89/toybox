@@ -26,15 +26,33 @@
   try { document.fonts.ready.then(fit); } catch (e) { } // font-display: swap -> refit once the round font arrives
   document.addEventListener('langchange', apply);
 
-  // ---- the shelf: ONE fixed grid of 240 x 220 tiles, up to 6 per row, centred. No empty slots: 4 games
-  // are one compact row, 12 fit in 2 rows, 18 in 3. Tiles show their dwell as a ring round their border.
+  // ---- the shelf: rows of 240 x 220 tiles, at most 6 per row, balanced (cols = ceil(n / rows)), the last row
+  // centred, every row on its own plank, and the block centred between the header (120) and the floor.
+  const TW = 240, TH = 220, GX = 28, GY = 64, PLANK = 26, PAD = 36, TOP = 120;
   function layout() {
     const shelf = document.querySelector('.shelf'); if (!shelf) return;
-    const tiles = shelf.querySelectorAll('.tile');
-    shelf.style.setProperty('--cols', Math.max(1, Math.min(6, tiles.length)));
+    const tiles = [...shelf.querySelectorAll(':scope > .tile')], n = Math.max(1, tiles.length);
+    const rows = Math.ceil(n / 6), cols = Math.ceil(n / rows);
+    const floor = +(shelf.dataset.floor || 984);
+    const blockH = rows * TH + (rows - 1) * GY + PLANK;
+    const top = Math.max(TOP + 20, Math.round((TOP + floor - blockH) / 2));
+    shelf.style.width = (cols * TW + (cols - 1) * GX) + 'px';
+    shelf.style.top = top + 'px';
+    let pl = document.querySelector('.planks');
+    if (!pl) { pl = document.createElement('div'); pl.className = 'planks'; pl.setAttribute('aria-hidden', 'true'); shelf.parentNode.insertBefore(pl, shelf); }
+    pl.innerHTML = '';
+    for (let r = 0; r < rows; r++) {
+      const inRow = Math.min(cols, n - r * cols), w = inRow * TW + (inRow - 1) * GX + 2 * PAD;
+      const p = document.createElement('div'); p.className = 'plank';
+      p.style.width = w + 'px'; p.style.left = Math.round((innerWidth - w) / 2) + 'px';
+      p.style.top = (top + r * (TH + GY) + TH - 4) + 'px';
+      pl.appendChild(p);
+    }
+    document.body.dataset.rows = rows;
     document.querySelectorAll('.tile[data-dwell]').forEach(el => el.setAttribute('data-edge', ''));
     fit();
   }
+  addEventListener('resize', layout);
 
   function labelOf(el) {
     if (el.dataset.sayPt) return T.lang === 'pt' ? el.dataset.sayPt : el.dataset.sayEn;

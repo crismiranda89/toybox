@@ -7,6 +7,9 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../../shared/toybox.css">
 <style>
+  /* canvas keeps its 1396x852 pixels (saves stay valid) and is drawn scaled to 1288x786 under the 120px header */
+  :root { --sc: .92254; }
+  #ttl { color: #fff; text-shadow: 0 4px 0 #0004; }
   :root { --bar: #2b2350; --tile: #3d3270; --tile2: #4d4090; --sel: #ffe14d; --ink: #fff; --paint: #e53935; }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #1d1838; color: var(--ink);
@@ -17,7 +20,8 @@
   .ic svg { width: 86px; height: 86px; display: block; }
   .tile.sel { box-shadow: inset 0 0 0 9px var(--sel); }
   /* canvas area */
-  #stage { position: absolute; left: 262px; top: 14px; width: 1396px; height: 852px; border-radius: 22px; overflow: hidden;
+  #stage { position: absolute; left: 316px; top: 136px; width: 1396px; height: 852px; border-radius: 24px; overflow: hidden;
+    transform: scale(var(--sc)); transform-origin: 0 0;
     background: #fff; cursor: none; }
   #stage canvas, #stage svg.art { position: absolute; left: 0; top: 0; width: 1396px; height: 852px; }
   #stage svg.art { pointer-events: none; }
@@ -34,35 +38,34 @@
      tool columns start under them. The canvas keeps its fixed place (OX/OY below), so saved drawings still fit. */
   #home { position: absolute; left: 20px; top: 16px; z-index: 3; }
   #lang { position: absolute; right: 20px; top: 16px; z-index: 3; background: #ffffff1f; }
-  #undo { left: 14px; top: 136px; width: 234px; height: 160px; background: #2f7fd0; gap: 0; }
+  #undo { left: 41px; top: 136px; width: 234px; height: 160px; background: #2f7fd0; gap: 0; }
   #undo.empty { opacity: .4; }
-  #pages { left: 14px; top: 310px; width: 234px; height: 160px; gap: 2px; }
+  #pages { left: 41px; top: 314px; width: 234px; height: 160px; gap: 2px; }
   #pages .ic svg { width: 76px; height: 76px; }
-  #clear { left: 14px; top: 484px; width: 234px; height: 150px; gap: 0; }
+  #clear { left: 41px; top: 492px; width: 234px; height: 150px; gap: 0; }
   #clear .ic svg { width: 64px; height: 64px; }
   /* the Pen tile shows the STATE: green + pencil = painting is on; grey + hand = paused */
-  #pen { left: 14px; top: 648px; width: 234px; height: 218px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
+  #pen { left: 41px; top: 660px; width: 234px; height: 262px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
   #pen.locked { background: #6b5f88; box-shadow: none; }
   /* right toolbar */
-  #brush { left: 1672px; top: 132px; width: 234px; height: 150px; gap: 2px; }
-  #brush .cap { font-size: 22px; opacity: .8; }
+  #brush { left: 1645px; top: 136px; width: 234px; height: 150px; gap: 2px; }
   #brush .nm { font-size: 28px; color: var(--sel); }
-  .size { left: 1672px; width: 234px; height: 120px; }
+  .size { left: 1645px; width: 234px; height: 120px; }
   .size canvas { width: 178px; height: 110px; display: block; }
   .size.off canvas { opacity: .35; }
-  #s0 { top: 294px; } #s1 { top: 426px; } #s2 { top: 558px; }
-  #eraser { left: 1672px; top: 690px; width: 234px; height: 176px; gap: 2px; }
+  #s0 { top: 302px; } #s1 { top: 440px; } #s2 { top: 578px; }
+  #eraser { left: 1645px; top: 714px; width: 234px; height: 208px; gap: 2px; }
   #eraser svg { width: 120px; height: 72px; }
   /* colour row: each swatch's hit area touches its neighbours (no dead gaps); the visible tile sits inside a transparent border */
-  #colors { position: absolute; left: 0; top: 872px; width: 1920px; height: 208px; }
-  .sw { top: 0; width: 191.4px; height: 208px; border-radius: 36px; border: 8px solid transparent; background-clip: padding-box !important; }
+  #colors { position: absolute; left: 0; top: 930px; width: 1920px; height: 150px; }
+  .sw { top: 0; width: 191.4px; height: 150px; border-radius: 32px; border: 8px solid transparent; background-clip: padding-box !important; }
   #colors .sw.tb-hover, #colors .sw.tb-focus { outline-offset: -7px; }
-  .sw.sel { box-shadow: inset 0 0 0 10px #fff, 0 0 0 6px var(--sel); }
+  .sw.sel { box-shadow: inset 0 0 0 8px var(--sel), inset 0 0 0 16px #fff; }   /* inset only: never under the neighbours */
   .sw .say { position: absolute; left: 0; right: 0; bottom: 14px; font-size: 40px; color: #fff; opacity: 0; transition: opacity .2s;
     text-shadow: 0 3px 0 #000a, 0 0 6px #000; }
   .sw.said .say { opacity: 1; }
   /* "clear everything?" question, over the canvas: No is on the side he comes from, Yes far away */
-  #ask { position: absolute; left: 262px; top: 14px; width: 1396px; height: 852px; border-radius: 22px; z-index: 35;
+  #ask { position: absolute; left: 316px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 35;
     background: #1d1838e6; display: none; }
   #ask.show { display: block; }
   #ask .q { position: absolute; left: 0; right: 0; top: 70px; text-align: center; font-size: 76px; font-weight: 900; color: #fff; }
@@ -75,7 +78,7 @@
   #no canvas { display: block; width: 270px; height: 165px; border-radius: 16px; box-shadow: 0 0 0 6px #fff; background: #fff; }
   #no .keep span { position: absolute; right: -34px; top: -34px; } #no .keep svg { width: 84px; height: 84px; display: block; filter: drop-shadow(0 3px 0 #0006); }
   /* drawers */
-  .drawer { position: absolute; left: 262px; top: 14px; width: 1396px; height: 852px; border-radius: 22px; z-index: 30;
+  .drawer { position: absolute; left: 316px; top: 136px; transform: scale(var(--sc)); transform-origin: 0 0; width: 1396px; height: 852px; border-radius: 22px; z-index: 30;
     background: #2b2350f2; display: none; flex-wrap: wrap; align-content: center; justify-content: center; gap: 20px; padding: 20px; }
   .drawer.show { display: flex; }
   .drawer .tile { position: relative; width: 206px; height: 250px; font-size: 28px; }
@@ -114,7 +117,7 @@
   .conf { position: absolute; top: -30px; width: 22px; height: 30px; border-radius: 5px; pointer-events: none; z-index: 40;
     animation: fall 1.7s ease-in forwards; }
   @keyframes fall { to { transform: translate(var(--dx), 920px) rotate(var(--rot)); opacity: .2; } }
-  #cheer { position: absolute; left: 262px; top: 330px; width: 1396px; text-align: center; font-size: 110px; font-weight: 900;
+  #cheer { position: absolute; left: 316px; top: 440px; width: 1288px; text-align: center; font-size: 110px; font-weight: 900;
     color: #ffe14d; -webkit-text-stroke: 4px #2b2350; pointer-events: none; z-index: 41; display: none; }
   #cheer.show { display: block; animation: pop 1.6s ease-out forwards; }
   @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 20% { transform: scale(1.1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
@@ -135,6 +138,7 @@
     <div class="tb-seg" data-dwell="800" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
     <div class="tb-seg" data-dwell="800" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
   </div>
+<div class="tb-title" id="ttl"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 C16 6 6 18 6 32 C6 48 20 58 32 58 C37 58 38 54 36 50 C34 46 36 42 41 42 H48 C54 42 58 38 58 31 C58 17 46 6 32 6Z" fill="#ffe9c4"/><circle cx="20" cy="26" r="5.5" fill="#e53935"/><circle cx="31" cy="17" r="5.5" fill="#1e88e5"/><circle cx="44" cy="22" r="5.5" fill="#43a047"/><circle cx="19" cy="42" r="5.5" fill="#fdd835"/></svg><span class="tb-label" data-tb-pt="Pintura Mágica" data-tb-en="Magic Paint"></span></div>
 <div class="tile" id="undo" data-dwell><span class="ic" data-i="undo"></span><span data-t="undo"></span></div>
 <div class="tile" id="pages" data-dwell><span class="ic" data-i="pictures"></span><span data-t="pages"></span></div>
 <div class="tile" id="clear" data-dwell="1500"><span class="ic" id="clearIc"></span><span id="clearTx"></span></div>
@@ -146,7 +150,7 @@
   <div class="tile" id="yes" data-dwell="1500"><span class="ic" data-i="trash"></span><span data-t="yes"></span></div>
 </div>
 
-<div class="tile" id="brush" data-dwell><span class="cap" data-t="brushes"></span><span class="ic" id="brushIc"></span><span class="nm" id="brushNm"></span></div>
+<div class="tile" id="brush" data-dwell><span class="ic" id="brushIc"></span><span class="nm" id="brushNm"></span></div>
 <div class="tile size" id="s0" data-dwell data-size="0"><canvas width="210" height="130"></canvas></div>
 <div class="tile size" id="s1" data-dwell data-size="1"><canvas width="210" height="130"></canvas></div>
 <div class="tile size" id="s2" data-dwell data-size="2"><canvas width="210" height="130"></canvas></div>
@@ -407,7 +411,7 @@ function note(ic, txt) {
 // When the pointer runs into a lift strip, the fast straight run that went there is dropped (it was a trip to the toolbar).
 const cv = $('cv'), ctx = cv.getContext('2d');
 const tail = $('tail'), tctx = tail.getContext('2d');
-const W = 1396, H = 852, OX = 262, OY = 14;
+const W = 1396, H = 852, OX = 316, OY = 136, SC = 786 / 852;   // canvas pixels -> screen: scale(SC) at (OX,OY)
 const ZONE = { l: 70, r: 70, t: 0, b: 60 };      // pen lifts in these edge strips (next to the toolbars)
 const REST_MS = 750, REST_PX = 36;               // rest this long (within this radius, smoothed) to put the pen down
 const WET_MS = 2500;                              // newest part of the stroke stays "wet" (removable) this long
@@ -713,7 +717,7 @@ const cur = $('cur'), curDot = cur.querySelector('.dot'), curRing = cur.querySel
 function edgeOf(x, y) { return x < ZONE.l ? 'l' : x > W - ZONE.r ? 'r' : y > H - ZONE.b ? 'b' : y < ZONE.t ? 't' : ''; }
 let curShown = null, offBlocked = false;
 addEventListener('pointermove', e => {
-  const x = e.clientX - OX, y = e.clientY - OY, now = performance.now();
+  const x = (e.clientX - OX) / SC, y = (e.clientY - OY) / SC, now = performance.now();
   const onStage = x >= 0 && y >= 0 && x <= W && y <= H && !blocked();
   if (curShown !== onStage) { cur.style.display = onStage ? 'block' : 'none'; curShown = onStage; }
   cur.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
@@ -810,7 +814,7 @@ function cheer() {
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => T.beep(f, 160, 'triangle', .12), i * 110));
   for (let i = 0; i < 28; i++) {
     const d = document.createElement('div'); d.className = 'conf';
-    d.style.left = (262 + 40 + Math.random() * (W - 80)) + 'px';
+    d.style.left = (OX + 40 + Math.random() * (W * SC - 80)) + 'px';
     d.style.background = CONF[i % CONF.length];
     d.style.setProperty('--dx', (Math.random() * 240 - 120) + 'px');
     d.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
@@ -916,7 +920,7 @@ function refresh() {
   refreshUndo();
   // cursor dot = brush size + colour
   const w = isBucket() ? 34 : isE ? sizePx() * 1.8 : Math.max(20, sizePx());
-  cur.style.setProperty('--up', Math.max(60, w + 16) + 'px'); cur.style.setProperty('--dn', Math.max(46, w + 10) + 'px');
+  cur.style.setProperty('--up', Math.max(60, w * SC + 16) + 'px'); cur.style.setProperty('--dn', Math.max(46, w * SC + 10) + 'px');
   cur.style.setProperty('--blob', isE ? '#fff' : paintCss);
   lastBadge = '';
   document.title = T.t({ pt: 'Pintura Mágica', en: 'Magic Paint' });

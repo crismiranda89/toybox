@@ -1,14 +1,14 @@
 * { box-sizing: border-box; cursor: none !important; }
-/* the wand + the fat progress bar are our dwell cue; remote.js's white ring on top made the wand a magnifying glass */
+/* the wand is the pointer; the dwell cue is the shared Toybox ring round each card's border (shared/remote.js) */
 #tb-ring { display: none !important; }
 /* No web fonts (offline, no CDN): a heavy rounded-ish stack; webOS falls back to its own sans. */
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #7fd3ff; font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif; color: #2b2340; user-select: none; -webkit-user-select: none; }
 #meadow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
 
-.tile { position: relative; border-radius: 36px; display: flex; align-items: center; justify-content: center; transition: transform .18s ease; }
-[data-dwell].tb-hover:not([data-no-dwell]) { transform: scale(1.06); }
+.tile { position: relative; border-radius: 28px; display: flex; align-items: center; justify-content: center; transition: transform .18s ease; }
+[data-dwell].tb-hover:not([data-no-dwell]) { transform: translateY(-6px) scale(1.04); outline: none; }
 /* a tile asleep under a resting wand: a pulsing dashed ring says "move the wand" (opacity only: cheap on the TV GPU) */
-.tile.asleep::before { content: ''; position: absolute; inset: 12px; border: 9px dashed #fff; border-radius: 26px; pointer-events: none; animation: dashPulse 1s ease-in-out infinite alternate; z-index: 2; }
+.tile.asleep::before { content: ''; position: absolute; inset: 10px; border: 7px dashed #fff; border-radius: 20px; pointer-events: none; animation: dashPulse 1s ease-in-out infinite alternate; z-index: 2; }
 .animal.asleep::before { border-color: #8a4dff; }
 @keyframes dashPulse { from { opacity: .25; } to { opacity: 1; } }
 /* ...and after a beat its picture/icon wiggles */
@@ -16,19 +16,12 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 /* our own keyboard focus ring while a card is open (same look as remote.js) */
 .tile.kfocus { outline: 6px dashed #ffe14d; outline-offset: 4px; }
 
-/* dwell progress: a fat bar along the bottom of the hovered tile (easy to read from the sofa) */
-.prog { position: absolute; left: 22px; right: 22px; bottom: 14px; height: 22px; border-radius: 11px; background: #0002; overflow: hidden; pointer-events: none; }
-.prog i { position: absolute; inset: 0; border-radius: 11px; background: linear-gradient(90deg, #ffd34d, #ff6fb5); transform-origin: 0 50%; transform: scaleX(0); }
-.tile.charging { box-shadow: 0 0 0 10px #ffe14d, 0 12px 0 #0002 !important; }
 
 /* ---- top bar: the shared 120px header (shared/toybox.css .tb-bar): Home left, title centre, stars + PT/EN right ---- */
 #bar { position: fixed; z-index: 6; }
-/* Home is the shared coral button (shared/toybox.css); while a card is open it becomes a red Close */
-.home .ico-close, .home .lbl { display: none; }
-.home.asClose { background: #ff5a6e; box-shadow: 0 8px 0 #b8293a, 0 0 0 6px #fff; }
-.home.asClose .ico-home, .home.asClose .tb-label:not(.lbl) { display: none; }
-.home.asClose .ico-close { display: block; width: 54px; height: 54px; }
-.home.asClose .lbl { display: block; }
+/* Home is the shared coral button (shared/toybox.css). While a card is open it steps away: the card's own
+   Fechar tile closes it (one Close, not two; Back on the remote also closes the card). */
+body.modal #home { display: none; }
 #title { gap: 12px; font-size: 56px; color: #5b2fb0; overflow: hidden; right: 520px; left: 260px;
   text-shadow: 3px 3px 0 #fff, -3px 3px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff, 0 6px 0 #fff; }
 #titleText { overflow: hidden; text-overflow: ellipsis; }
@@ -43,23 +36,25 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.6) rotate(20deg); } 100% { transform: scale(1); } }
 
 /* ---- animal field ---- */
-/* 9 animals + 'more' in one tidy 5 x 2 grid of 300 x 330 cards, centred under the header */
-#field { position: fixed; left: 0; right: 0; top: 176px; margin: 0 auto; width: max-content; z-index: 1; display: grid; grid-template-columns: repeat(5, 300px); grid-template-rows: repeat(2, 330px); gap: 36px 40px; }
+/* 11 animals + 'more' in a 6 x 2 grid of 240 x 260 cards (the same size family as the hub tiles), centred
+   in the space under the header */
+#field { position: fixed; left: 0; right: 0; top: 300px; margin: 0 auto; width: max-content; z-index: 1; display: grid; grid-template-columns: repeat(6, 240px); grid-template-rows: repeat(2, 260px); gap: 28px; }
 /* fill-mode backwards: popin must not keep holding transform, or the hover grow is lost */
-.animal { background: #fffffff2; flex-direction: column; box-shadow: 0 12px 0 #0000001f; animation: popin .45s ease backwards; }
+.animal { background: #fffffff2; flex-direction: column; box-shadow: 0 8px 0 #0003; animation: popin .45s ease backwards; }
 /* only animals not found yet bob ("pick me!"); found ones rest: fewer moving layers for the TV GPU */
-.animal .pic { font-size: 150px; line-height: 1; }
+.animal .pic { font-size: 110px; line-height: 1; }
 .animal:not(.seen) .pic { animation: bob 3.4s ease-in-out infinite; }
 .animal:nth-child(2n) .pic { animation-delay: -1.2s; }
 .animal:nth-child(3n) .pic { animation-delay: -2.1s; }
-.animal .nm { font-size: 40px; font-weight: 900; margin-top: 8px; margin-bottom: 22px; white-space: nowrap; }
-.animal .badge { position: absolute; top: -14px; right: -14px; width: 70px; height: 70px; display: none; }
+.animal .nm { font-size: 34px; font-weight: 900; margin-top: 10px; white-space: nowrap; max-width: 216px; overflow: hidden; }
+.animal .badge { position: absolute; top: -12px; right: -12px; width: 56px; height: 56px; display: none; z-index: 7; }
 .animal.seen .badge { display: block; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes popin { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.more { flex-direction: column; gap: 14px; background: linear-gradient(160deg, #ff6fb5, #a66bff 50%, #49b8ff); color: #fff; box-shadow: 0 12px 0 #0000002a; text-align: center; }
-.more .dice { width: 130px; height: 130px; }
-.more .nm { font-size: 40px; font-weight: 900; line-height: 1.05; text-shadow: 0 4px 0 #0003; padding: 0 10px; }
+.more { flex-direction: column; gap: 10px; background: linear-gradient(160deg, #ff6fb5, #a66bff 50%, #49b8ff); color: #fff; box-shadow: 0 8px 0 #0003; text-align: center; }
+.more .dice { width: 100px; height: 100px; }
+.more .dice svg { width: 100%; height: 100%; display: block; }
+.more .nm { font-size: 32px; font-weight: 900; line-height: 1.05; text-shadow: 0 4px 0 #0003; padding: 0 10px; }
 .more.spin .dice { animation: spin .7s ease; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* while a layer is open the field rests (no bobbing under the overlay) and the sun/cloud hide (no muddy disc) */
@@ -67,7 +62,7 @@ body.modal .animal .pic { animation-play-state: paused; }
 body.modal #sun, body.modal #clouds { display: none; }
 /* chosen: the tile hops up before the card grows out of it */
 .animal.picked { animation: hop .38s cubic-bezier(.3,1.6,.5,1) both; z-index: 3; }
-@keyframes hop { 0% { transform: scale(1.06); } 50% { transform: scale(1.22) translateY(-30px) rotate(-4deg); } 100% { transform: scale(1.15) translateY(-10px); } }
+@keyframes hop { 0% { transform: translateY(-6px) scale(1.04); } 50% { transform: scale(1.22) translateY(-30px) rotate(-4deg); } 100% { transform: scale(1.15) translateY(-10px); } }
 
 /* ---- layers (card, trophy) ---- */
 .layer { position: fixed; inset: 0; z-index: 5; background: #1b1440b3; display: flex; align-items: flex-start; justify-content: center; padding-top: 200px; perspective: 2000px; }

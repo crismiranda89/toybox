@@ -31,15 +31,16 @@
 .tb-seg[data-dwell].tb-hover, .tb-seg[data-dwell].tb-focus { outline: none; transform: translateY(-4px); }
 .tb-home::after, .tb-seg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   border: 6px solid transparent; }
-.tb-home.tb-hover::after, .tb-seg.tb-hover::after { border-color: #ffffff73; }   /* soft: the running ring is the cue */
+.tb-home.tb-hover::after, .tb-seg.tb-hover::after { border-color: transparent; }   /* the running yellow ring is the cue */
 .tb-home.tb-focus::after, .tb-seg.tb-focus::after { border: 6px dashed #ffe14d; }
-.tb-seg.on.tb-hover::after { border-color: #2b235040; }
 
-/* ---- the choosing cue: one ring that travels round the chosen thing's border ---- */
+
+/* ---- the choosing cue, the SAME on every page: a yellow ring on a dark under-stroke that travels round the
+   chosen thing's own border (shared/remote.js draws it on any target 120px or bigger) ---- */
 .tb-edge { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
 .tb-edge rect { fill: none; stroke-linecap: round; }
-.tb-edge .u { stroke: #2b235066; }
-.tb-edge .o { stroke: #fff; }
+.tb-edge .u { stroke: #2b2350; }
+.tb-edge .o { stroke: #ffe14d; }
 
 /* ---- one header for every page: a 120px strip, Home top-left, title centred, PT/EN top-right ----
    Pages place: .tb-bar (the strip), .tb-bar > .tb-home (left), .tb-title (centre), .tb-lang (right). */
@@ -47,5 +48,9 @@
 .tb-bar > * { pointer-events: auto; }
 .tb-bar > .tb-home { position: absolute; left: 20px; top: 16px; }
 .tb-bar > .tb-lang { position: absolute; right: 20px; top: 16px; }
-.tb-bar > .tb-title { position: absolute; left: 260px; right: 260px; top: 16px; height: 100px; display: flex; align-items: center; justify-content: center;
-  font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; font-weight: 900; font-size: 64px; line-height: 1; white-space: nowrap; }
+/* the title: the same on every page (small 64px icon on the left, then the name at 56px); pages pick the colour */
+.tb-title { position: absolute; left: 260px; right: 260px; top: 16px; height: 104px; display: flex; align-items: center; justify-content: center; gap: 16px;
+  font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; font-weight: 900; font-size: 56px; line-height: 1; white-space: nowrap;
+  pointer-events: none; }
+.tb-title > svg { width: 64px; height: 64px; flex: none; display: block; }
+.tb-title > .tb-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }

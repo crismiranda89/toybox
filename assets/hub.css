@@ -19,12 +19,15 @@ button { font: inherit; }
 .top > .tb-lang { position: absolute; right: 20px; top: 16px; }
 .top .grow { position: absolute; left: 260px; right: 260px; top: 10px; height: 110px; display: flex; justify-content: center; align-items: center; pointer-events: none; }
 
-/* ---- the shelf: ONE fixed grid, same on every hub. Tiles are 240 x 220, up to 6 per row (hub.js sets --cols),
-   centred, first row at y = 210. 4 games = one short row; 12 = 2 rows; 18 = 3 rows. No empty placeholder slots.
-   Each row stands on a wooden plank drawn by the shelf's own background (one plank per 248px row: no extra DOM). */
-.shelf { --cols: 4; position: absolute; top: 210px; left: 0; right: 0; margin: 0 auto; width: max-content; display: grid;
-  grid-template-columns: repeat(var(--cols), 240px); grid-auto-rows: 220px; gap: 28px; padding: 0 36px 28px; border-radius: 16px;
-  background: repeating-linear-gradient(180deg, transparent 0 222px, #e9b577 222px 236px, #b07843 236px 248px); }
+/* ---- the shelf: the same on every hub. Tiles are 240 x 220. hub.js balances the rows (at most 6 per row:
+   7 = 4+3, 8 = 4+4, 9 = 5+4, 12 = 6+6), centres the last row, and centres the whole block in the free space
+   between the header and the floor (the shelf's data-floor). Each row stands on its own wooden plank
+   (.plank, as wide as its row + 36px each side), with clear space above the next row. */
+.shelf { position: absolute; top: 400px; left: 0; right: 0; margin: 0 auto; width: 1092px; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 64px 28px; z-index: 1; }
+.planks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.plank { position: absolute; height: 26px; border-radius: 8px; background: linear-gradient(180deg, #f0c286 0 50%, #b07843 50% 100%);
+  box-shadow: 0 8px 0 #0002; }
 
 .tile {
   position: relative; width: 240px; height: 220px; border-radius: 28px; border: 0; padding: 0;
@@ -40,9 +43,9 @@ button { font: inherit; }
 /* hover / D-pad focus: lift a little + a white border INSIDE the tile. Nothing else moves. */
 .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 6px solid transparent; pointer-events: none; z-index: 5; }
 .tile[data-dwell].tb-hover, .tile[data-dwell].tb-focus { outline: none; transform: translateY(-6px) scale(1.04); box-shadow: 0 14px 0 #0002; z-index: 2; }
-.tile.tb-hover::after { border-color: #ffffff73; }   /* soft: the running ring (solid white) is the cue */
+.tile.tb-hover::after { border-color: transparent; }   /* the running yellow ring is the cue (no white-on-white) */
 .tile.tb-focus::after { border: 6px dashed #ffe14d; }
-.tile.tb-hover.tb-focus::after { border: 6px solid #ffffff73; }
+.tile.tb-hover.tb-focus::after { border-color: transparent; }
 
 /* chosen: a quick squash-and-pop, then the page fades to the next page's colour (no zoom into the tile) */
 @keyframes pop { 0% { transform: translateY(-6px) scale(1.04); } 45% { transform: translateY(-2px) scale(.95); } 100% { transform: translateY(-6px) scale(1.07); } }
