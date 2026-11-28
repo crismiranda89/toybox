@@ -5,11 +5,11 @@
 // Pages also load shared/toybox.css for the shared Home button, PT/EN pill and font.
 // Usage: <script src="../../shared/remote.js"></script>, then Toybox.onChoose(el => ...) or el.addEventListener('choose', ...).
 (function () {
-  const DWELL_MS = 900;
-  const LANG_KEY = 'toybox.lang';
+  const DWELL_MS = 1300;
+  const LANG_KEY = 'toybox.lang2';   // new key: English is the default again even where PT was saved before
   const T = window.Toybox = {
     DWELL_MS,
-    lang: localStorage.getItem(LANG_KEY) || 'pt',
+    lang: localStorage.getItem(LANG_KEY) || 'en',
     pointer: { x: -1, y: -1, active: false },
     setLang(l) { T.lang = l; localStorage.setItem(LANG_KEY, l); document.documentElement.lang = l === 'pt' ? 'pt-PT' : 'en'; document.dispatchEvent(new CustomEvent('langchange', { detail: l })); },
     // pick the current language from {pt:'…', en:'…'}
@@ -50,7 +50,7 @@
   //  - ARMING: after a page loads, nothing is chosen until the pointer has moved > ARM_PX from where it
   //    was first seen, or has been off that first target for ARM_OFF_MS (a resting, trembling hand on
   //    the last page's tile must not choose the tile that now sits under it). body gets .armed.
-  // Timings come from data-dwell (ms): hub tiles 700, Home / PT-EN 800, grown-ups 1500.
+  // Timings come from data-dwell (ms): hub tiles 1200, Home / PT-EN 1200, grown-ups 2000.
   //  - ANCHOR: where the dwell (re)started is remembered; if the pointer wanders more than ANCHOR_PX from it,
   //    the dwell restarts there. A lazy drift (an arm resting on a lap, ~0.04 px/ms) never stays inside
   //    ANCHOR_PX for a whole dwell, while a trembling hand (a few px back and forth) does.

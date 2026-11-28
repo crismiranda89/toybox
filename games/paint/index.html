@@ -136,10 +136,10 @@
 
 <!-- the colour row comes first in the page so the D-pad's first arrow press lands on a colour, never on Home -->
 <div id="colors"></div>
-<div class="tb-home" id="home" data-dwell="800"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
+<div class="tb-home" id="home" data-dwell="1200"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
 <div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
-    <div class="tb-seg" data-dwell="800" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
-    <div class="tb-seg" data-dwell="800" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
   </div>
 <div class="tb-title" id="ttl"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 C16 6 6 18 6 32 C6 48 20 58 32 58 C37 58 38 54 36 50 C34 46 36 42 41 42 H48 C54 42 58 38 58 31 C58 17 46 6 32 6Z" fill="#ffe9c4"/><circle cx="20" cy="26" r="5.5" fill="#e53935"/><circle cx="31" cy="17" r="5.5" fill="#1e88e5"/><circle cx="44" cy="22" r="5.5" fill="#43a047"/><circle cx="19" cy="42" r="5.5" fill="#fdd835"/></svg><span class="tb-label" data-tb-pt="Pintura Mágica" data-tb-en="Magic Paint"></span></div>
 <div class="tile" id="undo" data-dwell><span class="ic" data-i="undo"></span><span data-t="undo"></span></div>
@@ -417,6 +417,8 @@ const tail = $('tail'), tctx = tail.getContext('2d');
 const W = 1396, H = 852, OX = 334, OY = 136, SC = 764 / 852;   // canvas pixels -> screen: scale(SC) at (OX,OY)
 const ZONE = { l: 70, r: 70, t: 0, b: 60 };      // pen lifts in these edge strips (next to the toolbars)
 const REST_MS = 750, REST_PX = 36;               // rest this long (within this radius, smoothed) to put the pen down
+const START_SPEED = 800, START_MS = 90;           // ...or just move slowly (canvas px/s) for this long: painting starts at once,
+                                                  // while a fast trip across the canvas (to the toolbars) still never paints
 const WET_MS = 2500;                              // newest part of the stroke stays "wet" (removable) this long
 const REACH_MIN_PX = 50, REACH_MIN_SPEED = 60;    // the run into a strip must end at least this fast (px/s) to be a trip
 const REACH_SLOW = 60;                            // below this speed (px/s) he was painting, not travelling
@@ -433,6 +435,7 @@ let pen = 'up';                // 'up' | 'down'
 let needMove = false;          // after choosing something over the canvas: the pointer must move before the pen can go down
 let rest = { x: 0, y: 0, t: 0 };
 let sm = null;                 // smoothed pointer (remote jitter)
+let spd = 1e9, spdT = 0, spdX = 0, spdY = 0, slowT = 0;   // smoothed pointer speed on the canvas, and since when it is slow
 let pending = [];              // wet points [{x,y,t,seed}], pending[0] = last committed point (anchor)
 let wet = null, tailS = null;  // brush states (commit side, tail side): identical seeds -> identical paint
 let lastP = null;              // last pointer point inside the paintable area (stage coords)
@@ -525,10 +528,11 @@ function addPoint(x, y, t) {
   pending.push(p);
   clipped(tctx, () => seg(tctx, prev || p, p, tailS));   // incremental: only the new segment is drawn
 }
-function penDown(x, y) {
+let byMove = false;            // this stroke started by moving slowly (not by resting)
+function penDown(x, y, moved) {
   if (pen === 'down') return;
   if (isBucket()) { bucketFill(x, y); needMove = true; return; }   // the bucket pours once per rest
-  snap();
+  snap(); byMove = !!moved;
   pen = 'down'; const hue = Math.random() * 360;
   wet = { carry: 0, hue }; tailS = { carry: 0, hue }; pending = [];
   strokeLen = 0; strokeT0 = performance.now(); stage.classList.add('pd');
@@ -589,7 +593,7 @@ function trimReach(edge) {
   if (!broke) why = 'start';     // walked back to the oldest wet point without finding where the trip began
   const before = Math.max(0, strokeLen - path);             // ink laid down before the run (whole stroke, incl. committed)
   let trust;
-  if (before < 40) trust = end.t - strokeT0 <= DASH_MS;      // the run IS the stroke: a quick dash = trip, a long one = painting
+  if (before < 40) trust = end.t - strokeT0 <= DASH_MS || (byMove && why === 'start');   // ...or it began on the move and never turned: a slow trip      // the run IS the stroke: a quick dash = trip, a long one = painting
   else trust = why === 'pause' || why === 'slow';
   let cut = i;
   if (!trust) {        // ambiguous: only drop the last bit of the approach
@@ -598,7 +602,8 @@ function trimReach(edge) {
     path = p;
   }
   lastTrim = { why, trust, path: Math.round(path), before: Math.round(before), vReach: Math.round(vReach), kept: cut, of: n };
-  if (trust && before < 40) pending.length = pending[0].done ? 1 : 0;   // a pure trip: not even the dot where the pen went down
+  if (trust && (before < 40 || (byMove && before < 120))) pending.length = pending[0].done ? 1 : 0;   // a pure trip: not even the dot where the pen went down
+                                                     // (a move-started stroke's first ~100 px read slow while its speed settles)
   else if (path >= REACH_MIN_PX) pending.length = cut + 1;
 }
 // draw wet points older than `age` ms into the committed canvas (age < 0 = everything)
@@ -727,9 +732,14 @@ addEventListener('pointermove', e => {
   if (!onStage || !inZone(x, y)) { penUp(edgeOf(x, y) || 't'); rest = { x, y, t: now }; sm = null; lastP = null; offBlocked = blocked(); return; }
   if (!sm) {   // just came onto the canvas: the rest starts now (not when it stopped in the strip); coming in from outside is a move
     rest = { x, y, t: now }; if (!offBlocked) needMove = false;
+    spd = 1e9; spdT = 0; slowT = 0;
   }
+  if (spdT) { const v = Math.hypot(x - spdX, y - spdY) / Math.max(8, now - spdT) * 1000; spd = spd > 1e8 ? v : spd * 0.5 + v * 0.5; }
+  spdX = x; spdY = y; spdT = now;
+  if (spd < START_SPEED) { if (!slowT) slowT = now; } else slowT = 0;
   sm = sm ? { x: sm.x + (x - sm.x) * .35, y: sm.y + (y - sm.y) * .35 } : { x, y };
   if (Math.hypot(sm.x - rest.x, sm.y - rest.y) > REST_PX) { rest = { x: sm.x, y: sm.y, t: now }; needMove = false; }
+  if (pen === 'up' && slowT && now - slowT >= START_MS && !isBucket() && !st.locked && !needMove && !blocked()) penDown(x, y, true);   // slow move = paint now
   if (pen === 'down') {
     if (lastPaintT) paintMs += Math.min(100, now - lastPaintT);
     lastPaintT = now; addPoint(x, y, now);
