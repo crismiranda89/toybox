@@ -36,6 +36,10 @@
   const TW = 240, TH = 220, GX = 28, GY = 64, PLANK = 26, PAD = 36, TOP = 120;
   function layout() {
     const shelf = document.querySelector('.shelf'); if (!shelf) return;
+    if (document.documentElement.classList.contains('phone')) {   // phone: CSS stacks the tiles, no planks
+      shelf.style.width = shelf.style.top = ''; const old = document.querySelector('.planks'); if (old) old.remove();
+      document.body.dataset.rows = 1; fit(); return;
+    }
     const tiles = [...shelf.querySelectorAll(':scope > .tile')], n = Math.max(1, tiles.length);
     const rows = Math.ceil(n / 6), cols = Math.ceil(n / rows);
     const floor = +(shelf.dataset.floor || 984);
