@@ -30,29 +30,28 @@
   .edge.b { left: 70px; bottom: 0; width: 1256px; height: 60px; border-top: 5px dashed var(--paint); }
   /* left toolbar (Pen tile at the bottom, out of the way) */
   /* shared coral Home + PT/EN pill (shared/toybox.css), sized to the 234 px toolbar */
-  #home { position: absolute; left: 14px; top: 14px; width: 234px; }
-  #lang { position: absolute; left: 14px; top: 156px; width: 234px; background: #ffffff1f; }
-  #lang .tb-seg { width: 108px; height: 90px; gap: 6px; }
-  #lang .tb-seg > svg { width: 42px; height: 28px; border-radius: 4px; }
-  #lang .tb-seg b { font-size: 28px; }
-  #undo { left: 14px; top: 270px; width: 234px; height: 148px; background: #2f7fd0; gap: 0; }
+  /* the shared header: Home top-left, PT/EN top-right (both the standard size, shared/toybox.css), the
+     tool columns start under them. The canvas keeps its fixed place (OX/OY below), so saved drawings still fit. */
+  #home { position: absolute; left: 20px; top: 16px; z-index: 3; }
+  #lang { position: absolute; right: 20px; top: 16px; z-index: 3; background: #ffffff1f; }
+  #undo { left: 14px; top: 136px; width: 234px; height: 160px; background: #2f7fd0; gap: 0; }
   #undo.empty { opacity: .4; }
-  #pages { left: 14px; top: 430px; width: 234px; height: 140px; gap: 2px; }
+  #pages { left: 14px; top: 310px; width: 234px; height: 160px; gap: 2px; }
   #pages .ic svg { width: 76px; height: 76px; }
-  #clear { left: 14px; top: 582px; width: 234px; height: 120px; gap: 0; }
+  #clear { left: 14px; top: 484px; width: 234px; height: 150px; gap: 0; }
   #clear .ic svg { width: 64px; height: 64px; }
   /* the Pen tile shows the STATE: green + pencil = painting is on; grey + hand = paused */
-  #pen { left: 14px; top: 714px; width: 234px; height: 152px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
+  #pen { left: 14px; top: 648px; width: 234px; height: 218px; background: #2f9e6b; gap: 2px; box-shadow: 0 0 0 5px #7dffb8 inset; }
   #pen.locked { background: #6b5f88; box-shadow: none; }
   /* right toolbar */
-  #brush { left: 1672px; top: 14px; width: 234px; height: 210px; gap: 2px; }
+  #brush { left: 1672px; top: 132px; width: 234px; height: 150px; gap: 2px; }
   #brush .cap { font-size: 22px; opacity: .8; }
   #brush .nm { font-size: 28px; color: var(--sel); }
-  .size { left: 1672px; width: 234px; height: 140px; }
-  .size canvas { width: 210px; height: 130px; display: block; }
+  .size { left: 1672px; width: 234px; height: 120px; }
+  .size canvas { width: 178px; height: 110px; display: block; }
   .size.off canvas { opacity: .35; }
-  #s0 { top: 236px; } #s1 { top: 388px; } #s2 { top: 540px; }
-  #eraser { left: 1672px; top: 692px; width: 234px; height: 174px; gap: 2px; }
+  #s0 { top: 294px; } #s1 { top: 426px; } #s2 { top: 558px; }
+  #eraser { left: 1672px; top: 690px; width: 234px; height: 176px; gap: 2px; }
   #eraser svg { width: 120px; height: 72px; }
   /* colour row: each swatch's hit area touches its neighbours (no dead gaps); the visible tile sits inside a transparent border */
   #colors { position: absolute; left: 0; top: 872px; width: 1920px; height: 208px; }
@@ -131,10 +130,10 @@
 
 <!-- the colour row comes first in the page so the D-pad's first arrow press lands on a colour, never on Home -->
 <div id="colors"></div>
-<div class="tb-home" id="home" data-dwell="1100"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
+<div class="tb-home" id="home" data-dwell="800"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
 <div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
-    <div class="tb-seg" data-dwell="1100" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
-    <div class="tb-seg" data-dwell="1100" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+    <div class="tb-seg" data-dwell="800" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="800" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
   </div>
 <div class="tile" id="undo" data-dwell><span class="ic" data-i="undo"></span><span data-t="undo"></span></div>
 <div class="tile" id="pages" data-dwell><span class="ic" data-i="pictures"></span><span data-t="pages"></span></div>

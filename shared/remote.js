@@ -1,6 +1,7 @@
 // Toybox shared helpers for TV pointer remotes (LG Magic Remote, air mouse) and small children.
 // No clicking needed: any element with [data-dwell] is chosen by hovering over it for DWELL_MS
-// (a ring fills while you hover; shared Home / PT-EN buttons fill a ring round their border). Clicks, Enter and the D-pad also work.
+// once the pointer has settled on it (see the settle rule below; a ring fills while you rest, and Home / PT-EN /
+// [data-edge] tiles fill a ring round their own border). Clicks, Enter and the D-pad also work.
 // Pages also load shared/toybox.css for the shared Home button, PT/EN pill and font.
 // Usage: <script src="../../shared/remote.js"></script>, then Toybox.onChoose(el => ...) or el.addEventListener('choose', ...).
 (function () {
@@ -41,8 +42,19 @@
   };
   document.documentElement.lang = T.lang === 'pt' ? 'pt-PT' : 'en';
 
-  // ---- dwell selection ----
-  let cur = null, start = 0, done = false;
+  // ---- dwell selection: ONE settle rule for every page (hubs and games) ----
+  // The dwell only counts while the pointer has really STOPPED on a target:
+  //  - it restarts while the pointer still travels (net speed over the last CALM_WIN ms > CALM px/ms,
+  //    or > FAST over the last WIN ms), so a slow glide or a wandering arm never chooses;
+  //  - it restarts while the pointer sits in the outer EDGE band of the target (6% of its size);
+  //  - ARMING: after a page loads, nothing is chosen until the pointer has moved > ARM_PX from where it
+  //    was first seen, or has been off that first target for ARM_OFF_MS (a resting, trembling hand on
+  //    the last page's tile must not choose the tile that now sits under it). body gets .armed.
+  // Timings come from data-dwell (ms): hub tiles 700, Home / PT-EN 800, grown-ups 1500.
+  const FAST = 0.18, WIN = 250, CALM = 0.05, CALM_WIN = 120, EDGE = 0.06, ARM_PX = 80, ARM_OFF_MS = 350;
+  let cur = null, start = 0, done = false, samples = [];
+  let armed = false, origin = null, firstEl = null, offSince = 0;
+  function disarm() { armed = false; origin = null; firstEl = null; offSince = 0; if (document.body) document.body.classList.remove('armed'); }
   const ring = document.createElement('div');
   ring.id = 'tb-ring';
   ring.innerHTML = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/></svg>';
@@ -66,17 +78,46 @@
     const el = document.elementFromPoint(x, y);
     return el && el.closest ? el.closest('[data-dwell]') : null;
   }
+  function inner(el, x, y) {
+    const r = el.getBoundingClientRect(), mx = r.width * EDGE, my = r.height * EDGE;
+    return x > r.left + mx && x < r.right - mx && y > r.top + my && y < r.bottom - my;
+  }
   addEventListener('pointermove', e => {
-    T.pointer.x = e.clientX; T.pointer.y = e.clientY; T.pointer.active = true;
-    ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
-    const el = target(e.clientX, e.clientY);
+    const now = performance.now(), x = e.clientX, y = e.clientY;
+    T.pointer.x = x; T.pointer.y = y; T.pointer.active = true;
+    ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    const el = target(x, y);
+    if (!e.isTrusted) {   // a page's own synthetic nudge (e.g. to restart a dwell): retarget only
+      if (el !== cur) { if (cur) cur.classList.remove('tb-hover'); cur = el; start = now; done = false; if (cur) cur.classList.add('tb-hover'); }
+      return;
+    }
+    if (!armed) {
+      if (!origin) { origin = { x, y }; firstEl = el; }
+      if (el === firstEl) offSince = 0; else if (!offSince) offSince = now;
+      if (Math.hypot(x - origin.x, y - origin.y) > ARM_PX || (offSince && now - offSince > ARM_OFF_MS)) {
+        armed = true; start = now; document.body.classList.add('armed');
+      }
+    }
+    samples.push({ t: now, x, y });
+    while (samples.length > 2 && now - samples[0].t > 1000) samples.shift();
+    // net speed over the last CALM_WIN ms (measured from the newest sample at least that old: a tremble nets out)
+    let ref = samples[0]; for (const s of samples) { if (now - s.t >= CALM_WIN) ref = s; else break; }
+    const calm = Math.hypot(x - ref.x, y - ref.y) / Math.max(now - ref.t, CALM_WIN);
+    let w = samples[0]; for (const s of samples) { if (now - s.t <= WIN) { w = s; break; } }
+    const fast = now - w.t > 30 && Math.hypot(x - w.x, y - w.y) / Math.max(now - w.t, WIN * 0.6) > FAST;
     if (el !== cur) {
       if (cur) cur.classList.remove('tb-hover');
-      cur = el; start = performance.now(); done = false;
+      cur = el; start = now; done = false;
       if (cur) cur.classList.add('tb-hover');
-    }
+    } else if (cur && !done && (fast || calm > CALM || !inner(cur, x, y))) start = now;
   }, { passive: true });
   addEventListener('click', e => { const el = target(e.clientX, e.clientY); if (el) { choose(el); done = true; } });
+  // Coming back with the browser Back button can restore a frozen page: arm again from scratch.
+  addEventListener('pageshow', e => { if (e.persisted) { disarm(); done = true; } });
+  // what the pointer is on and when its dwell (re)started; start is 'now' while nothing may be chosen
+  Object.defineProperty(T, 'hovered', { get: () => cur });
+  Object.defineProperty(T, 'dwellStart', { get: () => (armed && !done ? start : performance.now()) });
+  Object.defineProperty(T, 'armed', { get: () => armed });
   // The shared buttons (Home, PT/EN: shared/toybox.css) and anything with [data-edge] show their dwell
   // as a ring running round their own border instead of the ring at the pointer.
   const EDGE_SEL = '.tb-home, .tb-seg, [data-edge]';
@@ -84,7 +125,7 @@
   // Nothing shows for the first GRACE ms, so passing over a button never flickers.
   const GRACE = 150;
   function edgeP(elapsed, ms) { const g = Math.min(GRACE, ms * 0.2); return Math.max(0, Math.min(1, (elapsed - g) / (ms - g))); }
-  let edgeEl = null, mine = false;   // mine: remote.js's own dwell drew it (hub.js draws through T.edge too)
+  let edgeEl = null, mine = false;   // mine: remote.js's own dwell drew it
   const SVGNS = 'http://www.w3.org/2000/svg';
   function edge(el, p) {
     if (edgeEl && (edgeEl !== el || !(p > 0))) { const s = edgeEl._tbEdge; if (s) s.style.display = 'none'; edgeEl = null; }
@@ -117,16 +158,33 @@
   T.edge = edge; T.edgeP = edgeP;
 
   (function tick(now) {
-    if (cur && !done && cur.isConnected && !cur.hasAttribute('data-no-dwell')) {
+    if (cur && cur.hasAttribute('data-no-dwell')) start = now;   // a gated target's dwell only counts once it is allowed
+    if (armed && cur && !done && cur.isConnected && cur.offsetParent !== null && !cur.hasAttribute('data-no-dwell')) {
       const ms = +(cur.dataset.dwell || DWELL_MS) || DWELL_MS;
-      const p = Math.min(1, (now - start) / ms);
+      const p = Math.max(0, Math.min(1, (now - start) / ms));
       if (cur.matches(EDGE_SEL)) { ring.style.display = 'none'; mine = true; edge(cur, edgeP(now - start, ms)); }
-      else { if (mine) { mine = false; edge(null); } ring.style.display = 'block'; ring.firstChild.firstChild.style.strokeDashoffset = 113 * (1 - p); }
+      else {
+        if (mine) { mine = false; edge(null); }
+        // the pointer ring also waits out the grace time, so passing over things never flickers
+        ring.style.display = now - start > GRACE ? 'block' : 'none'; ring.firstChild.firstChild.style.strokeDashoffset = 113 * (1 - p);
+      }
       if (p >= 1) { done = true; ring.style.display = 'none'; if (mine) { mine = false; edge(null); } choose(cur); }
     } else { ring.style.display = 'none'; if (mine) { mine = false; edge(null); } }
     requestAnimationFrame(tick);
   })(performance.now());
 
+  // ---- arriving: the hub that sent us here faded to a colour; fade in from that same colour (200 ms) ----
+  T.leaveWith = bg => { try { sessionStorage.setItem('tb.arrive', JSON.stringify({ bg, t: Date.now() })); } catch (e) { } };
+  (function arrive() {
+    let a = null;
+    try { a = JSON.parse(sessionStorage.getItem('tb.arrive') || 'null'); sessionStorage.removeItem('tb.arrive'); } catch (e) { }
+    if (!a || !a.bg || Date.now() - a.t > 3000) return;
+    const f = document.createElement('div');
+    f.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:9000;pointer-events:none;opacity:1;transition:opacity .2s linear';
+    f.style.background = a.bg;
+    const put = () => { document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = '0'; })); setTimeout(() => f.remove(), 320); };
+    if (document.body) put(); else addEventListener('DOMContentLoaded', put);
+  })();
 
   // ---- shared header bits (shared/toybox.css): Home label, PT/EN pill ----
   function ui() {
@@ -145,9 +203,15 @@
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', uiInit); else uiInit();
 
   // ---- D-pad / keyboard: move focus between [data-dwell] items, Enter chooses ----
-  let focus = null;
-  function items() { return [...document.querySelectorAll('[data-dwell]')].filter(el => el.offsetParent !== null); }
+  // [data-dpad-skip] (the grown-ups card) is never reached by Up/Down/Left: only ArrowRight from the
+  // last item of its group (the last tile of the last shelf row) goes there; any arrow but Right comes back.
+  // [data-dpad-up="selector"] on a container: Up from it with nothing straight above goes to that element.
+  // An arrow that has nowhere to go gives a soft low beep (nothing jumps).
+  let focus = null, skipFrom = null;
+  const vis = el => el && el.isConnected && el.offsetParent !== null;
+  function items() { return [...document.querySelectorAll('[data-dwell]:not([data-dpad-skip])')].filter(vis); }
   function setFocus(el) { if (focus) focus.classList.remove('tb-focus'); focus = el; if (el) { el.classList.add('tb-focus'); el.scrollIntoView?.({ block: 'nearest' }); } }
+  const bump = () => T.beep(196, 70, 'sine', 0.06);
   addEventListener('keydown', e => {
     const k = e.key;
     if (k === 'Enter' || k === 'OK') { if (focus && focus.isConnected) { choose(focus); e.preventDefault(); } return; }
@@ -157,6 +221,10 @@
     e.preventDefault();
     const list = items(); if (!list.length) return;
     if (!focus || !focus.isConnected) { setFocus(list[0]); return; }
+    if (focus.hasAttribute('data-dpad-skip')) {
+      if (k === 'ArrowLeft' || k === 'ArrowUp') setFocus(vis(skipFrom) ? skipFrom : list[list.length - 1]); else bump();
+      return;
+    }
     const r0 = focus.getBoundingClientRect(), c0 = [r0.left + r0.width / 2, r0.top + r0.height / 2];
     // Prefer things in the same row (Left/Right) or column (Up/Down). Left/Right never leave the row
     // (the end of a row is the end); Up/Down fall back to the nearest thing that way.
@@ -170,7 +238,16 @@
       if (lined(r)) { if (d < bd) { bd = d; best = el; } }
       else if (d < ld) { ld = d; loose = el; }
     }
+    if (!best && k === 'ArrowUp') {
+      const up = focus.closest('[data-dpad-up]'), t = up && document.querySelector(up.dataset.dpadUp);
+      if (vis(t)) best = t;
+    }
+    if (!best && k === 'ArrowRight') {
+      const sibs = focus.parentElement ? [...focus.parentElement.querySelectorAll(':scope > [data-dwell]')].filter(vis) : [];
+      const skip = [...document.querySelectorAll('[data-dwell][data-dpad-skip]')].filter(vis)[0];
+      if (skip && sibs.length > 1 && sibs[sibs.length - 1] === focus) { skipFrom = focus; best = skip; }
+    }
     if (!best && dir[1]) best = loose;
-    if (best) setFocus(best);
+    if (best) setFocus(best); else bump();
   });
 })();

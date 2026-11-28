@@ -10,20 +10,20 @@
 .tb-home, .tb-lang, .tb-seg { font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif; box-sizing: border-box; }
 
 /* ---- Home: coral, white house + word, same everywhere ---- */
-.tb-home { position: relative; width: 220px; height: 130px; border: 0; padding: 0 18px 0 14px; border-radius: 34px;
+.tb-home { position: relative; width: 200px; height: 104px; border: 0; padding: 0 16px 0 12px; border-radius: 30px;
   background: #ff7a59; color: #fff; box-shadow: 0 8px 0 #c4502f;
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
   transition: transform .15s ease; }
-.tb-home > svg { width: 72px; height: 72px; flex: none; display: block; }
-.tb-home .tb-label { font-size: 36px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 2px 0 #0003; }
+.tb-home > svg { width: 60px; height: 60px; flex: none; display: block; }
+.tb-home .tb-label { font-size: 32px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 2px 0 #0003; }
 
 /* ---- PT / EN: one pill, two halves ---- */
 .tb-lang { position: relative; display: flex; gap: 6px; padding: 6px; border-radius: 36px; background: #2b235040; box-sizing: border-box; }
-.tb-seg { position: relative; width: 144px; height: 98px; border-radius: 30px; border: 0;
-  background: #d8ccff; color: #2b2350; display: flex; align-items: center; justify-content: center; gap: 10px;
+.tb-seg { position: relative; width: 110px; height: 88px; border-radius: 28px; border: 0;
+  background: #d8ccff; color: #2b2350; display: flex; align-items: center; justify-content: center; gap: 8px;
   transition: transform .15s ease; }
-.tb-seg > svg { width: 60px; height: 40px; border-radius: 6px; box-shadow: 0 0 0 3px #fff; flex: none; display: block; }
-.tb-seg b { font-size: 34px; font-weight: 900; line-height: 1; }
+.tb-seg > svg { width: 42px; height: 28px; border-radius: 6px; box-shadow: 0 0 0 3px #fff; flex: none; display: block; }
+.tb-seg b { font-size: 30px; font-weight: 900; line-height: 1; }
 .tb-seg.on { background: #fff; box-shadow: inset 0 0 0 6px #ffcc33; }
 
 /* hover / D-pad focus: a border INSIDE the button (nothing outside moves), a tiny lift */
@@ -40,3 +40,12 @@
 .tb-edge rect { fill: none; stroke-linecap: round; }
 .tb-edge .u { stroke: #2b235066; }
 .tb-edge .o { stroke: #fff; }
+
+/* ---- one header for every page: a 120px strip, Home top-left, title centred, PT/EN top-right ----
+   Pages place: .tb-bar (the strip), .tb-bar > .tb-home (left), .tb-title (centre), .tb-lang (right). */
+.tb-bar { position: absolute; left: 0; top: 0; width: 100%; height: 120px; z-index: 5; pointer-events: none; }
+.tb-bar > * { pointer-events: auto; }
+.tb-bar > .tb-home { position: absolute; left: 20px; top: 16px; }
+.tb-bar > .tb-lang { position: absolute; right: 20px; top: 16px; }
+.tb-bar > .tb-title { position: absolute; left: 260px; right: 260px; top: 16px; height: 100px; display: flex; align-items: center; justify-content: center;
+  font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; font-weight: 900; font-size: 64px; line-height: 1; white-space: nowrap; }

@@ -20,36 +20,37 @@
   .tile .ic { font-size: 96px; line-height: 1; }
   .tile > * + * { margin-top: 6px; }   /* margins, not flex gap: older webOS Chromium */
   .tile.tb-hover { transform: scale(1.06); }
-  #home { position: absolute; left: 32px; top: 24px; }   /* the shared coral Home button */
-  #clear { left: 276px; top: 24px; background: #ff8a5c; }
-  #next { right: 32px; top: 24px; background: #39c46b; }
-  /* shared PT/EN pill (shared/toybox.css), left of the progress bar, away from the stage -> Next path (top-right) */
-  #lang { position: absolute; left: 540px; top: 24px; }
-  /* after winning, the Next tile grows leftwards from its usual top-right slot into the progress bar's place
-     (same spot the child already knows; one element: the D-pad never lands on a hidden tile).
-     200 tall (bottom 224) and pulses only 4%: a gap above the stage so post-win scribbles don't land on it */
-  #next.big { width: 600px; height: 200px; flex-direction: row; font-size: 64px; font-weight: 900;
+  /* the shared header strip (120px): Home top-left, the progress bar in the title place, PT/EN top-right */
+  #home { position: absolute; left: 20px; top: 16px; }   /* the shared coral Home button */
+  #lang { position: absolute; right: 20px; top: 16px; }
+  /* Clear and Next live in the play area: a row of two 200 x 200 tiles under the colours */
+  .tile.act { width: 200px; height: 200px; top: 846px; }
+  #clear { left: 1420px; background: #ff8a5c; }
+  #next { left: 1660px; background: #39c46b; }
+  /* after winning, the Next tile grows leftwards over Clear's place (Clear is hidden then: nothing can wipe a
+     finished letter) and fills the whole bottom row. One element: the D-pad never lands on a hidden tile. */
+  #next.big { left: 1420px; width: 440px; height: 200px; flex-direction: row; font-size: 52px; font-weight: 900;
     box-shadow: 0 12px 0 #1f7a40; animation: pulse 1.2s ease-in-out infinite; z-index: 4; }
   #next.back { animation: bounce .45s ease-out; }
   @keyframes bounce { 0% { transform: scale(.5); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-  #next.big .ic { font-size: 110px; }
+  #next.big .ic { font-size: 92px; }
   #next.big > * + * { margin: 0 0 0 20px; }
   #next.big.tb-hover { animation: none; transform: scale(1.06); }
-  #progress.gone, #clear.gone { display: none; }
+  #clear.gone { display: none; }   /* the progress bar stays up, full, after a win */
 
   /* progress in the top bar */
-  #progress { position: absolute; left: 1048px; top: 70px; width: 600px; height: 128px; display: flex; align-items: center; }
+  #progress { position: absolute; left: 660px; top: 0; width: 600px; height: 120px; display: flex; align-items: center; }
   #star { margin-left: 18px; }
-  #bar { flex: 1; height: 60px; border-radius: 30px; background: #0003; border: 6px solid #fff6; overflow: hidden; }
+  #bar { flex: 1; height: 52px; border-radius: 30px; background: #0003; border: 6px solid #fff6; overflow: hidden; }
   #fill { height: 100%; width: 100%; border-radius: 30px; background: linear-gradient(90deg, #ffd23f, #ff7ac8);
     transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s; will-change: transform; }   /* transform, not width: no layout while painting */
-  #star { font-size: 96px; line-height: 1; transition: transform .3s; filter: grayscale(1) opacity(.5); }
+  #star { font-size: 80px; line-height: 1; transition: transform .3s; filter: grayscale(1) opacity(.5); }
   #star.done { filter: none; transform: scale(1.25) rotate(-12deg); }
   #star.ping { animation: ping .5s ease-out; filter: none; }
   @keyframes ping { 40% { transform: scale(1.5) rotate(15deg); } }
 
   /* animal card on the left */
-  #card { position: absolute; z-index: 3; left: 32px; top: 290px; width: 470px; height: 760px; border-radius: 44px; background: #f4e6c8;
+  #card { position: absolute; z-index: 3; left: 20px; top: 150px; width: 500px; height: 896px; border-radius: 44px; background: #f4e6c8;
     color: #2b2f6b; display: flex; flex-direction: column; align-items: center; justify-content: center;
     box-shadow: 0 12px 0 #0004; }
   #card .pic { font-size: 280px; line-height: 1.05; }
@@ -73,7 +74,7 @@
   @keyframes cheer { 30% { transform: scale(1.05) rotate(-2deg); } 60% { transform: scale(.98) rotate(1.5deg); } }
 
   /* paint area */
-  #stage { position: absolute; left: 540px; top: 260px; width: 800px; height: 800px; border-radius: 48px; background: #fffdf6;
+  #stage { position: absolute; left: 560px; top: 150px; width: 800px; height: 800px; border-radius: 48px; background: #fffdf6;
     box-shadow: 0 12px 0 #0004; overflow: hidden; }
   #stage canvas { position: absolute; left: 0; top: 0; width: 800px; height: 800px; }
   #outline, #base { pointer-events: none; }
@@ -91,8 +92,8 @@
     box-shadow: 0 0 0 4px #0005; }
 
   /* colour swatches on the right */
-  #swatches { position: absolute; left: 1388px; top: 290px; width: 500px; display: grid; grid-template-columns: 220px 220px; gap: 36px 40px; }
-  .sw { position: relative; width: 220px; height: 220px; border-radius: 50%; box-shadow: 0 10px 0 #0004, inset 0 -14px 0 #0002;
+  #swatches { position: absolute; left: 1420px; top: 150px; width: 440px; display: grid; grid-template-columns: 200px 200px; gap: 30px 40px; }
+  .sw { position: relative; width: 200px; height: 200px; border-radius: 50%; box-shadow: 0 10px 0 #0004, inset 0 -14px 0 #0002;
     border: 8px solid #fff3; transition: transform .15s; }
   .sw.tb-hover { transform: scale(1.06); }
   .sw.on { border: 14px solid #fff; transform: scale(1.08); }
@@ -116,14 +117,14 @@
 </head>
 <body>
 <div id="app">
-  <div class="tb-home" id="home" data-dwell="1100"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
-  <div class="tile" id="clear" data-dwell="1600"><span class="ic">🧽</span><span id="clear-t">Limpar</span></div>
+  <div class="tb-home" id="home" data-dwell="800"><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg><span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span></div>
+  <div class="tile act" id="clear" data-dwell="1600"><span class="ic">🧽</span><span id="clear-t">Limpar</span></div>
   <div id="progress"><div id="bar"><div id="fill"></div></div><div id="star">⭐</div></div>
   <div class="tb-lang" id="lang" role="group" aria-label="Língua / Language">
-    <div class="tb-seg" data-dwell="1500" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
-    <div class="tb-seg" data-dwell="1500" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+    <div class="tb-seg" data-dwell="800" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="800" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
   </div>
-  <div class="tile" id="next" data-dwell><span class="ic">➡️</span><span id="next-t">Outro</span></div>
+  <div class="tile act" id="next" data-dwell><span class="ic">➡️</span><span id="next-t">Outro</span></div>
 
   <div id="card">
     <div class="pic" id="pic"></div>

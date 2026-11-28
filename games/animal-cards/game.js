@@ -8,7 +8,7 @@
 (function () {
   const T = window.Toybox, A = window.ANIMALS || [];
   const $ = id => document.getElementById(id);
-  const SHOW = 8, ARM_MS = 1200;
+  const SHOW = 9, ARM_MS = 1200;   // 9 animals + 'more' = one tidy 5 x 2 grid
   const L = {
     title: { pt: 'Cartas dos Animais', en: 'Animal Cards' },
     more: { pt: 'Mais animais', en: 'More animals' },
@@ -257,7 +257,7 @@
     // remote.js keeps its dashed D-pad outline on the field tile behind the overlay: hide it, restore on close
     const ff = field.querySelector('.tb-focus'); if (ff) { fieldFocus = ff; ff.classList.remove('tb-focus'); }
     home.classList.add('asClose'); home.setAttribute('aria-label', T.t(L.close));
-    home.dataset.dwell = '1100';   // same quick dwell as Close and as Home (one shared Home button everywhere)
+    home.dataset.dwell = '800';   // same quick dwell as Close and as Home (one shared Home button everywhere)
     L0.el.hidden = false;
     // the layer's tiles (and Home-as-Close) wait a moment, then any of them under the resting wand
     // keeps sleeping until the wand leaves it, so a shaky hand can't choose by accident
@@ -285,7 +285,7 @@
     setK(null);
     document.body.classList.remove('modal');
     home.classList.remove('asClose'); home.setAttribute('aria-label', 'Home');
-    home.dataset.dwell = '1100';
+    home.dataset.dwell = '800';
     fieldTiles().forEach(t => { t.dataset.dwell = ''; gate(t, 'modal', false); });
     if (fieldFocus && fieldFocus.isConnected) fieldFocus.classList.add('tb-focus'); fieldFocus = null;
     try { speechSynthesis.cancel(); } catch (e) { }
@@ -444,7 +444,8 @@
       if (!hov.isConnected) clearHov();
       else if (hov.hasAttribute('data-no-dwell')) { hovStart = now; if (bar) { bar.remove(); bar = null; } hov.classList.remove('charging'); }
       else {
-        const p = (now - hovStart) / (+(hov.dataset.dwell) || T.DWELL_MS);
+        // remote.js restarts the dwell while the wand still travels (settle rule): follow its start time
+        const p = (now - Math.max(hovStart, T.dwellStart || 0)) / (+(hov.dataset.dwell) || T.DWELL_MS);
         if (p >= 1) { if (bar) { bar.remove(); bar = null; } hov.classList.remove('charging'); hovStart = Infinity; }
         else if (p > 0.08) {
           if (!bar) { bar = document.createElement('div'); bar.className = 'prog'; bar.innerHTML = '<i></i>'; hov.appendChild(bar); hov.classList.add('charging'); }

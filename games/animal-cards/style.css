@@ -21,48 +21,45 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .prog i { position: absolute; inset: 0; border-radius: 11px; background: linear-gradient(90deg, #ffd34d, #ff6fb5); transform-origin: 0 50%; transform: scaleX(0); }
 .tile.charging { box-shadow: 0 0 0 10px #ffe14d, 0 12px 0 #0002 !important; }
 
-/* ---- top bar ---- */
-#bar { position: fixed; top: 0; left: 0; right: 0; height: 170px; z-index: 6; display: flex; align-items: center; gap: 30px; padding: 0 40px; pointer-events: none; }
-#bar > * { pointer-events: auto; }
+/* ---- top bar: the shared 120px header (shared/toybox.css .tb-bar): Home left, title centre, stars + PT/EN right ---- */
+#bar { position: fixed; z-index: 6; }
 /* Home is the shared coral button (shared/toybox.css); while a card is open it becomes a red Close */
-.home { flex: none; }
 .home .ico-close, .home .lbl { display: none; }
 .home.asClose { background: #ff5a6e; box-shadow: 0 8px 0 #b8293a, 0 0 0 6px #fff; }
 .home.asClose .ico-home, .home.asClose .tb-label:not(.lbl) { display: none; }
-.home.asClose .ico-close { display: block; width: 64px; height: 64px; }
+.home.asClose .ico-close { display: block; width: 54px; height: 54px; }
 .home.asClose .lbl { display: block; }
-#title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 58px; font-weight: 900; color: #5b2fb0; white-space: nowrap; overflow: hidden;
-  text-shadow: 3px 3px 0 #fff, -3px 3px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff, 0 7px 0 #fff; }
+#title { gap: 12px; font-size: 56px; color: #5b2fb0; overflow: hidden; right: 520px; left: 260px;
+  text-shadow: 3px 3px 0 #fff, -3px 3px 0 #fff, 3px -3px 0 #fff, -3px -3px 0 #fff, 0 6px 0 #fff; }
 #titleText { overflow: hidden; text-overflow: ellipsis; }
-.wand-ico { width: 72px; height: 72px; flex: none; }
-#stars { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 60px; padding: 10px 30px 10px 18px; font-size: 60px; font-weight: 900; color: #e08a00; box-shadow: 0 8px 0 #0002; flex: none; }
-#stars .star { width: 70px; height: 70px; display: block; }
+.wand-ico { width: 64px; height: 64px; flex: none; }
+#stars { position: absolute; right: 280px; top: 16px; height: 96px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 48px; padding: 0 26px 14px 14px; font-size: 48px; font-weight: 900; color: #e08a00; box-shadow: 0 8px 0 #0002; flex: none; }
+#stars .star { width: 56px; height: 56px; display: block; }
 #stars.pop .star { animation: pop .6s ease; }
-#starTotal { font-size: 42px; color: #a0702a; }
-#stars { position: relative; padding-bottom: 30px; }
+#starTotal { font-size: 34px; color: #a0702a; }
 /* a filling bar under the number: progress a 4-year-old can see without reading "/16" */
-#starJar { position: absolute; left: 26px; right: 26px; bottom: 12px; height: 16px; border-radius: 8px; background: #f1e6cc; overflow: hidden; }
+#starJar { position: absolute; left: 22px; right: 22px; bottom: 10px; height: 14px; border-radius: 8px; background: #f1e6cc; overflow: hidden; }
 #starFill { position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(90deg, #ffc21a, #ff8a00); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.6) rotate(20deg); } 100% { transform: scale(1); } }
-.tb-lang { flex: none; }
 
 /* ---- animal field ---- */
-#field { position: fixed; left: 40px; right: 40px; top: 196px; bottom: 30px; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr) 300px; grid-template-rows: 1fr 1fr; gap: 34px; }
+/* 9 animals + 'more' in one tidy 5 x 2 grid of 300 x 330 cards, centred under the header */
+#field { position: fixed; left: 0; right: 0; top: 176px; margin: 0 auto; width: max-content; z-index: 1; display: grid; grid-template-columns: repeat(5, 300px); grid-template-rows: repeat(2, 330px); gap: 36px 40px; }
 /* fill-mode backwards: popin must not keep holding transform, or the hover grow is lost */
 .animal { background: #fffffff2; flex-direction: column; box-shadow: 0 12px 0 #0000001f; animation: popin .45s ease backwards; }
 /* only animals not found yet bob ("pick me!"); found ones rest: fewer moving layers for the TV GPU */
-.animal .pic { font-size: 210px; line-height: 1; }
+.animal .pic { font-size: 150px; line-height: 1; }
 .animal:not(.seen) .pic { animation: bob 3.4s ease-in-out infinite; }
 .animal:nth-child(2n) .pic { animation-delay: -1.2s; }
 .animal:nth-child(3n) .pic { animation-delay: -2.1s; }
-.animal .nm { font-size: 46px; font-weight: 900; margin-top: 6px; margin-bottom: 18px; }
-.animal .badge { position: absolute; top: -18px; right: -18px; width: 84px; height: 84px; display: none; }
+.animal .nm { font-size: 40px; font-weight: 900; margin-top: 8px; margin-bottom: 22px; white-space: nowrap; }
+.animal .badge { position: absolute; top: -14px; right: -14px; width: 70px; height: 70px; display: none; }
 .animal.seen .badge { display: block; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes popin { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.more { grid-column: 5; grid-row: 1 / span 2; flex-direction: column; gap: 20px; background: linear-gradient(160deg, #ff6fb5, #a66bff 50%, #49b8ff); color: #fff; box-shadow: 0 12px 0 #0000002a; text-align: center; }
-.more .dice { width: 170px; height: 170px; }
-.more .nm { font-size: 54px; font-weight: 900; line-height: 1.05; text-shadow: 0 4px 0 #0003; padding: 0 10px; }
+.more { flex-direction: column; gap: 14px; background: linear-gradient(160deg, #ff6fb5, #a66bff 50%, #49b8ff); color: #fff; box-shadow: 0 12px 0 #0000002a; text-align: center; }
+.more .dice { width: 130px; height: 130px; }
+.more .nm { font-size: 40px; font-weight: 900; line-height: 1.05; text-shadow: 0 4px 0 #0003; padding: 0 10px; }
 .more.spin .dice { animation: spin .7s ease; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* while a layer is open the field rests (no bobbing under the overlay) and the sun/cloud hide (no muddy disc) */
