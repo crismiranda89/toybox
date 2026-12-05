@@ -21,6 +21,7 @@ clicking is hard for little hands, so **nothing needs a click**: hover = choose,
 - `index.html` — Toybox landing (all games)
 - `lab/index.html` — Wonder Lab (learning games hub)
 - `games/animal-cards/`, `games/letter-paint/`, `games/paint/` — Wonder Lab games
+- `games/frog-bonk/` — Frog Bonk (hub game): bonk the frog in 9 holes, 10 hits in 45 s = backflip + dance; `?auto=1` bot, `?secs=` / `?goal=` for tests
 - `shared/remote.js` (pointer/dwell/keys/lang/speech), `shared/animals.js` (animal data, pt+en)
 - External games (linked, live elsewhere): Star Blade https://crismiranda89.github.io/tv-drums/saber/ , Pulse Rail https://crismiranda89.github.io/tv-drums/pulserail/ ,
   Pulse Rail Kids https://crismiranda89.github.io/tv-drums/pulserail-kids/ , Drums https://crismiranda89.github.io/tv-drums/

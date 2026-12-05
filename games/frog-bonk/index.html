@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Frog Bonk</title>
+<meta name="tb-title" data-pt="Sapo Saltitão" data-en="Frog Bonk">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #8fe07a; user-select: none; -webkit-user-select: none;
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: #fff; }
+  body.play, body.play * { cursor: none !important; }
+  #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+
+  /* HUD in the middle of the top bar: frog slots (goal) and the 45 s clock */
+  .hud { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 26px;
+    background: #ffffffd0; border-radius: 46px; padding: 8px 26px; box-shadow: 0 6px 0 #0002; }
+  .slots { display: flex; gap: 8px; }
+  .slot { width: 56px; height: 56px; border-radius: 50%; background: #d9e8d2; display: flex; align-items: center; justify-content: center; transition: transform .2s; }
+  .slot svg { width: 48px; height: 48px; opacity: .18; filter: grayscale(1); transition: opacity .2s; }
+  .slot.on svg { opacity: 1; filter: none; }
+  .slot.on { background: #b9f08a; transform: scale(1.12); }
+  .clock { position: relative; width: 84px; height: 84px; }
+  .clock svg { width: 84px; height: 84px; transform: rotate(-90deg); }
+  .clock b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; color: #2b6a1f; }
+  .clock.hurry b { color: #e8453c; }
+
+  /* the 9 holes: a frog slides up inside a mask whose bottom is the middle of the hole */
+  .hole { position: absolute; width: 300px; height: 310px; transform-origin: 50% 84%; }
+  .hole .back { position: absolute; left: 0; top: 200px; width: 300px; height: 110px; }
+  .hole .mask { position: absolute; left: 10px; top: 0; width: 280px; height: 262px; overflow: hidden; }
+  .frog { position: absolute; left: 40px; bottom: -6px; width: 200px; height: 220px; transform: translateY(108%); transition: transform .17s ease-out; will-change: transform; }
+  .frog.up { transform: translateY(0); }
+  .frog.hit { transform: translateY(0) scale(1.08, .86); transform-origin: 50% 100%; transition: transform .08s; }
+  .frog.down { transform: translateY(108%); transition: transform .22s ease-in; }
+  .frog svg { width: 200px; height: 220px; display: block; overflow: visible; }
+  .f { display: none; }
+  .frog[data-face="smile"] .f-smile, .frog[data-face="tongue"] .f-tongue, .frog[data-face="wink"] .f-wink, .frog[data-face="cross"] .f-cross,
+  .frog[data-face="puff"] .f-puff, .frog[data-face="razz"] .f-razz, .frog[data-face="dizzy"] .f-dizzy, .frog[data-face="happy"] .f-happy { display: inline; }
+  .frog:not(.hit) .stars { display: none; }
+  .stars { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hole .rim { position: absolute; left: 0; top: 254px; width: 300px; height: 60px; pointer-events: none; }
+
+  /* the toy hammer: the head's face sits on the pointer */
+  #hammer { position: absolute; left: 0; top: 0; width: 260px; height: 260px; margin: -150px 0 0 -40px; z-index: 50; pointer-events: none; display: none; will-change: transform; }
+  #hammer.keys { transition: transform .16s ease-out; }
+  #hammer .swing { width: 260px; height: 260px; transform-origin: 30% 92%; transform: rotate(-28deg); transition: transform .12s ease-out; }
+  #hammer.bonk .swing { transform: rotate(14deg); transition: transform .06s ease-in; }
+  body.play #hammer, body.keys #hammer { display: block; }
+
+  .boom { position: absolute; width: 180px; height: 180px; margin: -90px 0 0 -90px; z-index: 40; pointer-events: none; animation: boom .5s ease-out forwards; }
+  @keyframes boom { 0% { transform: scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+
+  /* cards: start, end */
+  .card { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+  .card h1 { margin: 0; font-size: 110px; line-height: 1; color: #fff; -webkit-text-stroke: 8px #2b6a1f; paint-order: stroke fill; text-shadow: 0 8px 0 #0003; }
+  .card p { margin: 0; font-size: 46px; color: #fff; -webkit-text-stroke: 6px #2b6a1f; paint-order: stroke fill; }
+  .btn { position: relative; width: 380px; height: 170px; border-radius: 50px; background: linear-gradient(180deg, #ffd54a, #ff9f1c); box-shadow: 0 10px 0 #c46d00;
+    display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 56px; color: #fff; text-shadow: 0 3px 0 #0003; transition: transform .15s; }
+  .btn svg { width: 74px; height: 74px; }
+  .btn.tb-hover, .btn.tb-focus { transform: translateY(-6px) scale(1.04); }
+  #againBtn { position: absolute; right: 110px; bottom: 100px; z-index: 31; }
+  .hidden { display: none !important; }
+
+  /* the winning frog: three wrappers so rise/jump, flip and dance never fight over one transform */
+  #big:not(.out):not(.win) { display: none; }
+  #big { position: absolute; left: 960px; top: 900px; width: 0; height: 0; z-index: 20; pointer-events: none; }
+  #big .pos { position: absolute; left: -170px; top: -400px; width: 340px; height: 420px; transform: translateY(420px); }
+  #big .rot, #big .dance { width: 340px; height: 420px; transform-origin: 50% 60%; }
+  #big svg { width: 340px; height: 420px; overflow: visible; }
+  #big.out .pos { animation: rise .5s ease-out forwards; }
+  #big.win .pos { animation: rise .5s ease-out forwards, hop 1s ease-in-out .7s forwards; }
+  #big.win .rot { animation: flip 1s ease-in-out .7s; }
+  #big.win .dance { animation: dance .5s ease-in-out 1.8s infinite alternate; }
+  #big.win .arm-l { animation: waveL .25s ease-in-out 1.8s infinite alternate; }
+  #big.win .arm-r { animation: waveR .25s ease-in-out 2.05s infinite alternate; }
+  #big.win .leg-l { animation: kick .5s ease-in-out 1.8s infinite alternate; }
+  #big.win .leg-r { animation: kick .5s ease-in-out 2.3s infinite alternate; }
+  #big.out:not(.win) .arm-r { animation: waveR .35s ease-in-out .5s infinite alternate; }
+  .arm-l, .arm-r, .leg-l, .leg-r { transform-box: fill-box; }
+  .arm-l { transform-origin: 100% 80%; } .arm-r { transform-origin: 0% 80%; } .leg-l, .leg-r { transform-origin: 50% 0%; }
+  @keyframes rise { from { transform: translateY(420px); } to { transform: translateY(0); } }
+  @keyframes hop { 0% { transform: translateY(0); } 45% { transform: translateY(-330px); } 85% { transform: translateY(-60px); } 92% { transform: translateY(-40px) scale(1.08, .9); } 100% { transform: translateY(-60px); } }
+  @keyframes flip { 0%, 12% { transform: rotate(0); } 80%, 100% { transform: rotate(-360deg); } }
+  @keyframes dance { from { transform: rotate(-9deg) translateY(0); } to { transform: rotate(9deg) translateY(-26px); } }
+  @keyframes waveL { from { transform: rotate(20deg); } to { transform: rotate(-60deg); } }
+  @keyframes waveR { from { transform: rotate(-20deg); } to { transform: rotate(60deg); } }
+  @keyframes kick { from { transform: rotate(0); } to { transform: rotate(-22deg); } }
+
+  .confetti { position: absolute; top: -40px; width: 20px; height: 30px; border-radius: 5px; z-index: 25; pointer-events: none; animation: fall linear forwards; will-change: transform; }
+  @keyframes fall { to { transform: translate(var(--dx), 1180px) rotate(var(--r)); } }
+</style>
+</head>
+<body>
+<!-- pond meadow backdrop (static) -->
+<svg id="bg" viewBox="0 0 1920 1080" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3ff"/><stop offset="1" stop-color="#d8f3ff"/></linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe07a"/><stop offset="1" stop-color="#4fb544"/></linearGradient>
+    <radialGradient id="holeG" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#2a1a0c"/><stop offset="1" stop-color="#4a2e14"/></radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1700" cy="190" r="70" fill="#ffe46b"/><circle cx="1700" cy="190" r="100" fill="#ffe46b" opacity=".3"/>
+  <g fill="#fff" opacity=".9"><ellipse cx="300" cy="190" rx="110" ry="38"/><ellipse cx="360" cy="168" rx="70" ry="40"/><ellipse cx="1240" cy="150" rx="90" ry="30"/><ellipse cx="1290" cy="132" rx="56" ry="32"/></g>
+  <path d="M0 330 Q 480 250 960 300 T 1920 290 V1080 H0Z" fill="url(#grass)"/>
+  <g fill="#3fa83a"><path d="M80 1040 l10 -50 l10 50z"/><path d="M110 1050 l12 -64 l12 64z"/><path d="M1790 1030 l10 -52 l10 52z"/><path d="M1820 1045 l12 -66 l12 66z"/><path d="M1840 380 l8 -40 l8 40z"/><path d="M70 400 l8 -36 l8 36z"/></g>
+  <g><circle cx="150" cy="700" r="16" fill="#ff7ac8"/><circle cx="150" cy="700" r="6" fill="#ffe14d"/><circle cx="1780" cy="640" r="16" fill="#fff"/><circle cx="1780" cy="640" r="6" fill="#ffe14d"/>
+    <circle cx="230" cy="900" r="14" fill="#ffd23f"/><circle cx="1700" cy="900" r="14" fill="#ff7ac8"/><circle cx="1720" cy="470" r="12" fill="#a46bff"/><circle cx="210" cy="480" r="12" fill="#fff"/></g>
+</svg>
+
+<header class="tb-bar">
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+<div class="hud hidden" id="hud">
+  <div class="slots" id="slots"></div>
+  <div class="clock" id="clock"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="#fff" stroke="#d9e8d2" stroke-width="12"/>
+    <circle id="clockArc" cx="42" cy="42" r="34" fill="none" stroke="#5cc94a" stroke-width="12" stroke-dasharray="213.6" stroke-dashoffset="0"/></svg><b id="clockN">45</b></div>
+</div>
+
+<div id="field"></div>
+
+<!-- the winner -->
+<div id="big"><div class="pos"><div class="rot"><div class="dance">
+  <svg viewBox="0 0 340 420" aria-hidden="true">
+    <g class="leg-l"><path d="M120 330 q-10 50 -40 70 h50 q4 -40 10 -66z" fill="#4fb544"/><ellipse cx="96" cy="402" rx="34" ry="12" fill="#3f9a36"/></g>
+    <g class="leg-r"><path d="M220 330 q10 50 40 70 h-50 q-4 -40 -10 -66z" fill="#4fb544"/><ellipse cx="244" cy="402" rx="34" ry="12" fill="#3f9a36"/></g>
+    <g class="arm-l"><path d="M80 230 q-50 -10 -64 -60" stroke="#4fb544" stroke-width="22" fill="none" stroke-linecap="round"/><circle cx="16" cy="166" r="16" fill="#5cc94a"/></g>
+    <g class="arm-r"><path d="M260 230 q50 -10 64 -60" stroke="#4fb544" stroke-width="22" fill="none" stroke-linecap="round"/><circle cx="324" cy="166" r="16" fill="#5cc94a"/></g>
+    <ellipse cx="170" cy="250" rx="112" ry="100" fill="#5cc94a"/>
+    <ellipse cx="170" cy="282" rx="72" ry="58" fill="#c8f08a"/>
+    <circle cx="112" cy="140" r="46" fill="#5cc94a"/><circle cx="228" cy="140" r="46" fill="#5cc94a"/>
+    <circle cx="112" cy="134" r="30" fill="#fff"/><circle cx="228" cy="134" r="30" fill="#fff"/>
+    <g id="bigEyes"><circle cx="116" cy="138" r="14" fill="#1d2b12"/><circle cx="224" cy="138" r="14" fill="#1d2b12"/><circle cx="121" cy="132" r="5" fill="#fff"/><circle cx="229" cy="132" r="5" fill="#fff"/></g>
+    <g id="bigHappy" class="hidden"><path d="M92 140 q20 -26 40 0" stroke="#1d2b12" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M208 140 q20 -26 40 0" stroke="#1d2b12" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+    <circle cx="96" cy="222" r="18" fill="#ff9ec4" opacity=".8"/><circle cx="244" cy="222" r="18" fill="#ff9ec4" opacity=".8"/>
+    <path id="bigMouth" d="M118 214 q52 56 104 0z" fill="#8a1f3a"/><path d="M146 238 q24 18 48 0 q-24 -10 -48 0z" fill="#ff6f9c"/>
+    <g id="bigCrown" class="hidden" transform="translate(0 50)"><path d="M130 70 l14 -40 l26 26 l26 -26 l14 40z" fill="#ffd23f" stroke="#e08a00" stroke-width="4" stroke-linejoin="round"/><circle cx="170" cy="60" r="7" fill="#ff4f7b"/></g>
+  </svg>
+</div></div></div></div>
+
+<div class="card" id="startCard">
+  <h1 id="tTitle"></h1>
+  <p id="tSub"></p>
+  <div class="btn" id="playBtn" data-dwell="1200"><svg viewBox="0 0 40 40"><path d="M12 6 L34 20 L12 34z" fill="#fff"/></svg><span id="tPlay"></span></div>
+</div>
+<div class="card hidden" id="endCard">
+  <h1 id="eTitle"></h1>
+  <p id="eSub"></p>
+</div>
+<div class="btn hidden" id="againBtn" data-dwell="1200"><svg viewBox="0 0 40 40"><path d="M30 12 A12 12 0 1 0 32 24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M24 6 L34 10 L28 18z" fill="#fff"/></svg><span id="tAgain"></span></div>
+
+<div id="hammer"><div class="swing"><svg viewBox="0 0 260 260" aria-hidden="true">
+  <rect x="62" y="96" width="26" height="150" rx="13" fill="#ffb21f" stroke="#c46d00" stroke-width="4" transform="rotate(-8 75 170)"/>
+  <rect x="64" y="200" width="24" height="16" rx="6" fill="#3fa8ff" transform="rotate(-8 75 170)"/>
+  <rect x="14" y="40" width="150" height="74" rx="30" fill="#ff4f6d" stroke="#b8243f" stroke-width="5"/>
+  <rect x="4" y="46" width="30" height="62" rx="12" fill="#fff" stroke="#b8243f" stroke-width="4"/>
+  <rect x="144" y="46" width="30" height="62" rx="12" fill="#fff" stroke="#b8243f" stroke-width="4"/>
+  <path d="M44 56 h80" stroke="#ffffff88" stroke-width="10" stroke-linecap="round"/>
+</svg></div></div>
+
+<template id="frogT">
+  <svg viewBox="0 0 200 220" aria-hidden="true">
+    <g class="f f-dizzy"><g class="stars"><path d="M60 -6 l5 11 l12 1 l-9 8 l3 12 l-11 -6 l-11 6 l3 -12 l-9 -8 l12 -1z" fill="#ffe14d"/><path d="M140 -6 l5 11 l12 1 l-9 8 l3 12 l-11 -6 l-11 6 l3 -12 l-9 -8 l12 -1z" fill="#ffe14d"/><path d="M100 -30 l4 9 l10 1 l-8 6 l3 10 l-9 -5 l-9 5 l3 -10 l-8 -6 l10 -1z" fill="#fff"/></g></g>
+    <ellipse cx="100" cy="160" rx="84" ry="72" fill="#5cc94a"/>
+    <ellipse cx="100" cy="182" rx="54" ry="40" fill="#c8f08a"/>
+    <circle cx="60" cy="70" r="36" fill="#5cc94a"/><circle cx="140" cy="70" r="36" fill="#5cc94a"/>
+    <!-- faces -->
+    <g class="f f-smile"><circle cx="60" cy="66" r="23" fill="#fff"/><circle cx="140" cy="66" r="23" fill="#fff"/><circle cx="62" cy="68" r="11" fill="#1d2b12"/><circle cx="138" cy="68" r="11" fill="#1d2b12"/><circle cx="66" cy="63" r="4" fill="#fff"/><circle cx="142" cy="63" r="4" fill="#fff"/>
+      <path d="M56 132 q44 40 88 0" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="44" cy="128" r="12" fill="#ff9ec4" opacity=".8"/><circle cx="156" cy="128" r="12" fill="#ff9ec4" opacity=".8"/></g>
+    <g class="f f-tongue"><circle cx="60" cy="66" r="23" fill="#fff"/><circle cx="140" cy="66" r="23" fill="#fff"/><circle cx="64" cy="76" r="11" fill="#1d2b12"/><circle cx="136" cy="76" r="11" fill="#1d2b12"/>
+      <path d="M60 128 q40 34 80 0z" fill="#8a1f3a"/><path d="M84 144 q16 50 32 0z" fill="#ff6f9c" stroke="#d94a7a" stroke-width="3"/></g>
+    <g class="f f-wink"><circle cx="60" cy="66" r="23" fill="#fff"/><circle cx="62" cy="66" r="11" fill="#1d2b12"/><path d="M122 70 q18 -16 36 0" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M60 128 q44 46 84 -6" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="156" cy="126" r="12" fill="#ff9ec4" opacity=".8"/></g>
+    <g class="f f-cross"><circle cx="60" cy="66" r="23" fill="#fff"/><circle cx="140" cy="66" r="23" fill="#fff"/><circle cx="72" cy="70" r="11" fill="#1d2b12"/><circle cx="128" cy="70" r="11" fill="#1d2b12"/>
+      <path d="M58 138 l14 -10 l14 10 l14 -10 l14 10 l14 -10 l14 10" stroke="#1d2b12" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="f f-puff"><circle cx="60" cy="66" r="23" fill="#fff"/><circle cx="140" cy="66" r="23" fill="#fff"/><circle cx="60" cy="60" r="10" fill="#1d2b12"/><circle cx="140" cy="60" r="10" fill="#1d2b12"/>
+      <circle cx="40" cy="136" r="30" fill="#7ad966"/><circle cx="160" cy="136" r="30" fill="#7ad966"/><circle cx="40" cy="136" r="14" fill="#ff9ec4" opacity=".7"/><circle cx="160" cy="136" r="14" fill="#ff9ec4" opacity=".7"/><ellipse cx="100" cy="140" rx="10" ry="12" fill="#8a1f3a"/></g>
+    <g class="f f-razz"><path d="M42 70 l18 -10 l-18 -10 M158 70 l-18 -10 l18 -10" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M60 130 q40 24 80 0" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M104 140 q34 4 40 30 q-26 6 -44 -22z" fill="#ff6f9c" stroke="#d94a7a" stroke-width="3"/></g>
+    <g class="f f-dizzy"><path d="M46 54 l28 28 M74 54 l-28 28 M126 54 l28 28 M154 54 l-28 28" stroke="#1d2b12" stroke-width="7" stroke-linecap="round"/>
+      <path d="M62 140 q12 -12 24 0 q12 12 24 0 q12 -12 24 0" stroke="#1d2b12" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+    <g class="f f-happy"><path d="M42 72 q18 -24 36 0 M122 72 q18 -24 36 0" stroke="#1d2b12" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M58 124 q42 50 84 0z" fill="#8a1f3a"/><path d="M80 146 q20 16 40 0 q-20 -8 -40 0z" fill="#ff6f9c"/></g>
+  </svg>
+</template>
+
+<script src="../../shared/remote.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = window.Toybox, $ = id => document.getElementById(id);
+  const QS = new URLSearchParams(location.search);
+  const GAME_MS = (+QS.get('secs') > 0 ? +QS.get('secs') : 45) * 1000, GOAL = +QS.get('goal') > 0 ? +QS.get('goal') : 10;
+  const AUTO = QS.get('auto') === '1';   // a bot plays (tests)
+  const FACES = ['smile', 'tongue', 'wink', 'cross', 'puff', 'razz'];
+  const TEXT = {
+    title: { pt: 'Sapo Saltitão', en: 'Frog Bonk' },
+    sub: { pt: 'Toca no sapo com o martelo antes que ele se esconda!', en: 'Bonk the frog before he hides!' },
+    play: { pt: 'Jogar', en: 'Play' }, again: { pt: 'Outra vez', en: 'Again' },
+    go: { pt: 'Apanha o sapo!', en: 'Bonk the frog!' },
+    win: { pt: 'Conseguiste!', en: 'You did it!' }, winSub: { pt: 'O sapo está a dançar!', en: 'The frog is dancing!' },
+    late: { pt: 'Hihi! Outra vez?', en: 'Hehe! Again?' },
+  };
+  const tx = k => T.t(TEXT[k]);
+
+  // ---------- sound (small synth, no files) ----------
+  let ac = null, out = null;
+  function audio() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.7; out.connect(ac.destination); } catch (e) { return null; } }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  addEventListener('pointerdown', audio); addEventListener('keydown', audio);
+  function tone(type, f0, f1, t, dur, vol) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(t, dur, vol, freq) {
+    const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t);
+  }
+  const SND = {
+    pop() { if (!audio()) return; const t = ac.currentTime; tone('sine', 260, 640, t, 0.14, 0.25); },
+    bonk() { if (!audio()) return; const t = ac.currentTime; noise(t, 0.12, 0.6, 900); tone('triangle', 190, 90, t, 0.16, 0.5); tone('sine', 1300, 2100, t + 0.02, 0.1, 0.18); tone('sine', 1500, 900, t + 0.13, 0.12, 0.14); },
+    whiff() { if (!audio()) return; const t = ac.currentTime; noise(t, 0.12, 0.12, 2200); },
+    giggle() { if (!audio()) return; const t = ac.currentTime; [0, 0.08, 0.16].forEach((d, i) => tone('sine', 700 + i * 110, 950 + i * 110, t + d, 0.07, 0.12)); },
+    tick() { if (!audio()) return; tone('sine', 1100, 0, ac.currentTime, 0.05, 0.08); },
+    tada() { if (!audio()) return; const t = ac.currentTime; [60, 64, 67, 72, 76].forEach((m, i) => tone('triangle', 440 * Math.pow(2, (m - 57) / 12), 0, t + i * 0.09, 0.45, 0.16)); },
+    boing() { if (!audio()) return; const t = ac.currentTime; tone('sine', 200, 900, t, 0.5, 0.2); tone('sine', 900, 400, t + 0.5, 0.4, 0.15); },
+  };
+  // dance music: a bouncy 120 bpm loop scheduled a little ahead while the frog dances
+  let danceT = 0, danceStep = 0, danceTimer = 0;
+  const MEL = [72, 0, 76, 0, 79, 76, 72, 0, 74, 0, 77, 0, 81, 79, 77, 74], BASS = [48, 48, 55, 55, 50, 50, 53, 55];
+  function danceStart() {
+    if (!audio()) return; danceT = ac.currentTime + 0.1; danceStep = 0; clearInterval(danceTimer);
+    danceTimer = setInterval(() => {
+      while (danceT < ac.currentTime + 0.25) {
+        const s = danceStep % 16, t = danceT, f = m => 440 * Math.pow(2, (m - 69) / 12);
+        if (s % 4 === 0) tone('sine', 140, 45, t, 0.18, 0.5);
+        if (s % 4 === 2) noise(t, 0.05, 0.12, 7000);
+        if (s % 2 === 0) tone('square', f(BASS[(s / 2) | 0] - 12 + 12), 0, t, 0.12, 0.06);
+        if (MEL[s]) tone('triangle', f(MEL[s]), 0, t, 0.14, 0.1);
+        danceStep++; danceT += 0.125;
+        if (danceStep > 16 * 12) { clearInterval(danceTimer); break; }
+      }
+    }, 50);
+  }
+  function danceStop() { clearInterval(danceTimer); }
+
+  // ---------- the field: 9 holes, back row smaller ----------
+  const ROWS = [{ y: 470, s: 0.8, xs: [600, 960, 1320] }, { y: 690, s: 0.9, xs: [560, 960, 1360] }, { y: 930, s: 1, xs: [520, 960, 1400] }];
+  const holes = [];
+  const holeSvg = '<svg class="back" viewBox="0 0 300 110"><ellipse cx="150" cy="60" rx="148" ry="48" fill="#7a5230"/><ellipse cx="150" cy="60" rx="128" ry="38" fill="url(#holeG)"/></svg>';
+  const rimSvg = '<svg class="rim" viewBox="0 0 300 60"><path d="M22 6 Q150 72 278 6 Q298 12 296 22 Q150 96 4 22 Q2 12 22 6z" fill="#7a5230"/><path d="M40 18 Q150 66 260 18" stroke="#9c6b3e" stroke-width="6" fill="none" stroke-linecap="round"/></svg>';
+  ROWS.forEach((r, ri) => r.xs.forEach((x, ci) => {
+    const el = document.createElement('div'); el.className = 'hole'; el.style.left = (x - 150) + 'px'; el.style.top = (r.y - 260) + 'px'; el.style.transform = 'scale(' + r.s + ')'; el.style.zIndex = 2 + ri;
+    el.innerHTML = holeSvg + '<div class="mask"><div class="frog" data-face="smile"></div></div>' + rimSvg;
+    el.querySelector('.frog').appendChild($('frogT').content.firstElementChild.cloneNode(true));
+    $('field').appendChild(el);
+    holes.push({ el, frog: el.querySelector('.frog'), state: 'down', t: 0, until: 0, faced: false, x, y: r.y, s: r.s, i: ri * 3 + ci });
+  }));
+  // a frog can be bonked anywhere on his visible body
+  function frogBox(h) { const w = 190 * h.s, top = h.y - 235 * h.s; return { l: h.x - w / 2, r: h.x + w / 2, t: top, b: h.y + 6 * h.s }; }
+
+  // HUD slots
+  const frogIcon = '<svg viewBox="0 0 48 48"><circle cx="15" cy="16" r="10" fill="#5cc94a"/><circle cx="33" cy="16" r="10" fill="#5cc94a"/><ellipse cx="24" cy="32" rx="20" ry="14" fill="#5cc94a"/><circle cx="15" cy="15" r="5" fill="#fff"/><circle cx="33" cy="15" r="5" fill="#fff"/><circle cx="15" cy="16" r="2.5" fill="#1d2b12"/><circle cx="33" cy="16" r="2.5" fill="#1d2b12"/><path d="M14 32 q10 8 20 0" stroke="#1d2b12" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+  for (let i = 0; i < GOAL; i++) { const s = document.createElement('div'); s.className = 'slot'; s.innerHTML = frogIcon; $('slots').appendChild(s); }
+
+  // ---------- state ----------
+  let state = 'start', hits = 0, startT = 0, nextSpawn = 0, lastHole = -1, lastSec = -1;
+  const ptr = { x: -1, y: -1, seen: -1e9 };
+  let keyHole = 4, keysMode = false;
+  const hammer = $('hammer');
+  function placeHammer(x, y) { hammer.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+  addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.seen = performance.now(); if (keysMode) { keysMode = false; hammer.classList.remove('keys'); document.body.classList.remove('keys'); } if (state === 'play') placeHammer(ptr.x, ptr.y); }, { passive: true });
+  addEventListener('pointerdown', () => { if (state === 'play') swingAt(ptr.x, ptr.y); });
+
+  function setFace(h, f) { h.frog.dataset.face = f; }
+  function pick(a, not) { let v; do v = a[Math.floor(Math.random() * a.length)]; while (a.length > 1 && v === not); return v; }
+  function underHammer() { const x = keysMode ? holes[keyHole].x : ptr.x, y = keysMode ? holes[keyHole].y - 100 : ptr.y; return holes.find(h => { const b = frogBox(h); return x >= b.l - 30 && x <= b.r + 30 && y >= b.t - 30 && y <= b.b + 60; }); }
+  function spawn(now) {
+    const p = (now - startT) / GAME_MS, up = holes.filter(h => h.state !== 'down').length, maxUp = p < 0.25 ? 1 : p < 0.6 ? 2 : 2;
+    if (up >= maxUp) return;
+    const avoid = underHammer();
+    const free = holes.filter(h => h.state === 'down' && h !== avoid && h.i !== lastHole && now > h.t);
+    if (!free.length) return;
+    const h = free[Math.floor(Math.random() * free.length)]; lastHole = h.i;
+    h.state = 'up'; h.t = now; h.until = now + (1900 - 700 * Math.min(1, p)) * (0.85 + Math.random() * 0.3); h.faced = false;
+    setFace(h, pick(FACES)); h.frog.className = 'frog up'; SND.pop();
+    nextSpawn = now + 450 + Math.random() * 500 - 250 * p;
+  }
+  function down(h, now, delay) { h.state = 'down'; h.t = now + (delay || 350); h.frog.className = 'frog down'; }
+  function bonk(h, now) {
+    h.state = 'hit'; h.t = now; setFace(h, 'dizzy'); h.frog.className = 'frog hit'; SND.bonk();
+    const b = document.createElement('div'); b.className = 'boom'; b.style.left = h.x + 'px'; b.style.top = (h.y - 160 * h.s) + 'px';
+    b.innerHTML = '<svg viewBox="0 0 180 180"><path d="M90 6 L108 60 L170 46 L124 90 L170 134 L108 120 L90 174 L72 120 L10 134 L56 90 L10 46 L72 60Z" fill="#ffe14d" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 520);
+    hits++; const sl = $('slots').children[hits - 1]; if (sl) sl.classList.add('on');
+    if (hits >= GOAL) setTimeout(win, 420);
+  }
+  let swingT = 0;
+  function swing() { hammer.classList.add('bonk'); clearTimeout(swingT); swingT = setTimeout(() => hammer.classList.remove('bonk'), 130); }
+  function swingAt(x, y) {
+    swing(); const now = performance.now();
+    const h = holes.find(h => h.state === 'up' && now - h.t > 90 && (b => x >= b.l && x <= b.r && y >= b.t && y <= b.b)(frogBox(h)));
+    if (h) bonk(h, now); else SND.whiff();
+  }
+
+  // ---------- flow ----------
+  function texts() {
+    $('tTitle').textContent = tx('title'); $('tSub').textContent = tx('sub'); $('tPlay').textContent = tx('play'); $('tAgain').textContent = tx('again');
+    if (state === 'won') { $('eTitle').textContent = tx('win'); $('eSub').textContent = tx('winSub'); }
+    if (state === 'late') { $('eTitle').textContent = tx('late'); $('eSub').textContent = hits + ' / ' + GOAL; }
+  }
+  document.addEventListener('langchange', texts);
+  function resetBig() { const b = $('big'); b.className = ''; $('bigHappy').classList.add('hidden'); $('bigEyes').classList.remove('hidden'); $('bigCrown').classList.add('hidden'); void b.offsetWidth; }
+  function start() {
+    audio(); danceStop(); resetBig(); document.querySelectorAll('.confetti').forEach(c => c.remove());
+    hits = 0; [...$('slots').children].forEach(s => s.classList.remove('on'));
+    holes.forEach(h => { h.state = 'down'; h.t = 0; h.frog.className = 'frog'; });
+    $('startCard').classList.add('hidden'); $('endCard').classList.add('hidden'); $('againBtn').classList.add('hidden'); $('hud').classList.remove('hidden');
+    state = 'play'; document.body.classList.add('play'); startT = performance.now(); nextSpawn = startT + 900; lastSec = -1;
+    if (ptr.x >= 0) placeHammer(ptr.x, ptr.y); else { keysMode = true; hammerToKey(); }
+    T.speak(tx('go'));
+  }
+  function finish(won) {
+    state = won ? 'won' : 'late'; document.body.classList.remove('play', 'keys'); keysMode = false; hammer.classList.remove('keys');
+    holes.forEach(h => { if (h.state !== 'down') down(h, performance.now(), 0); });
+    const b = $('big'); resetBig();
+    if (won) {
+      $('bigEyes').classList.add('hidden'); $('bigHappy').classList.remove('hidden'); $('bigCrown').classList.remove('hidden');
+      b.className = 'win'; SND.boing(); setTimeout(() => { SND.tada(); confetti(); }, 1650); setTimeout(danceStart, 1800);
+    } else { b.className = 'out'; SND.giggle(); }
+    texts();
+    setTimeout(() => { if (state === 'won' || state === 'late') { $('endCard').classList.remove('hidden'); $('againBtn').classList.remove('hidden'); T.speak(won ? tx('win') : tx('late')); } }, won ? 1900 : 700);
+  }
+  function win() { if (state === 'play') finish(true); }
+  function confetti() {
+    const cols = ['#ff4f7b', '#3fa8ff', '#ffd23f', '#3fd66f', '#a46bff', '#fff'];
+    for (let i = 0; i < 70; i++) { const c = document.createElement('div'); c.className = 'confetti'; c.style.left = (Math.random() * 1920) + 'px'; c.style.background = cols[i % cols.length];
+      c.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px'); c.style.setProperty('--r', (Math.random() * 1080 - 540) + 'deg');
+      c.style.animationDuration = (2.2 + Math.random() * 2) + 's'; c.style.animationDelay = (Math.random() * 1.2) + 's'; document.body.appendChild(c); }
+  }
+  $('playBtn').addEventListener('choose', start);
+  $('againBtn').addEventListener('choose', start);
+  const goHome = () => { danceStop(); location.href = '../../index.html'; };
+  $('home').addEventListener('choose', goHome);
+  document.addEventListener('back', goHome);
+
+  // D-pad while playing: arrows move the hammer between holes, OK bonks; 1-9 jump to a hole and bonk
+  function hammerToKey() { const h = holes[keyHole]; hammer.classList.add('keys'); document.body.classList.add('keys'); placeHammer(h.x - 10, h.y - 120 * h.s); }
+  addEventListener('keydown', e => {
+    if (state !== 'play') return;
+    const k = e.key, n = /^[1-9]$/.test(k) ? +k - 1 : -1;
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (!mv && n < 0 && k !== 'Enter' && k !== ' ') return;
+    e.preventDefault(); e.stopImmediatePropagation();   // remote.js would move the menu focus
+    keysMode = true;
+    if (mv) { const c = keyHole % 3, r = (keyHole / 3) | 0; keyHole = Math.max(0, Math.min(2, r + mv[1])) * 3 + Math.max(0, Math.min(2, c + mv[0])); hammerToKey(); return; }
+    if (n >= 0) { keyHole = n; hammerToKey(); }
+    const h = holes[keyHole]; swing(); if (h.state === 'up') bonk(h, performance.now()); else SND.whiff();
+  }, true);
+
+  // ---------- loop ----------
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (state !== 'play') return;
+    const left = Math.max(0, GAME_MS - (now - startT)), sec = Math.ceil(left / 1000);
+    if (sec !== lastSec) { lastSec = sec; $('clockN').textContent = sec; $('clockArc').style.strokeDashoffset = (213.6 * (1 - left / GAME_MS)).toFixed(1); $('clock').classList.toggle('hurry', sec <= 10); if (sec <= 5 && sec > 0) SND.tick(); }
+    if (left <= 0) { finish(false); return; }
+    if (AUTO) bot(now);
+    if (now >= nextSpawn) spawn(now);
+    for (const h of holes) {
+      if (h.state === 'up') {
+        if (!h.faced && now - h.t > (h.until - h.t) * 0.55) { h.faced = true; setFace(h, pick(FACES, h.frog.dataset.face)); }   // pulls a new funny face
+        if (now > h.until) { setFace(h, Math.random() < 0.5 ? 'razz' : 'tongue'); SND.giggle(); down(h, now, 500); continue; }
+        // the hammer resting where he pops up: he gets bonked as soon as he is out (no click needed)
+        if (!keysMode && now - ptr.seen < 5000 && now - h.t > 140) { const b = frogBox(h); if (ptr.x >= b.l && ptr.x <= b.r && ptr.y >= b.t && ptr.y <= b.b) { swing(); bonk(h, now); } }
+      } else if (h.state === 'hit' && now - h.t > 450) down(h, now, 400);
+    }
+  }
+  // test bot: glides the pointer onto the frog that is up
+  function bot(now) {
+    const h = holes.find(h => h.state === 'up'); if (!h) return;
+    const tx2 = h.x, ty2 = h.y - 110 * h.s; ptr.x += (tx2 - ptr.x) * 0.25; ptr.y += (ty2 - ptr.y) * 0.25; ptr.seen = now; placeHammer(ptr.x, ptr.y);
+  }
+  if (AUTO) { ptr.x = 960; ptr.y = 300; }
+  texts(); requestAnimationFrame(tick);
+  if (!AUTO) { const h = holes[7]; setFace(h, 'wink'); setTimeout(() => { if (state === 'start') h.frog.className = 'frog up'; }, 600); }   // a frog peeks out on the start screen
+  if (AUTO) setTimeout(start, 500);
+})();
+</script>
+</body>
+</html>
