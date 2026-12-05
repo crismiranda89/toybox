@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Bow &amp; Arrow</title>
+<meta name="tb-title" data-pt="Arco e Flecha" data-en="Bow &amp; Arrow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #7fd3ff; user-select: none; -webkit-user-select: none;
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: #fff; }
+  body.play, body.play * { cursor: none !important; }
+  #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .hidden { display: none !important; }
+  .hud { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; z-index: 6;
+    background: #ffffffd8; border-radius: 46px; padding: 10px 30px; box-shadow: 0 6px 0 #0002; color: #2b2350; font-size: 40px; }
+  .quiver { display: flex; gap: 6px; }
+  .quiver svg { width: 26px; height: 70px; }
+  .quiver svg.used { opacity: .18; }
+  .hud .sc { min-width: 120px; text-align: center; font-weight: 900; }
+  .hud .lv { font-size: 30px; color: #6a4fd8; }
+  #wind { display: flex; align-items: center; gap: 8px; font-size: 30px; }
+  #wind svg { width: 110px; height: 56px; }
+  .pop { position: absolute; left: 1480px; top: 420px; transform: translate(-50%, -50%); z-index: 7; font-size: 150px; font-weight: 900; color: #fff; pointer-events: none;
+    -webkit-text-stroke: 10px #2b2350; paint-order: stroke fill; text-shadow: 0 10px 0 #0003; animation: pop 1.5s ease-out forwards; }
+  .pop small { display: block; font-size: 60px; -webkit-text-stroke: 7px #2b2350; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 25% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+  .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; font-size: 40px; background: #2b2350cc; padding: 14px 34px; border-radius: 36px; white-space: nowrap; }
+
+  .screen { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: #2b235055; }
+  .screen h1 { margin: 0; font-size: 100px; line-height: 1; -webkit-text-stroke: 8px #2b2350; paint-order: stroke fill; text-shadow: 0 8px 0 #0003; }
+  .screen p { margin: 0; font-size: 44px; -webkit-text-stroke: 6px #2b2350; paint-order: stroke fill; }
+  .row { display: flex; gap: 34px; }
+  .tile { position: relative; width: 330px; height: 360px; border-radius: 44px; border: 8px solid #fff; box-sizing: border-box; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; box-shadow: 0 12px 0 #0003; transition: transform .15s; }
+  .tile svg { width: 190px; height: 170px; }
+  .tile b { font-size: 48px; text-shadow: 0 3px 0 #0003; }
+  .tile i { font-style: normal; font-size: 40px; color: #fff36e; letter-spacing: 4px; text-shadow: 0 3px 0 #0003; }
+  .tile.tb-hover, .tile.tb-focus, .btn.tb-hover, .btn.tb-focus { transform: translateY(-8px) scale(1.04); }
+  .k0 { background: linear-gradient(180deg, #52d36f, #1f9d55); } .k1 { background: linear-gradient(180deg, #3fb6ff, #2a62d6); }
+  .k2 { background: linear-gradient(180deg, #ffb347, #f07a1d); } .k3 { background: linear-gradient(180deg, #c77cff, #7a3fd6); }
+  .btn { position: relative; width: 340px; height: 150px; border-radius: 46px; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 50px;
+    text-shadow: 0 3px 0 #0003; box-shadow: 0 10px 0 #0003; transition: transform .15s; background: linear-gradient(180deg, #ffd54a, #ff9f1c); }
+  .btn svg { width: 64px; height: 64px; }
+  .btn.blue { background: linear-gradient(180deg, #3fb6ff, #2a62d6); } .btn.purple { background: linear-gradient(180deg, #c77cff, #7a3fd6); }
+  .stars { font-size: 130px; color: #ffe14d; -webkit-text-stroke: 6px #b8860b; paint-order: stroke fill; letter-spacing: 10px; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+
+<header class="tb-bar">
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+
+<div class="hud hidden" id="hud">
+  <span class="lv" id="hudLv"></span>
+  <div class="quiver" id="quiver"></div>
+  <span class="sc" id="hudScore">0</span>
+  <div id="wind" class="hidden"><svg viewBox="0 0 110 56"><rect x="6" y="4" width="6" height="50" rx="3" fill="#7a5230"/><path id="flag" d="M12 8 L100 18 L12 30z" fill="#ff4f6d"/></svg><span id="windTxt"></span></div>
+</div>
+<div class="hint hidden" id="hint"></div>
+
+<div class="screen" id="levels">
+  <h1 id="tTitle"></h1>
+  <div class="row" id="lvRow"></div>
+</div>
+<div class="screen hidden" id="results">
+  <div class="stars" id="resStars"></div>
+  <h1 id="resScore"></h1>
+  <p id="resLine"></p>
+  <div class="row">
+    <div class="btn" id="againBtn" data-dwell="1200"><svg viewBox="0 0 40 40"><path d="M30 12 A12 12 0 1 0 32 24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M24 6 L34 10 L28 18z" fill="#fff"/></svg><span id="tAgain"></span></div>
+    <div class="btn blue" id="nextBtn" data-dwell="1200"><svg viewBox="0 0 40 40"><path d="M10 20 H30 M22 11 L31 20 L22 29" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="tNext"></span></div>
+    <div class="btn purple" id="lvBtn" data-dwell="1200"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-width="5"/><circle cx="20" cy="20" r="5" fill="#fff"/></svg><span id="tLevels"></span></div>
+  </div>
+</div>
+
+<script src="../../shared/remote.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = window.Toybox, $ = id => document.getElementById(id);
+  const QS = new URLSearchParams(location.search), AUTO = QS.get('auto') === '1';
+  const cv = $('cv'), g = cv.getContext('2d', { alpha: false });
+  const W = 1920, H = 1080, F = 1.1 * H, HOR = 0.4 * H, EYE = 1.5;
+  const ARROWS = 5;
+  // one skill per level; assist = how hard the aim is pulled to the target (auto aim)
+  const LEVELS = [
+    { name: { pt: 'Apontar', en: 'Aim' }, hint: { pt: 'Aponta para o alvo e fica quieto', en: 'Point at the target and hold still' }, D: 12, R: 1.0, assist: 0.8, sway: 0.05, move: 0, wind: 0 },
+    { name: { pt: 'Firme', en: 'Steady' }, hint: { pt: 'O arco treme: fica bem quieto!', en: 'The bow shakes: hold very still!' }, D: 20, R: 0.95, assist: 0.5, sway: 0.5, move: 0, wind: 0 },
+    { name: { pt: 'A mexer', en: 'Moving' }, hint: { pt: 'O alvo anda: segue-o!', en: 'The target moves: follow it!' }, D: 20, R: 1.0, assist: 0.5, sway: 0.25, move: 2.4, wind: 0 },
+    { name: { pt: 'Vento', en: 'Wind' }, hint: { pt: 'Aponta contra o vento!', en: 'Aim into the wind!' }, D: 24, R: 1.05, assist: 0.35, sway: 0.25, move: 0, wind: 1.5 },
+  ];
+  const TX = { title: { pt: 'Arco e Flecha', en: 'Bow & Arrow' }, again: { pt: 'Outra vez', en: 'Again' }, next: { pt: 'Seguinte', en: 'Next' }, levels: { pt: 'Níveis', en: 'Levels' },
+    bull: { pt: 'Na mosca!', en: 'Bullseye!' }, miss: { pt: 'Quase!', en: 'So close!' }, great: { pt: 'Boa!', en: 'Nice!' },
+    line: { pt: (s, b) => s + ' pontos · ' + b + ' na mosca', en: (s, b) => s + ' points · ' + b + ' bullseye' + (b === 1 ? '' : 's') } };
+  const tx = k => T.t(TX[k]);
+
+  // ---------- sound ----------
+  let ac = null, out = null;
+  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.7; out.connect(ac.destination); } catch (e) { return null; } }
+    if (ac.state === 'suspended') ac.resume(); return ac; }
+  addEventListener('pointerdown', audio); addEventListener('keydown', audio);
+  function tone(type, f0, f1, t, dur, vol) { const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.9);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.006); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(gn); gn.connect(out); o.start(t); o.stop(t + dur + 0.02); }
+  function noise(t, dur, vol, f0, f1) { const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), gn = ac.createGain(); s.buffer = b; fl.type = 'bandpass'; fl.Q.value = 1.2; fl.frequency.setValueAtTime(f0, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + dur * 0.3); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(fl); fl.connect(gn); gn.connect(out); s.start(t); }
+  let creak = null;
+  const SND = {
+    twang() { if (!audio()) return; const t = ac.currentTime; tone('triangle', 220, 110, t, 0.35, 0.4); tone('sine', 440, 330, t, 0.2, 0.15); },
+    whoosh(d) { if (!audio()) return; noise(ac.currentTime, d, 0.25, 600, 2400); },
+    thunk(ring) { if (!audio()) return; const t = ac.currentTime; tone('sine', 160, 60, t, 0.2, 0.7); noise(t, 0.08, 0.4, 900);
+      if (ring >= 4) [72, 76, 79, 84].forEach((m, i) => tone('triangle', 440 * Math.pow(2, (m - 69) / 12), 0, t + 0.1 + i * 0.08, 0.4, 0.15));
+      else if (ring > 0) tone('triangle', 660 + ring * 110, 0, t + 0.1, 0.35, 0.15); },
+    plop() { if (!audio()) return; const t = ac.currentTime; tone('sine', 300, 120, t, 0.18, 0.4); },
+    rewind() { if (!audio()) return; noise(ac.currentTime, 0.5, 0.12, 2600, 500); },
+    creak(k) { if (!audio()) return; if (!creak) { creak = ac.createOscillator(); creak.type = 'sawtooth'; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 500; creak.g = ac.createGain(); creak.g.gain.value = 0; creak.connect(fl); fl.connect(creak.g); creak.g.connect(out); creak.start(); }
+      creak.g.gain.setTargetAtTime(k > 0.02 ? 0.025 : 0, ac.currentTime, 0.05); creak.frequency.setTargetAtTime(60 + k * 80, ac.currentTime, 0.05); },
+    tada() { if (!audio()) return; const t = ac.currentTime + 0.05; [60, 64, 67, 72, 76].forEach((m, i) => tone('triangle', 440 * Math.pow(2, (m - 69) / 12), 0, t + i * 0.09, 0.45, 0.16)); },
+  };
+
+  // ---------- world ----------
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const trees = []; { const r = rng(7); for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1; trees.push({ x: side * (5 + r() * 9), z: 4 + r() * 60, h: 3 + r() * 3, c: ['#3fa83a', '#2f9e3a', '#4fb544'][i % 3], kind: r() < 0.5 ? 'round' : 'pine' }); } }
+  const flowers = []; { const r = rng(3); for (let i = 0; i < 60; i++) flowers.push({ x: (r() - 0.5) * 16, z: 2 + r() * 40, c: ['#ff7ac8', '#fff', '#ffd23f', '#a46bff'][i % 4] }); }
+  const cam = { x: 0, y: EYE, z: 0 };
+  function P(x, y, z) { const dz = z - cam.z; if (dz < 0.25) return null; const s = F / dz; return { x: W / 2 + (x - cam.x) * s, y: HOR + (cam.y - y) * s, s }; }
+
+  const skyG = g.createLinearGradient(0, 0, 0, HOR); skyG.addColorStop(0, '#5cc2ff'); skyG.addColorStop(1, '#d8f3ff');
+  function drawGround() {
+    g.fillStyle = skyG; g.fillRect(0, 0, W, HOR + 1);
+    // far hills (slow parallax)
+    g.fillStyle = '#8fd9a0'; g.beginPath(); g.moveTo(0, HOR); for (let x = 0; x <= W; x += 60) g.lineTo(x, HOR - 40 - 30 * Math.sin((x - cam.x * 8) / 260)); g.lineTo(W, HOR); g.fill();
+    g.fillStyle = '#ffffffd0'; [[300, 150, 1], [1250, 110, 0.8], [1650, 210, 0.6]].forEach(([x, y, k]) => { const cx = x - cam.x * 4; g.beginPath(); g.ellipse(cx, y, 120 * k, 40 * k, 0, 0, 7); g.ellipse(cx + 50 * k, y - 22 * k, 70 * k, 40 * k, 0, 0, 7); g.fill(); });
+    g.fillStyle = '#7ccf62'; g.fillRect(0, HOR, W, H - HOR);
+    // mown stripes every 2 m: they rush past when the camera flies
+    const z0 = Math.floor(cam.z / 2) * 2;
+    for (let z = z0; z < z0 + 90; z += 2) { if (((z / 2) & 1) === 0) continue; const a = P(0, 0, Math.max(z, cam.z + 0.3)), b = P(0, 0, z + 2); if (!a || !b) continue;
+      g.fillStyle = '#6cc455'; g.fillRect(0, b.y, W, Math.min(H, a.y) - b.y + 1); }
+  }
+  function drawTree(t) { const b = P(t.x, 0, t.z); if (!b || b.x < -400 || b.x > W + 400) return; const s = b.s;
+    g.fillStyle = '#7a5230'; g.fillRect(b.x - 0.15 * s, b.y - t.h * 0.45 * s, 0.3 * s, t.h * 0.45 * s);
+    g.fillStyle = t.c;
+    if (t.kind === 'round') { g.beginPath(); g.arc(b.x, b.y - t.h * 0.7 * s, t.h * 0.33 * s, 0, 7); g.fill(); g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(b.x - t.h * 0.1 * s, b.y - t.h * 0.8 * s, t.h * 0.14 * s, 0, 7); g.fill(); }
+    else { g.beginPath(); g.moveTo(b.x, b.y - t.h * s); g.lineTo(b.x - t.h * 0.3 * s, b.y - t.h * 0.3 * s); g.lineTo(b.x + t.h * 0.3 * s, b.y - t.h * 0.3 * s); g.fill(); } }
+  function drawFlower(f) { const b = P(f.x, 0.05, f.z); if (!b) return; g.fillStyle = f.c; g.beginPath(); g.arc(b.x, b.y, Math.max(1.5, 0.07 * b.s), 0, 7); g.fill(); }
+
+  // the target: rings out to in (white, black, blue, red, gold), points 2/4/6/8/10
+  const RINGS = ['#ffffff', '#3b3350', '#3fa8ff', '#ff4f4f', '#ffd23f'], PTS = [2, 4, 6, 8, 10];
+  const tgt = { x: 0, y: 1.45, z: 12, R: 1, wob: 0 };
+  function drawTarget() {
+    const c = P(tgt.x, tgt.y, tgt.z); if (!c) return; const s = c.s, R = tgt.R * s, wx = Math.sin(now * 0.05) * tgt.wob * 6;
+    const lg = P(tgt.x, 0, tgt.z + 0.3);
+    g.strokeStyle = '#8a5a2b'; g.lineWidth = Math.max(2, 0.12 * s); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(c.x - R * 0.6, c.y); g.lineTo(lg.x - R * 0.9, lg.y); g.moveTo(c.x + R * 0.6, c.y); g.lineTo(lg.x + R * 0.9, lg.y); g.moveTo(c.x, c.y); g.lineTo(lg.x, lg.y + 0.0); g.stroke();
+    g.fillStyle = '#e8c070'; g.beginPath(); g.arc(c.x + wx, c.y, R * 1.12, 0, 7); g.fill();
+    for (let i = 0; i < 5; i++) { g.fillStyle = RINGS[i]; g.beginPath(); g.arc(c.x + wx, c.y, R * (1 - i * 0.2), 0, 7); g.fill(); }
+    if (tgt.flash > 0) { g.strokeStyle = 'rgba(255,255,255,' + tgt.flash + ')'; g.lineWidth = 0.08 * s; g.beginPath(); g.arc(c.x + wx, c.y, R * (1.15 + (1 - tgt.flash) * 0.5), 0, 7); g.stroke(); }
+    return wx;
+  }
+  // an arrow from its head (h) back along dir: shaft + feathers
+  function drawArrow(hx, hy, hz, dx, dy, dz, wx) {
+    const L = 0.8, a = P(hx, hy, hz), b = P(hx - dx * L, hy - dy * L, hz - dz * L); if (!a || !b) return; wx = wx || 0;
+    g.lineCap = 'round'; g.strokeStyle = '#7a4a21'; g.lineWidth = Math.max(2, 0.03 * b.s); g.beginPath(); g.moveTo(a.x + wx, a.y); g.lineTo(b.x + wx, b.y); g.stroke();
+    const f = P(hx - dx * (L - 0.15), hy - dy * (L - 0.15), hz - dz * (L - 0.15)); if (!f) return; const fw = 0.08 * b.s;
+    g.fillStyle = '#ff4f7b'; g.beginPath(); g.moveTo(f.x + wx, f.y); g.lineTo(b.x + wx - fw, b.y - fw); g.lineTo(b.x + wx + fw * 0.2, b.y); g.fill();
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(f.x + wx, f.y); g.lineTo(b.x + wx + fw, b.y - fw); g.lineTo(b.x + wx - fw * 0.2, b.y); g.fill();
+  }
+
+  // ---------- game state ----------
+  let state = 'levels', lv = 0, L = LEVELS[0], shot = 0, score = 0, bulls = 0, stuck = [], fly = null, now = 0, t0 = 0, wind = 0;
+  const ptr = { x: W / 2, y: H * 0.45, seen: -1e9, spd: 0, lx: W / 2, ly: H * 0.45 };
+  let keyAim = null, keyDraw = false, draw = 0, aimW = { x: 0, y: EYE }, swayW = { x: 0, y: 0 }, inRange = false, bowKick = 0;
+  addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.seen = performance.now(); keyAim = null; }, { passive: true });
+  addEventListener('pointerdown', () => { if (state === 'aim' && draw > 0.2) release(); else if (state === 'aim') keyDraw = true; });
+
+  function tgtX(t) { return L.move ? Math.sin(t * 0.0011) * L.move : 0; }
+  function setupLevel(i) {
+    lv = i; L = LEVELS[i]; shot = 0; score = 0; bulls = 0; stuck = []; fly = null; Object.assign(tgt, { z: L.D, R: L.R, x: 0, wob: 0, flash: 0 });
+    Object.assign(cam, { x: 0, y: EYE, z: 0 }); t0 = performance.now(); newWind();
+    $('quiver').innerHTML = ''; for (let k = 0; k < ARROWS; k++) $('quiver').insertAdjacentHTML('beforeend', '<svg viewBox="0 0 26 70"><path d="M13 4 V58" stroke="#7a4a21" stroke-width="4"/><path d="M13 2 L7 14 H19z" fill="#9aa4b8"/><path d="M13 52 L5 66 M13 52 L21 66" stroke="#ff4f7b" stroke-width="5" stroke-linecap="round"/></svg>');
+    $('hudLv').textContent = T.t(L.name); $('hudScore').textContent = '0'; $('wind').classList.toggle('hidden', !L.wind);
+    $('levels').classList.add('hidden'); $('results').classList.add('hidden'); $('hud').classList.remove('hidden');
+    $('hint').textContent = T.t(L.hint); $('hint').classList.remove('hidden'); setTimeout(() => $('hint').classList.add('hidden'), 4500);
+    state = 'aim'; document.body.classList.add('play'); draw = 0; keyDraw = false; T.speak(T.t(L.hint));
+  }
+  function newWind() { wind = L.wind ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) * L.wind : 0;
+    if (L.wind) { $('flag').setAttribute('d', wind > 0 ? 'M12 8 L' + (40 + 60 * Math.abs(wind) / L.wind) + ' 18 L12 30z' : 'M12 8 L' + (40 + 60 * Math.abs(wind) / L.wind) + ' 18 L12 30z');
+      $('flag').parentNode.style.transform = wind < 0 ? 'scaleX(-1)' : ''; $('windTxt').textContent = (wind < 0 ? '← ' : '') + '💨' + (wind > 0 ? ' →' : ''); } }
+
+  // screen <-> point on the target plane (camera at rest)
+  function planeAt(sx, sy) { const s = F / (L.D - cam.z); return { x: cam.x + (sx - W / 2) / s, y: cam.y - (sy - HOR) / s }; }
+  function screenOf(x, y) { const s = F / (L.D - cam.z); return { x: W / 2 + (x - cam.x) * s, y: HOR + (cam.y - y) * s }; }
+  const flightT = () => 0.8 + L.D / 40;   // seconds
+
+  function aimTick(dt) {
+    const tm = now - t0;
+    // raw aim from the pointer (or the D-pad), then auto aim pulls it toward the target
+    let raw;
+    if (keyAim) raw = keyAim; else raw = planeAt(ptr.x, ptr.y);
+    const sp = Math.hypot(ptr.x - ptr.lx, ptr.y - ptr.ly) / Math.max(dt, 0.001); ptr.lx = ptr.x; ptr.ly = ptr.y; ptr.spd += (sp - ptr.spd) * Math.min(1, dt * 8);
+    tgt.x = tgtX(tm);
+    const lead = L.move ? tgtX(tm + flightT() * 1000) : tgt.x;   // moving target: help aims where it will be
+    const cx = lead, cy = tgt.y, d = Math.hypot(raw.x - cx, raw.y - cy), R = L.R;
+    const pull = L.assist * Math.max(0, Math.min(1, 1 - (d - R) / (2.5 * R)));
+    aimW.x = raw.x + (cx - raw.x) * pull; aimW.y = raw.y + (cy - raw.y) * pull;
+    inRange = d < 3.5 * R;
+    // drawing: rises while the hand is steady and the aim is near the target, else relaxes; full = the arrow goes
+    const steady = ptr.spd < 900 || keyAim;
+    if ((inRange && steady) || keyDraw) draw = Math.min(1, draw + dt / (keyDraw ? 1.0 : 1.3)); else draw = Math.max(0, draw - dt * 1.4);
+    // the bow shakes more the longer it is held and the more the hand moves
+    const amp = L.sway * R * (0.2 + draw) * (0.5 + Math.min(1.5, ptr.spd / 700)), q = now / 1000;
+    swayW.x = amp * (Math.sin(q * 1.7) + 0.6 * Math.sin(q * 2.9 + 1)) * 0.5; swayW.y = amp * (Math.cos(q * 1.3) + 0.5 * Math.sin(q * 3.7)) * 0.5;
+    SND.creak(draw);
+    if (draw >= 1) release();
+  }
+  function release() {
+    if (state !== 'aim') return;
+    SND.creak(0); SND.twang(); bowKick = 1; keyDraw = false;
+    const hx = aimW.x + swayW.x + wind, hy = aimW.y + swayW.y, arrive = now + flightT() * 1000, tx = tgtX(arrive - t0);
+    const dist = Math.hypot(hx - tx, hy - tgt.y) / L.R, ring = dist <= 1 ? Math.min(4, Math.floor((1 - dist) / 0.2)) : -1;
+    const end = ring >= 0 ? { x: hx, y: hy, z: L.D - 0.05 } : { x: hx, y: 0.02, z: L.D + 3 + Math.random() * 2 };
+    fly = { t: 0, s: { x: 0.2, y: EYE - 0.25, z: 0.6 }, e: end, ring, tx, arc: L.D * 0.025 + (ring < 0 ? 0.6 : 0), prev: null, dir: { x: 0, y: 0, z: 1 } };
+    state = 'fly'; draw = 0; SND.whoosh(flightT());
+  }
+  const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  function flyTick(dt) {
+    fly.t = Math.min(1, fly.t + dt / flightT()); const k = fly.t, s = fly.s, e = fly.e;
+    const p = { x: s.x + (e.x - s.x) * k, y: s.y + (e.y - s.y) * k + Math.sin(Math.PI * k) * fly.arc, z: s.z + (e.z - s.z) * k };
+    if (fly.prev) { const dx = p.x - fly.prev.x, dy = p.y - fly.prev.y, dz = p.z - fly.prev.z, l = Math.hypot(dx, dy, dz) || 1; fly.dir = { x: dx / l, y: dy / l, z: dz / l }; }
+    fly.prev = p; fly.p = p;
+    tgt.x = tgtX(now - t0);
+    // the camera rides behind the arrow and ends a few metres in front of where it lands
+    const back = 2 + 2.6 * k * k, m = ease(k);
+    cam.z = Math.max(0, p.z - back); cam.x = (e.x * 0.9) * m; cam.y = EYE + (Math.max(0.6, e.y) + 0.05 - EYE) * m;
+    if (fly.t >= 1) land();
+  }
+  function land() {
+    const r = fly.ring, e = fly.e; state = 'look'; fly.lookT = now;
+    if (r >= 0) { stuck.push({ x: e.x - fly.tx, y: e.y, dir: { x: 0.28 + fly.dir.x, y: 0.32, z: 0.9 }, onT: true }); tgt.wob = 1; tgt.flash = 1; SND.thunk(r + 1); score += PTS[r]; if (r === 4) bulls++;
+      popup(PTS[r] + '', r === 4 ? tx('bull') : r >= 2 ? tx('great') : ''); if (r === 4) T.speak(tx('bull')); }
+    else { stuck.push({ x: e.x, y: e.y, z: e.z, dir: { x: fly.dir.x, y: -0.5, z: 0.85 }, onT: false }); SND.plop(); popup('0', tx('miss')); }
+    $('quiver').children[shot].classList.add('used'); shot++; $('hudScore').textContent = score;
+  }
+  function popup(big, small) { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = big + (small ? '<small>' + small + '</small>' : ''); document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
+  function lookTick() {
+    tgt.x = tgtX(now - t0);
+    if (now - fly.lookT < 1700) return;
+    state = 'back'; fly.backT = now; fly.from = { x: cam.x, y: cam.y, z: cam.z }; SND.rewind();
+  }
+  function backTick() {
+    const k = Math.min(1, (now - fly.backT) / 700), m = ease(k); tgt.x = tgtX(now - t0);
+    cam.x = fly.from.x * (1 - m); cam.y = fly.from.y + (EYE - fly.from.y) * m; cam.z = fly.from.z * (1 - m);
+    if (k >= 1) { fly = null; if (shot >= ARROWS) results(); else { state = 'aim'; newWind(); } }
+  }
+  function results() {
+    state = 'results'; document.body.classList.remove('play'); SND.creak(0);
+    const n = score >= 36 ? 3 : score >= 20 ? 2 : 1, key = 'archery.best.' + lv;
+    if (n > +(localStorage.getItem(key) || 0)) localStorage.setItem(key, n);
+    $('resStars').textContent = '★'.repeat(n) + '☆'.repeat(3 - n); $('resScore').textContent = score; $('resLine').textContent = TX.line[T.lang === 'pt' ? 'pt' : 'en'](score, bulls);
+    $('nextBtn').classList.toggle('hidden', lv >= LEVELS.length - 1);
+    $('results').classList.remove('hidden'); $('hud').classList.add('hidden'); SND.tada();
+  }
+  function toLevels() { state = 'levels'; document.body.classList.remove('play'); SND.creak(0); $('results').classList.add('hidden'); $('hud').classList.add('hidden'); $('hint').classList.add('hidden');
+    Object.assign(cam, { x: 0, y: EYE, z: 0 }); stuck = []; fly = null; renderLevels(); $('levels').classList.remove('hidden'); }
+
+  // ---------- the bow (screen space, bottom middle): limbs bend and the string comes back as it is drawn ----------
+  function drawBow(dt) {
+    const sp = screenOf(aimW.x + swayW.x, aimW.y + swayW.y);
+    bowKick = Math.max(0, bowKick - dt * 4);
+    const shake = draw * (2 + L.sway * 10) + bowKick * 14;
+    const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
+    const bx = W / 2 + (sp.x - W / 2) * 0.3 + jx, by = H * 0.88 + (sp.y - H * 0.45) * 0.12 + jy;
+    const tilt = (sp.x - W / 2) / W * 0.25, hgt = 250, bend = 40 + draw * 70;
+    g.save(); g.translate(bx, by); g.rotate(tilt);
+    // string first (behind the limbs): from the tips back to the nock near the player (low on screen)
+    const tipT = { x: -bend * 0.25, y: -hgt + draw * 30 }, tipB = { x: -bend * 0.25, y: hgt - draw * 30 }, nock = { x: 0, y: 30 + draw * 260 };
+    g.strokeStyle = '#ffffffcc'; g.lineWidth = 4; g.beginPath(); g.moveTo(tipT.x, tipT.y); g.lineTo(nock.x, nock.y); g.lineTo(tipB.x, tipB.y); g.stroke();
+    // limbs
+    g.lineCap = 'round'; g.strokeStyle = '#8a4f1d'; g.lineWidth = 26;
+    g.beginPath(); g.moveTo(0, -60); g.quadraticCurveTo(bend, -hgt * 0.55, tipT.x, tipT.y); g.stroke();
+    g.beginPath(); g.moveTo(0, 60); g.quadraticCurveTo(bend, hgt * 0.55, tipB.x, tipB.y); g.stroke();
+    g.strokeStyle = '#c98a4b'; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(-4, -60); g.quadraticCurveTo(bend - 8, -hgt * 0.55, tipT.x - 6, tipT.y + 6); g.stroke();
+    // grip
+    g.fillStyle = '#5a3412'; g.fillRect(-20, -70, 40, 140); g.fillStyle = '#ff4f7b'; g.fillRect(-20, -22, 40, 44);
+    g.restore();
+    // arrow: from the nock (near, low) to the rest, pointing at the aim
+    if (state === 'aim') {
+      const c = Math.cos(tilt), s = Math.sin(tilt), nx = bx + nock.x * c - nock.y * s, ny = by + nock.x * s + nock.y * c;
+      const dx = sp.x - nx, dy = sp.y - ny, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, len = Math.min(l * 0.62, 560);
+      const hx = nx + ux * len, hy = ny + uy * len;
+      g.strokeStyle = '#7a4a21'; g.lineWidth = 12; g.beginPath(); g.moveTo(nx, ny); g.lineTo(hx, hy); g.stroke();
+      g.fillStyle = '#9aa4b8'; g.beginPath(); g.moveTo(hx + ux * 34, hy + uy * 34); g.lineTo(hx - uy * 14, hy + ux * 14); g.lineTo(hx + uy * 14, hy - ux * 14); g.fill();
+      g.fillStyle = '#ff4f7b'; g.beginPath(); g.moveTo(nx + ux * 70, ny + uy * 70); g.lineTo(nx - uy * 30 + ux * 10, ny + ux * 30 + uy * 10); g.lineTo(nx, ny); g.fill();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(nx + ux * 70, ny + uy * 70); g.lineTo(nx + uy * 30 + ux * 10, ny - ux * 30 + uy * 10); g.lineTo(nx, ny); g.fill();
+    }
+    // sight: shrinks as the bow is drawn; yellow when it is close enough to shoot
+    const rr = 44 - draw * 22;
+    g.lineWidth = 6; g.strokeStyle = inRange ? '#ffe14d' : '#ffffff'; g.beginPath(); g.arc(sp.x, sp.y, rr, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(sp.x - rr - 14, sp.y); g.lineTo(sp.x - rr + 10, sp.y); g.moveTo(sp.x + rr - 10, sp.y); g.lineTo(sp.x + rr + 14, sp.y);
+    g.moveTo(sp.x, sp.y - rr - 14); g.lineTo(sp.x, sp.y - rr + 10); g.moveTo(sp.x, sp.y + rr - 10); g.lineTo(sp.x, sp.y + rr + 14); g.stroke();
+    g.fillStyle = '#ff4f7b'; g.beginPath(); g.arc(sp.x, sp.y, 6, 0, 7); g.fill();
+    if (draw > 0) { g.strokeStyle = '#ffe14d'; g.lineWidth = 10; g.beginPath(); g.arc(sp.x, sp.y, rr + 26, -Math.PI / 2, -Math.PI / 2 + draw * Math.PI * 2); g.stroke(); }
+  }
+
+  // ---------- frame ----------
+  let last = performance.now();
+  function frame(tm) {
+    requestAnimationFrame(frame); const dt = Math.min(0.05, (tm - last) / 1000); last = tm; now = tm;
+    if (AUTO && state === 'aim') bot();
+    if (state === 'aim') aimTick(dt); else if (state === 'fly') flyTick(dt); else if (state === 'look') lookTick(); else if (state === 'back') backTick();
+    tgt.wob = Math.max(0, tgt.wob - dt * 2); tgt.flash = Math.max(0, (tgt.flash || 0) - dt * 2);
+    drawGround();
+    const items = [];
+    for (const t of trees) items.push({ z: t.z, f: () => drawTree(t) });
+    for (const f of flowers) items.push({ z: f.z, f: () => drawFlower(f) });
+    if (state !== 'levels') {
+      items.push({ z: tgt.z + 0.01, f: () => { const wx = drawTarget(); for (const a of stuck) if (a.onT) drawArrow(tgt.x + a.x, a.y, tgt.z - 0.05, a.dir.x, a.dir.y, a.dir.z, wx); } });
+      for (const a of stuck) if (!a.onT) items.push({ z: a.z, f: () => drawArrow(a.x, a.y, a.z, a.dir.x, a.dir.y, a.dir.z) });
+      if (fly && state === 'fly' && fly.p) items.push({ z: fly.p.z, f: () => drawArrow(fly.p.x, fly.p.y, fly.p.z, fly.dir.x, fly.dir.y, fly.dir.z) });
+    }
+    items.sort((a, b) => b.z - a.z); for (const it of items) it.f();
+    if (state === 'aim') drawBow(dt);
+  }
+
+  // ---------- menus ----------
+  const ICONS = [
+    '<svg viewBox="0 0 190 170"><circle cx="95" cy="85" r="70" fill="#fff"/><circle cx="95" cy="85" r="52" fill="#3fa8ff"/><circle cx="95" cy="85" r="34" fill="#ff4f4f"/><circle cx="95" cy="85" r="16" fill="#ffd23f"/><path d="M95 85 L160 20" stroke="#7a4a21" stroke-width="7"/><path d="M150 30 l18 -16 l4 14z" fill="#ff4f7b"/></svg>',
+    '<svg viewBox="0 0 190 170"><circle cx="95" cy="85" r="56" fill="#fff"/><circle cx="95" cy="85" r="36" fill="#ff4f4f"/><circle cx="95" cy="85" r="16" fill="#ffd23f"/><g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M18 60 q-10 25 0 50"/><path d="M172 60 q10 25 0 50"/><path d="M34 70 q-6 15 0 30"/><path d="M156 70 q6 15 0 30"/></g></svg>',
+    '<svg viewBox="0 0 190 170"><circle cx="110" cy="80" r="52" fill="#fff"/><circle cx="110" cy="80" r="34" fill="#ff4f4f"/><circle cx="110" cy="80" r="15" fill="#ffd23f"/><g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M20 60 h30"/><path d="M10 80 h40"/><path d="M20 100 h30"/></g><path d="M60 150 H160" stroke="#fff" stroke-width="6"/><path d="M150 140 l14 10 l-14 10" stroke="#fff" stroke-width="6" fill="none"/></svg>',
+    '<svg viewBox="0 0 190 170"><rect x="28" y="20" width="10" height="140" rx="5" fill="#7a5230"/><path d="M38 26 L160 46 L38 72z" fill="#ff4f6d"/><g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"><path d="M60 110 h80 q20 0 20 -14"/><path d="M70 134 h60 q16 0 16 12"/></g></svg>',
+  ];
+  function renderLevels() {
+    $('tTitle').textContent = tx('title'); const row = $('lvRow'); row.innerHTML = '';
+    LEVELS.forEach((l, i) => { const best = +(localStorage.getItem('archery.best.' + i) || 0);
+      const d = document.createElement('div'); d.className = 'tile k' + i; d.dataset.dwell = 1200;
+      d.innerHTML = ICONS[i] + '<b>' + T.t(l.name) + '</b><i>' + '★'.repeat(best) + '☆'.repeat(3 - best) + '</i>';
+      d.addEventListener('choose', () => { audio(); setupLevel(i); }); row.appendChild(d); });
+  }
+  function texts() { $('tAgain').textContent = tx('again'); $('tNext').textContent = tx('next'); $('tLevels').textContent = tx('levels'); if (state === 'levels') renderLevels(); else $('hudLv').textContent = T.t(L.name); }
+  document.addEventListener('langchange', texts);
+  $('againBtn').addEventListener('choose', () => setupLevel(lv));
+  $('nextBtn').addEventListener('choose', () => setupLevel(Math.min(LEVELS.length - 1, lv + 1)));
+  $('lvBtn').addEventListener('choose', toLevels);
+  const goHome = () => { location.href = '../../index.html'; };
+  $('home').addEventListener('choose', goHome);
+  document.addEventListener('back', () => { if (state === 'levels') goHome(); else toLevels(); });
+
+  // D-pad while shooting: arrows move the sight, OK draws the bow (it lets go by itself when fully drawn)
+  addEventListener('keydown', e => {
+    if (state !== 'aim' && state !== 'fly' && state !== 'look' && state !== 'back') return;
+    const k = e.key, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
+    if (!mv && k !== 'Enter' && k !== ' ') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (state !== 'aim') return;
+    if (!keyAim) keyAim = { x: aimW.x, y: aimW.y };
+    if (mv) { keyAim.x += mv[0] * L.R * 0.35; keyAim.y += mv[1] * L.R * 0.35; } else keyDraw = true;
+  }, true);
+
+  // test bot: aims at the target (plus a little lead and wind), holds still
+  function bot() { const tm = now - t0, lead = L.move ? tgtX(tm + flightT() * 1000) : 0, s = screenOf(lead - wind, tgt.y);
+    ptr.x += (s.x - ptr.x) * 0.2; ptr.y += (s.y - ptr.y) * 0.2; ptr.seen = now; }
+
+  texts(); renderLevels(); requestAnimationFrame(frame);
+  if (AUTO) { const l = +(QS.get('level') || 0); setTimeout(() => setupLevel(l), 400); }
+})();
+</script>
+</body>
+</html>
