@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Junta e Lê: ouvir as vozes</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f7fb; color: #24405e; margin: 24px; }
+  h1 { font-size: 28px; } h2 { font-size: 20px; margin: 22px 0 8px; }
+  p { max-width: 900px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; font-size: 18px; padding: 8px 14px; border-radius: 10px; border: 2px solid #c9d6e6; background: #fff; cursor: pointer; }
+  button.bad { border-color: #e8413c; background: #ffe8e6; }
+  button:hover { border-color: #2a6fdb; }
+  #bad { margin-top: 24px; font-family: ui-monospace, monospace; white-space: pre-wrap; background: #fff; padding: 12px; border-radius: 10px; min-height: 40px; }
+</style>
+</head>
+<body>
+<h1>Junta e Lê: check every voice clip</h1>
+<p>Click a button to hear it. Right-click (or long-press) marks a clip as bad: it turns red and lands in the list at the bottom. Send that list to Claude to remake those clips.</p>
+<div id="out"></div>
+<div id="bad"></div>
+<script>
+fetch('audio/index.json').then(r => r.json()).then(idx => {
+  const groups = { 'l-': 'Letters', 's-': 'Syllables', 'w-': 'Words', 'p-': 'Phrases' }, bad = new Set();
+  const out = document.getElementById('out'); let a = null;
+  for (const [pre, title] of Object.entries(groups)) {
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    const row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+    Object.entries(idx).filter(([n]) => n.startsWith(pre)).forEach(([n, t]) => {
+      const b = document.createElement('button'); b.textContent = t; b.title = n;
+      b.onclick = () => { if (a) a.pause(); a = new Audio('audio/' + n + '.mp3'); a.play(); };
+      b.oncontextmenu = e => { e.preventDefault(); b.classList.toggle('bad'); bad.has(n) ? bad.delete(n) : bad.add(n);
+        document.getElementById('bad').textContent = [...bad].map(k => k + '  (' + idx[k] + ')').join('\n'); };
+      row.appendChild(b);
+    });
+  }
+});
+</script>
+</body>
+</html>

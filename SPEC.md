@@ -23,6 +23,7 @@ clicking is hard for little hands, so **nothing needs a click**: hover = choose,
 - `games/animal-cards/`, `games/letter-paint/`, `games/paint/` — Wonder Lab games
 - `games/frog-bonk/` — Frog Bonk (hub game): bonk the frog in 9 holes, 10 hits in 45 s = backflip + dance; `?auto=1` bot, `?secs=` / `?goal=` for tests
 - `games/archery/` — Bow & Arrow (hub game): 4 skill levels (aim, steady hand, moving target, wind), auto aim, camera follows the arrow; `?auto=1&level=N` bot
+- `games/junta/` — Junta e Lê (hub game, pt-PT reading): syllable families (hear, then find), join syllables to read a word, pick the missing syllable. Pre-recorded voice in `audio/` made by `tools/make-junta-audio.py` from `content.json` (Jarvis /api/say voice); `listen.html` = grown-up page to hear and flag clips; `?auto=1` bot, `?mode=learn|join|miss[&letter=G]`
 - `shared/remote.js` (pointer/dwell/keys/lang/speech), `shared/animals.js` (animal data, pt+en)
 - External games (linked, live elsewhere): Star Blade https://crismiranda89.github.io/tv-drums/saber/ , Pulse Rail https://crismiranda89.github.io/tv-drums/pulserail/ ,
   Pulse Rail Kids https://crismiranda89.github.io/tv-drums/pulserail-kids/ , Drums https://crismiranda89.github.io/tv-drums/
