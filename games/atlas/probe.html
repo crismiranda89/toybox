@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Atlas probe</title>
+<meta name="tb-title" data-pt="Atlas · teste do ecrã" data-en="Atlas · screen test">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<!-- Atlas A0 (#1003): measure what the TV's GPU (Mali-G52) can do before Atlas is built. Spec: .claude/specs/atlas.md §4, §6.
+     Three scenes (Earth / Sun / Galaxy) switched by dwell, D-pad + OK, or keys 1-3. Overlay: fps (1 s and 10 s), draw calls,
+     WebGL1/2, renderer string, devicePixelRatio, quality step. "Jarvis" button: one GET to Jarvis on the LAN (only when chosen).
+     Grown-up use: open it on the TV, wait 10 s on each scene, press Jarvis, write the numbers into the spec (§4/§6, "A0 results"). -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff; user-select: none; -webkit-user-select: none;
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; }
+  #view { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+  .tb-bar { z-index: 5; }
+  #panel { position: absolute; left: 24px; bottom: 24px; z-index: 5; font: 26px/1.35 ui-monospace, Menlo, monospace; background: #000c;
+    border: 2px solid #ffffff30; border-radius: 18px; padding: 16px 22px; min-width: 760px; white-space: pre; }
+  #panel b { color: #ffe14d; font-weight: 700; }
+  #btns { position: absolute; right: 24px; bottom: 24px; z-index: 5; display: grid; grid-template-columns: repeat(3, 230px); gap: 16px; }
+  .btn { height: 150px; border-radius: 28px; background: #1d2a4a; border: 3px solid #ffffff40; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 34px; font-weight: 900; text-align: center; box-sizing: border-box; padding: 8px; }
+  .btn small { font-size: 22px; font-weight: 700; opacity: .8; margin-top: 6px; }
+  .btn.on { background: #2f6bff; border-color: #fff; }
+  #jarvis { grid-column: span 2; }
+  #msg { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 6; font-size: 40px; text-align: center; display: none;
+    background: #000c; padding: 30px 40px; border-radius: 24px; max-width: 1400px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<header class="tb-bar">
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+
+<pre id="panel">…</pre>
+<div id="btns">
+  <div class="btn" data-dwell="1200" data-scene="earth"><span data-t="earth"></span><small>1</small></div>
+  <div class="btn" data-dwell="1200" data-scene="sun"><span data-t="sun"></span><small>2</small></div>
+  <div class="btn" data-dwell="1200" data-scene="galaxy"><span data-t="galaxy"></span><small>3</small></div>
+  <div class="btn" data-dwell="1200" id="quality"><span data-t="quality"></span><small id="qv">1.0</small></div>
+  <div class="btn" data-dwell="1200" id="jarvis"><span>Jarvis</span><small id="jv">—</small></div>
+</div>
+<div id="msg"></div>
+
+<script src="../../shared/remote.js"></script>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+
+const T = window.Toybox;
+const WORDS = {
+  earth: { pt: 'Terra', en: 'Earth' }, sun: { pt: 'Sol', en: 'Sun' }, galaxy: { pt: 'Galáxia', en: 'Galaxy' },
+  quality: { pt: 'Qualidade', en: 'Quality' },
+  nogl: { pt: 'Este ecrã não tem WebGL 2: o Atlas precisa de outro plano.', en: 'This screen has no WebGL 2: Atlas needs another plan.' },
+};
+function words() { document.querySelectorAll('[data-t]').forEach(el => el.textContent = T.t(WORDS[el.dataset.t])); }
+words(); document.addEventListener('langchange', words);
+document.getElementById('home').addEventListener('choose', () => location.href = '../../index.html');
+document.addEventListener('back', () => location.href = '../../index.html');
+
+// ---- what the browser offers, checked on a scratch canvas before three.js (three r187 needs WebGL 2) ----
+function glInfo() {
+  const c = document.createElement('canvas');
+  const g2 = c.getContext('webgl2'), g = g2 || c.getContext('webgl') || c.getContext('experimental-webgl');
+  if (!g) return { version: 'none', renderer: '—', maxTex: 0 };
+  const ext = g.getExtension('WEBGL_debug_renderer_info');
+  return { version: g2 ? 'WebGL2' : 'WebGL1',
+    renderer: ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER),
+    maxTex: g.getParameter(g.MAX_TEXTURE_SIZE) };
+}
+const GL = glInfo();
+const panel = document.getElementById('panel'), msg = document.getElementById('msg');
+
+let renderer = null;
+if (GL.version === 'WebGL2') {
+  try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: false, powerPreference: 'high-performance' }); }
+  catch (e) { renderer = null; GL.error = String(e && e.message || e); }
+}
+if (!renderer) { msg.style.display = 'block'; msg.textContent = T.t(WORDS.nogl); }
+
+// ---- quality step: CSS stays 1920x1080, the drawing buffer is 1.0 or 0.75 of it (stored like Atlas will) ----
+const QKEY = 'atlas.probe.q';
+let quality = localStorage.getItem(QKEY) === '0.75' ? 0.75 : 1.0;
+function applyQuality() {
+  document.getElementById('qv').textContent = quality.toFixed(2);
+  if (renderer) { renderer.setPixelRatio(quality); renderer.setSize(1920, 1080, false); }
+}
+document.getElementById('quality').addEventListener('choose', () => {
+  quality = quality === 1 ? 0.75 : 1; localStorage.setItem(QKEY, String(quality)); applyQuality(); resetFps();
+});
+
+// ---- placeholder textures drawn by code (same sizes as the real ones: 2048x1024) ----
+function noise2(w, h, seed) {   // cheap value noise on a grid, smoothed
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const g = 64, grid = Array.from({ length: (g + 1) * (g / 2 + 1) }, rnd);
+  return (x, y) => {
+    const fx = x / w * g, fy = y / h * g / 2, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const at = (a, b) => grid[(b % (g / 2 + 1)) * (g + 1) + (a % (g + 1))];
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    return (at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy;
+  };
+}
+function canvasTex(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); paint(x, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
+}
+function blotTex(w, h, seed, colour) {   // noise into a small canvas, then scaled up (fast to make, full size on the GPU)
+  return canvasTex(w, h, (x) => {
+    const sw = 256, sh = 128, small = document.createElement('canvas'); small.width = sw; small.height = sh;
+    const sx = small.getContext('2d'), img = sx.createImageData(sw, sh), n = noise2(sw, sh, seed);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const k = (j * sw + i) * 4, v = n(i, j); colour(img.data, k, v, j / sh); }
+    sx.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, w, h);
+  });
+}
+
+// ---- scenes: only the current one exists, the others are disposed (as in the spec) ----
+let scene = null, camera = null, tick = null, current = '';
+function disposeScene() {
+  if (!scene) return;
+  scene.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { for (const k in m) m[k]?.isTexture && m[k].dispose(); m.uniforms && Object.values(m.uniforms).forEach(u => u.value?.isTexture && u.value.dispose()); m.dispose(); } });
+  scene = null;
+}
+function glowTex(inner, outer) {
+  return canvasTex(256, 256, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    g.addColorStop(0, inner); g.addColorStop(0.35, outer); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
+}
+
+const SCENES = {
+  earth() {
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 100); cam.position.set(0, 0, 4.2);
+    const day = blotTex(2048, 1024, 7, (d, k, v, lat) => { const land = v > 0.55, ice = lat < 0.07 || lat > 0.93;
+      d[k] = ice ? 235 : land ? 70 + v * 90 : 10; d[k + 1] = ice ? 240 : land ? 110 + v * 60 : 50 + v * 40; d[k + 2] = ice ? 245 : land ? 40 : 120 + v * 60; d[k + 3] = 255; });
+    const night = blotTex(2048, 1024, 7, (d, k, v) => { const lit = v > 0.6 && Math.random() < 0.25 ? 255 : 0; d[k] = lit; d[k + 1] = lit * 0.8; d[k + 2] = lit * 0.45; d[k + 3] = 255; });
+    const clouds = blotTex(2048, 1024, 99, (d, k, v) => { d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.max(0, (v - 0.45) * 600); });
+    const sunDir = new THREE.Vector3(1, 0.2, 0.6).normalize();
+    const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({
+      uniforms: { day: { value: day }, night: { value: night }, sunDir: { value: sunDir } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform sampler2D day, night; uniform vec3 sunDir; varying vec2 vUv; varying vec3 vN;
+        void main(){ float l=dot(normalize(vN),sunDir); float k=smoothstep(-0.15,0.2,l);
+          vec3 c=mix(texture2D(night,vUv).rgb*1.4, texture2D(day,vUv).rgb*max(l,0.05)*1.6, k); gl_FragColor=vec4(c,1.); }` }));
+    const cloud = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 64), new THREE.MeshLambertMaterial({ map: clouds, transparent: true, depthWrite: false }));
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-abs(dot(vN,vV)),3.0); gl_FragColor=vec4(0.3,0.6,1.0,1.0)*f*1.6; }` }));
+    const light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.copy(sunDir);
+    s.add(earth, cloud, atmo, light, new THREE.AmbientLight(0xffffff, 0.05));
+    return [s, cam, dt => { earth.rotation.y += dt * 0.12; cloud.rotation.y += dt * 0.16; }];
+  },
+  sun() {
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 100); cam.position.set(0, 0, 5);
+    const mat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } },
+      vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP=position; vec4 p=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
+      fragmentShader: `uniform float t; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+        float h(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+        float n(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+        void main(){ vec3 p=vP*3.0+vec3(0.,t*0.05,t*0.03);
+          float v=n(p)*0.55+n(p*2.1+t*0.08)*0.3+n(p*4.3-t*0.11)*0.15;
+          float limb=pow(max(dot(vN,vV),0.),0.45);
+          vec3 c=mix(vec3(0.85,0.25,0.02),vec3(1.0,0.85,0.35),v)*(0.55+0.6*limb);
+          gl_FragColor=vec4(c,1.); }` });
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), mat);
+    const sprites = [[4.2, 'rgba(255,220,140,0.9)', 'rgba(255,140,30,0.35)'], [6.5, 'rgba(255,180,80,0.5)', 'rgba(255,90,10,0.12)'], [9, 'rgba(255,150,60,0.25)', 'rgba(255,60,0,0.05)']]
+      .map(([size, a, b]) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(a, b), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        sp.scale.set(size, size, 1); return sp; });
+    const rays = [0, 1, 2, 3].map(i => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,200,120,0.35)', 'rgba(255,120,40,0.08)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, rotation: i * Math.PI / 4 }));
+      sp.scale.set(10, 1.1, 1); return sp; });
+    s.add(...sprites, ...rays, sun);
+    return [s, cam, (dt, now) => { mat.uniforms.t.value = now / 1000; sun.rotation.y += dt * 0.03; rays.forEach((r, i) => r.material.rotation = i * Math.PI / 4 + now / 9000); }];
+  },
+  galaxy() {
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200); cam.position.set(0, 18, 26); cam.lookAt(0, 0, 0);
+    const N = 30000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const arm = i % 2, r = Math.pow(Math.random(), 0.6) * 16 + 0.3, a = Math.log(r + 1) * 2.6 + arm * Math.PI + (Math.random() - 0.5) * (0.9 / Math.sqrt(r));
+      pos[i * 3] = Math.cos(a) * r + (Math.random() - 0.5) * 0.8; pos[i * 3 + 1] = (Math.random() - 0.5) * (1.4 / (1 + r * 0.3)); pos[i * 3 + 2] = Math.sin(a) * r + (Math.random() - 0.5) * 0.8;
+      const warm = Math.max(0, 1 - r / 6); col[i * 3] = 0.55 + 0.45 * warm; col[i * 3 + 1] = 0.6 + 0.2 * warm; col[i * 3 + 2] = 1 - 0.6 * warm;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.22, map: glowTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.3)'), vertexColors: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    s.add(pts);
+    return [s, cam, dt => { pts.rotation.y += dt * 0.04; }];
+  },
+};
+function show(name) {
+  if (!renderer || name === current) return;
+  disposeScene(); current = name; [scene, camera, tick] = SCENES[name]();
+  document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('on', b.dataset.scene === name));
+  resetFps();
+}
+document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('choose', () => show(b.dataset.scene)));
+addEventListener('keydown', e => { const k = { '1': 'earth', '2': 'sun', '3': 'galaxy' }[e.key]; if (k) show(k); });
+
+// ---- Jarvis reachability: one cheap GET, only when chosen, 3 s timeout ----
+// Jarvis has no /api/health; its root page is cheap. mode 'no-cors': we only learn whether the LAN, the self-signed
+// certificate and Private Network Access let the request through (CORS for the real /api/atlas/family is J1's job).
+const JARVIS = 'https://192.168.68.200:8444/';
+let jarvisText = '—';
+document.getElementById('jarvis').addEventListener('choose', async () => {
+  const jv = document.getElementById('jv'); jv.textContent = '…'; jarvisText = '…';
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 3000), t0 = performance.now();
+  try {
+    const r = await fetch(JARVIS, { signal: ac.signal, cache: 'no-store', mode: 'no-cors' });
+    jarvisText = `ok · reached (${r.type}) · ${Math.round(performance.now() - t0)} ms`;
+  } catch (e) {
+    jarvisText = `blocked · ${e.name === 'AbortError' ? 'timeout 3 s' : (e.name + ': ' + e.message)}`;
+  } finally { clearTimeout(timer); jv.textContent = jarvisText.split(' · ')[0]; }
+});
+
+// ---- fps: 1 s and 10 s averages from frame times ----
+let frames = [];
+function resetFps() { frames = []; }
+function fpsOver(ms, now) { const f = frames.filter(t => t >= now - ms); return f.length > 1 ? ((f.length - 1) * 1000 / (f[f.length - 1] - f[0])) : 0; }
+let last = performance.now(), drawCalls = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  frames.push(now); while (frames.length && frames[0] < now - 10500) frames.shift();
+  if (renderer && scene) { tick(dt, now); renderer.render(scene, camera); drawCalls = renderer.info.render.calls; }
+}
+function report() {
+  const now = performance.now();
+  const p = window.atlasProbe = { scene: current || '—', fps1: +fpsOver(1000, now).toFixed(1), fps10: +fpsOver(10000, now).toFixed(1), drawCalls,
+    webgl: GL.version, renderer: GL.renderer, maxTexture: GL.maxTex, dpr: devicePixelRatio, quality, jarvis: jarvisText,
+    buffer: renderer ? `${renderer.domElement.width}x${renderer.domElement.height}` : '—', error: GL.error || '' };
+  const esc = v => String(v).replace(/[<>&]/g, '');
+  panel.innerHTML = [
+    `<b>scene</b>      ${esc(p.scene)}`,
+    `<b>fps</b>        ${p.fps1.toFixed(1)} (1 s)   ${p.fps10.toFixed(1)} (10 s)`,
+    `<b>draw calls</b> ${p.drawCalls}`,
+    `<b>webgl</b>      ${p.webgl}   max texture ${p.maxTexture}`,
+    `<b>renderer</b>   ${esc(p.renderer).slice(0, 52)}`,
+    `<b>dpr</b>        ${p.dpr}   quality ${p.quality.toFixed(2)} → ${p.buffer}`,
+    `<b>jarvis</b>     ${esc(p.jarvis).slice(0, 60)}`,
+  ].join('\n');
+}
+setInterval(report, 500);
+applyQuality();
+show(new URLSearchParams(location.search).get('scene') || 'earth');
+report();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
