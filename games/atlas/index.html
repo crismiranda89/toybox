@@ -33,6 +33,10 @@
   .card .pic { height: 300px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
   .card .pic svg, .card .pic img { max-height: 300px; max-width: 100%; display: block; }
   .card .ball { width: 280px; height: 280px; border-radius: 50%; background-size: 200% 100%; box-shadow: inset -40px -20px 70px #000d, 0 0 40px #fff2; animation: spinball 40s linear infinite; }
+  .card .ballwrap { position: relative; width: 280px; height: 280px; }
+  .card .ballwrap .ball { position: absolute; inset: 0; }
+  .card .ball.sun { box-shadow: 0 0 60px #ffb54a, 0 0 120px #ff7a1a80; }
+  .card .sring { position: absolute; left: -90px; right: -90px; top: 105px; height: 70px; border-radius: 50%; border: 16px solid #d9c08a99; transform: rotate(-12deg); }
   @keyframes spinball { from { background-position: 0 0; } to { background-position: -560px 0; } }
   .card h2 { margin: 0 0 12px; font-size: 64px; line-height: 1; }
   .card .kid { font-size: 38px; line-height: 1.25; margin: 0 0 12px; }
