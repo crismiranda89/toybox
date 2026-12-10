@@ -1,7 +1,10 @@
-// Atlas entry: load the levels, start where ?level= says (default: the Earth until the galaxy level exists).
+// Atlas entry: load the levels and start where ?level= says (default: the galaxy, the top of the zoom).
 import { start, ctx } from './core.js';
-import './earth.js';
+import './galaxy.js';
 import './solar.js';
+import './earth.js';
 
 const lv = ctx.Q.get('level');
-start(['solar', 'earth', 'country'].includes(lv) ? lv : 'earth', { c: ctx.Q.get('c') || undefined });
+let first = ['galaxy', 'solar', 'earth', 'country'].includes(lv) ? lv : 'galaxy';
+if (!ctx.gl && first === 'galaxy') first = 'solar';   // no WebGL: the galaxy has no still picture; start at the planets
+start(first, { c: ctx.Q.get('c') || undefined });

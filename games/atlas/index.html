@@ -37,6 +37,11 @@
   .card.country .pic { height: 210px; }
   .card .flagpic svg { width: 300px; height: 200px; border-radius: 18px; box-shadow: 0 0 0 5px #fff; }
   .card.landmark .pic svg { width: 560px; height: 300px; border-radius: 24px; }
+  .hit.here { display: flex; align-items: center; justify-content: center; }
+  .here-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 5px solid #ffe14d; animation: herepulse 1.6s ease-out infinite; }
+  @keyframes herepulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  .hit.here .tag { position: absolute; top: 100%; transform: translateY(-40px); }
+  .hit.here.tb-hover .tag { transform: translateY(-40px) scale(1.08); }
   /* the card: black panel on one side, the picture on top; text read aloud */
   .card { position: absolute; top: 150px; width: 640px; z-index: 10; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 40px;
     background: #000; border: 4px solid #ffffff38; opacity: 0; transform: translateY(20px) scale(.97); pointer-events: none; transition: opacity .35s, transform .35s; }
