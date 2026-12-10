@@ -11,7 +11,7 @@ const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, es: { lon: -3.4, lat: 4
 const OFF_X = -330;   // the country sits right of centre; its card is on the left
 
 // Family layer hook (A6): Jarvis' /api/atlas/family fills `places` at home only; the public repo holds no family data.
-// A6 sets family.render = (country, toScreen) => { … badges … }; nothing here shows anything by itself.
+// family.js (A6) sets family.render = (country, toScreen, show) => { … badges … } and family.clear; nothing here shows anything by itself.
 export const family = { places: [], render: null };
 window.AtlasFamily = family;
 
@@ -51,7 +51,7 @@ export function attachCountry(k) {
       return { el, lm, line, dot };
     });
   }
-  function clearTiles() { tiles.forEach(t => t.el.remove()); tiles = []; leaders?.remove(); leaders = null; }
+  function clearTiles() { tiles.forEach(t => t.el.remove()); tiles = []; leaders?.remove(); leaders = null; family.clear?.(); }
   function names() { tiles.forEach(t => t.el.querySelector('b').textContent = T.t(t.lm.name)); }
   document.addEventListener('langchange', names);
 
@@ -93,7 +93,7 @@ export function attachCountry(k) {
       t.dot.setAttribute('cx', a.x); t.dot.setAttribute('cy', a.y);
     }
     leaders.style.opacity = S.fly ? '0' : '1';
-    family.render?.(S.country, lonlat => project(globe.localToWorld(ll(...lonlat)), camera));
+    family.render?.(S.country, lonlat => project(globe.localToWorld(ll(...lonlat)), camera), show && !S.fly);
   };
   level.disposeCountry = () => { cancel?.(); clearTiles(); document.removeEventListener('langchange', names); camera.clearViewOffset(); };
 }

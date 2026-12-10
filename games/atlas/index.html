@@ -42,6 +42,16 @@
   @keyframes herepulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
   .hit.here .tag { position: absolute; top: 100%; transform: translateY(-40px); }
   .hit.here.tb-hover .tag { transform: translateY(-40px) scale(1.08); }
+  .hit.family { border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .fam-badge { width: 130px; height: 130px; border-radius: 50%; overflow: hidden; border: 6px solid #ffe14d; box-shadow: 0 0 0 4px #000, 0 0 30px #ffe14d80; background: #000; }
+  .fam-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fam-tag { margin-top: -14px; padding: 6px 16px; border-radius: 24px; background: #ffe14d; color: #2b2350; text-align: center; line-height: 1.05; white-space: nowrap; }
+  .fam-tag b { display: block; font-size: 22px; } .fam-tag small { display: block; font-size: 20px; font-weight: 700; }
+  .hit.family.tb-hover .fam-badge { transform: scale(1.08); }
+  .card.family { width: 1180px; }
+  .card.family .pic { height: 440px; }
+  .fam-photos { display: flex; gap: 24px; }
+  .card.family .pic .fam-photos img { max-height: none; max-width: none; width: 540px; height: 420px; object-fit: cover; border-radius: 24px; background: #111; display: block; }
   /* the card: black panel on one side, the picture on top; text read aloud */
   .card { position: absolute; top: 150px; width: 640px; z-index: 10; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 40px;
     background: #000; border: 4px solid #ffffff38; opacity: 0; transform: translateY(20px) scale(.97); pointer-events: none; transition: opacity .35s, transform .35s; }
