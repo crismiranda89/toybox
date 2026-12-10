@@ -1,8 +1,42 @@
 // Atlas words (spec §7): everything a child hears or reads lives here, pt-PT + English, short lines.
 // The owner can change any line; keep each kid line short enough to read aloud in one breath.
+// Countries (v1: Portugal and Spain). facts: capital, animal, food. landmarks: lon/lat of the place, and dx/dy = where
+// its picture tile sits on screen, in px from the place (tiles are ≥ 220 px, so close places fan out with a thin line).
 export const COUNTRIES = {
-  pt: { name: { pt: 'Portugal', en: 'Portugal' } },
-  es: { name: { pt: 'Espanha', en: 'Spain' } },
+  pt: { name: { pt: 'Portugal', en: 'Portugal' },
+    kid: { pt: 'Portugal fica à beira do mar, no cantinho da Europa.', en: 'Portugal sits by the sea, in the corner of Europe.' },
+    facts: [
+      { icon: 'capital', text: { pt: 'A capital é Lisboa.', en: 'The capital is Lisbon.' } },
+      { icon: 'animal', text: { pt: 'Um animal: o lince-ibérico.', en: 'An animal: the Iberian lynx.' } },
+      { icon: 'food', text: { pt: 'Uma comida: o pastel de nata!', en: 'A food: the custard tart, pastel de nata!' } },
+    ],
+    landmarks: [
+      { id: 'belem', lon: -9.216, lat: 38.692, dx: -330, dy: 120, name: { pt: 'Torre de Belém', en: 'Belém Tower' },
+        line: { pt: 'Uma torre dentro do rio, de onde partiam os barcos dos navegadores.', en: 'A tower in the river, where the explorers\' ships set sail.' } },
+      { id: 'tram', lon: -9.136, lat: 38.712, dx: 300, dy: 170, name: { pt: 'Elétrico 28', en: 'Tram 28' },
+        line: { pt: 'Um elétrico amarelo que sobe e desce as ruas de Lisboa.', en: 'A yellow tram that climbs up and down the streets of Lisbon.' } },
+      { id: 'bridge', lon: -9.177, lat: 38.690, dx: 40, dy: 290, name: { pt: 'Ponte 25 de Abril', en: '25 April Bridge' },
+        line: { pt: 'Uma ponte vermelha enorme por cima do rio Tejo.', en: 'A huge red bridge over the river Tagus.' } },
+      { id: 'pena', lon: -9.390, lat: 38.788, dx: -330, dy: -140, name: { pt: 'Palácio da Pena, Sintra', en: 'Pena Palace, Sintra' },
+        line: { pt: 'Um palácio colorido em cima de um monte, como num conto de fadas.', en: 'A colourful palace on a hill, like a fairy tale.' } },
+      { id: 'porto', lon: -8.612, lat: 41.141, dx: -330, dy: -190, name: { pt: 'Ribeira do Porto', en: 'Porto riverside' },
+        line: { pt: 'Casinhas coloridas junto ao rio Douro, com barcos rabelos.', en: 'Colourful little houses by the river Douro, with rabelo boats.' } },
+    ] },
+  es: { name: { pt: 'Espanha', en: 'Spain' },
+    kid: { pt: 'Espanha é a nossa vizinha, mesmo ao lado de Portugal.', en: 'Spain is our neighbour, right next to Portugal.' },
+    facts: [
+      { icon: 'capital', text: { pt: 'A capital é Madrid.', en: 'The capital is Madrid.' } },
+      { icon: 'animal', text: { pt: 'Um animal: a águia-imperial.', en: 'An animal: the Spanish imperial eagle.' } },
+      { icon: 'food', text: { pt: 'Uma comida: a paella!', en: 'A food: paella!' } },
+    ],
+    landmarks: [
+      { id: 'sagrada', lon: 2.174, lat: 41.404, dx: 0, dy: -40, name: { pt: 'Sagrada Família', en: 'Sagrada Família' },
+        line: { pt: 'Uma igreja gigante em Barcelona que ainda está a ser construída.', en: 'A giant church in Barcelona that is still being built.' } },
+      { id: 'alhambra', lon: -3.588, lat: 37.176, dx: 40, dy: 60, name: { pt: 'Alhambra', en: 'Alhambra' },
+        line: { pt: 'Um palácio vermelho com jardins e fontes, em Granada.', en: 'A red palace with gardens and fountains, in Granada.' } },
+      { id: 'palacio', lon: -3.714, lat: 40.418, dx: 0, dy: -60, name: { pt: 'Palácio Real de Madrid', en: 'Royal Palace of Madrid' },
+        line: { pt: 'O palácio do rei, com mais de três mil salas!', en: 'The king\'s palace, with more than three thousand rooms!' } },
+    ] },
 };
 
 // Sun + 8 planets (spec §7): name, one kid line (read aloud), one grown-up "more" line.

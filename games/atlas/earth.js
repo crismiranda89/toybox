@@ -2,7 +2,8 @@
 // Pointer in the outer 30% of the globe spins it that way (faster towards the rim, easing to a stop in the middle);
 // drag rotates with momentum; the wheel zooms in steps; D-pad turns it. Portugal and Spain light up and are picked by
 // dwell (DOM hit boxes ≥ 220 px follow them); every other country is dimmed and not pickable.
-import { ctx, register, tex, stars, makeHit, place, project, toast, Card } from './core.js';
+import { ctx, register, tex, stars, makeHit, place, project, go, Card } from './core.js';
+import { attachCountry, countryCard } from './country.js';
 import { COUNTRIES } from './content.js';
 import { FLAGS } from './flags.js';
 
@@ -35,15 +36,17 @@ function maskTexture() {   // R = Portugal, G = Spain, inside the BOX (1024x512 
 
 const EARTH_VS = `varying vec2 vUv; varying vec3 vN;
   void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
-const EARTH_FS = `uniform sampler2D day, night, mask; uniform vec3 sunDir; uniform vec4 box; uniform vec2 glow; uniform float dim, pulse;
+const EARTH_FS = `uniform sampler2D day, night, mask, detail; uniform vec3 sunDir; uniform vec4 box; uniform vec2 glow, keep; uniform float dim, pulse;
   varying vec2 vUv; varying vec3 vN;
   void main(){
     float l=dot(normalize(vN),sunDir); float k=smoothstep(-0.12,0.28,l);
     vec3 d=texture2D(day,vUv).rgb, nt=texture2D(night,vUv).rgb;
-    vec3 c=mix(nt*vec3(1.25,1.1,0.9), d*(0.3+1.0*max(l,0.0)), k);
     vec2 mu=(vUv-box.xy)/(box.zw-box.xy); vec2 m=vec2(0.0);
-    if(mu.x>0.0&&mu.x<1.0&&mu.y>0.0&&mu.y<1.0) m=texture2D(mask,mu).rg;
-    float inside=max(m.r,m.g), hl=dot(m,glow);
+    // sampled outside any branch (no derivative seams); faded in at the box edge
+    vec2 mc=clamp(mu,0.0,1.0); float ib=smoothstep(0.0,0.02,mu.x)*smoothstep(1.0,0.98,mu.x)*smoothstep(0.0,0.03,mu.y)*smoothstep(1.0,0.97,mu.y);
+    m=texture2D(mask,mc).rg*step(0.001,ib); d=mix(d,texture2D(detail,mc).rgb,ib);   // sharper Iberia crop
+    vec3 c=mix(nt*vec3(1.25,1.1,0.9), d*(0.3+1.0*max(l,0.0)), k);
+    float inside=max(m.r*keep.x,m.g*keep.y), hl=dot(m,glow);
     c*=mix(dim,1.0,inside);
     c+=vec3(1.0,0.74,0.2)*hl*(0.20+0.10*pulse)*(0.4+0.6*k);
     gl_FragColor=vec4(c,1.0); }`;
@@ -61,9 +64,9 @@ function makeEarth(ctx, opts) {
   };
   const globe = new THREE.Group(); scene.add(globe);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { day: { value: tex('earth_day.jpg', false) }, night: { value: tex('earth_night.jpg', false) }, mask: { value: null },
+    uniforms: { day: { value: tex('earth_day.jpg', false) }, night: { value: tex('earth_night.jpg', false) }, mask: { value: null }, detail: { value: tex('iberia_day.jpg', false) },
       sunDir: { value: SUN }, box: { value: new THREE.Vector4((BOX.lon0 + 180) / 360, (BOX.lat0 + 90) / 180, (BOX.lon1 + 180) / 360, (BOX.lat1 + 90) / 180) },
-      glow: { value: new THREE.Vector2() }, dim: { value: 1 }, pulse: { value: 0 } },
+      glow: { value: new THREE.Vector2() }, keep: { value: new THREE.Vector2(1, 1) }, dim: { value: 1 }, pulse: { value: 0 } },
     vertexShader: EARTH_VS, fragmentShader: EARTH_FS,
   });
   const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), mat); globe.add(earth);
@@ -102,7 +105,7 @@ function makeEarth(ctx, opts) {
   function steer(dt) {   // edge-steer: target spin from where the pointer is on the globe
     let tx = 0, ty = 0;
     const p = ctx.pointer, hov = T.hovered;
-    if (!S.drag && !S.fly && p.x >= 0 && !(hov && hov.closest('#hits, .card, .tb-bar'))) {
+    if (!S.drag && !S.fly && S.mode === 'globe' && p.x >= 0 && !(hov && hov.closest('#hits, .card, .tb-bar'))) {
       const R = Math.min(rPx(), 500), dx = p.x - 960, dy = p.y - 540, d = Math.hypot(dx, dy) / R;
       const s = d < 0.7 ? 0 : d < 1 ? (d - 0.7) / 0.3 : d < 1.5 ? 1 : 0;
       const max = 0.8 * Math.min(1, (S.dist - 1) / 3.2) + 0.15;
@@ -112,19 +115,21 @@ function makeEarth(ctx, opts) {
   }
 
   const level = {
-    scene, camera, S, cardOnWheel: true,
+    scene, camera, S,
+    get cardOnWheel() { return S.mode !== 'country'; },
     get country() { return S.country; },
-    pick(k) {   // A2: a country was chosen (A5 flies down to it)
-      T.beep(988, 120); toast(T.t(COUNTRIES[k].name)); T.speak(T.t(COUNTRIES[k].name));
-      document.body.dataset.picked = k;
+    pick(k) {   // a country was chosen: fly down to it (no WebGL: just its card)
+      T.beep(988, 120); document.body.dataset.picked = k;
+      if (ctx.gl) go('country', { c: k }); else Card.show(countryCard(k));
     },
     wheel(dir) {
       if (S.fly) return null;
+      if (S.mode === 'country') return dir < 0 ? 'out' : null;
       if (dir > 0) { if (S.zi < DIST.length - 1) S.zi++; return null; }
       if (S.zi === 0) return 'out';
       S.zi--; return null;
     },
-    pointerdown(e) { if (e.target.closest('#hits .landmark')) return; S.drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 }; S.vYaw = S.vPitch = 0; },
+    pointerdown(e) { if (S.mode !== 'globe' || e.target.closest('#hits .landmark')) return; S.drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 }; S.vYaw = S.vPitch = 0; },
     pointermove(e) {
       if (!S.drag || S.fly) return;
       const now = performance.now(), R = rPx(), dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y, dt = Math.max(8, now - S.drag.t) / 1000;
@@ -145,7 +150,7 @@ function makeEarth(ctx, opts) {
       if (!S.fly) {
         S.yaw = wrap(S.yaw + S.vYaw * dt); S.pitch = Math.max(-1.1, Math.min(1.1, S.pitch + S.vPitch * dt));
         if (!S.drag && Math.abs(S.vYaw) < 0.002 && Math.abs(S.vPitch) < 0.002) S.vYaw = S.vPitch = 0;
-        const want = DIST[S.zi]; S.dist += (want - S.dist) * (1 - Math.exp(-dt * 5));
+        const want = S.mode === 'country' ? S.dist : DIST[S.zi]; S.dist += (want - S.dist) * (1 - Math.exp(-dt * 5));
       } else S.fly(now);
       globe.rotation.set(S.pitch, S.yaw, 0);
       cloud.rotation.y += dt * 0.012;
@@ -174,17 +179,20 @@ function makeEarth(ctx, opts) {
         place(boxes.es, esL + pa.es.w / 2, pa.es.a.y - he / 2 + Math.max(70, he * 0.45), pa.es.w, he, pa.es.show);
       }
       mat.uniforms.glow.value.set(S.glow.pt, S.glow.es);
+      if (inCountry) mat.uniforms.keep.value.set(S.lit.pt, S.lit.es); else mat.uniforms.keep.value.set(1, 1);
       level.afterUpdate?.(dt, now);
-      return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || Math.abs(S.dist - DIST[S.zi]) > 0.003);
+      return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || (S.mode === 'globe' && Math.abs(S.dist - DIST[S.zi]) > 0.003));
     },
     leave(dir) {   // glide out (dir -1: away to the solar system) or in
       const d0 = S.dist; S.fly = () => {}; const t0 = performance.now();
       S.fly = now => { const k = Math.min(1, (now - t0) / 560); S.dist = d0 + (dir < 0 ? 9 : -0.6) * k * k; };
     },
-    dispose() { document.removeEventListener('langchange', tagNames); },
+    dispose() { document.removeEventListener('langchange', tagNames); level.disposeCountry?.(); },
   };
   // arrive: glide from far (or near) to the rest distance
-  if (opts.from) { const d0 = S.dist, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.dist = d0 + (DIST[S.zi] - d0) * e; if (k >= 1) S.fly = null; }; }
+  attachCountry({ level, S, camera, globe, ll, yawFor, DIST });
+  if (opts.country && ctx.gl) { S.mode = 'country'; level.enterCountry(opts.country, 1400); }
+  else if (opts.from) { const d0 = S.dist, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.dist = d0 + (DIST[S.zi] - d0) * e; if (k >= 1) S.fly = null; }; }
   if (!ctx.gl) fallback(level);
   if (typeof window !== 'undefined') window.atlasEarth = level;
   return level;
@@ -200,4 +208,5 @@ function fallback(level) {
 }
 
 register('earth', makeEarth);
+register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: opts.c === 'es' ? 'es' : 'pt' }));
 export { makeEarth, BOX };

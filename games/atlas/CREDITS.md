@@ -7,6 +7,7 @@ Downloads went into a scratch folder first and were only resized (macOS `sips`),
 | File (`assets/`) | Size | Source | Licence |
 |---|---|---|---|
 | `earth_day.jpg` | 2048x1024 | NASA Blue Marble (NASA Earth Observatory / Visible Earth), via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Whole_world_-_land_and_oceans.jpg (NASA's own server eoimages.gsfc.nasa.gov did not answer on 2026-12-10) | Public domain (NASA; Commons lists "Public domain"). NASA media guidelines: https://www.nasa.gov/nasa-brand-center/images-and-media/ |
+| `iberia_day.jpg` | 1024x512 | Same NASA Blue Marble file (8192x4096 original from Wikimedia Commons, downloaded 2026-12-10), cropped to lon -32..6, lat 26..45 (Iberia, Azores, Madeira, Canaries) for the sharper country close-up | Public domain (NASA) |
 | `earth_night.jpg` | 2048x1024 | Solar System Scope, `2k_earth_nightmap.jpg`, https://www.solarsystemscope.com/textures/ | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
 | `earth_clouds.jpg` | 2048x1024 | Solar System Scope, `2k_earth_clouds.jpg` | CC BY 4.0 |
 | `sun.jpg` | 1024x512 | Solar System Scope, `2k_sun.jpg` | CC BY 4.0 |
@@ -26,4 +27,4 @@ Solar System Scope wording on its page: textures "Distributed under Attribution 
 adapt, and share these textures for any purpose". The Atlas page shows a small credits line:
 "Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth".
 
-Drawn by code or by hand (ours): galaxy and stars, glow sprites, flags (SVG), landmark drawings (SVG).
+Drawn by code or by hand (ours): galaxy and stars, glow sprites, flags (SVG), landmark drawings (SVG, `landmarks.js`, simple drawings made by us for Atlas; no photos).

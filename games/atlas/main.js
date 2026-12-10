@@ -4,4 +4,4 @@ import './earth.js';
 import './solar.js';
 
 const lv = ctx.Q.get('level');
-start(['solar', 'earth'].includes(lv) ? lv : 'earth', { c: ctx.Q.get('c') || undefined });
+start(['solar', 'earth', 'country'].includes(lv) ? lv : 'earth', { c: ctx.Q.get('c') || undefined });
