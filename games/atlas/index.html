@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Atlas</title>
+<meta name="tb-title" data-pt="Atlas" data-en="Atlas">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<!-- Atlas (spec .claude/specs/atlas.md): a continuous zoom galaxy → solar system → Earth → country, driven by the wheel.
+     WebGL (three.js, vendored) is the one stated exception to SPEC.md's "DOM/SVG or one 2D canvas"; budget in spec §4.
+     ?level=galaxy|solar|earth|country (&c=pt|es) starts at a level; ?probe=1 shows fps / draw calls / quality; ?nogl=1 = fallback. -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff; user-select: none; -webkit-user-select: none;
+    font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; }
+  #view { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+  .tb-bar { position: absolute; left: 24px; right: 24px; top: 20px; z-index: 20; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  .tb-bar > * { pointer-events: auto; }
+  #hits { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+  .hit { position: absolute; left: 0; top: 0; pointer-events: auto; border-radius: 50%; box-sizing: border-box; will-change: transform; }
+  .hit[data-dwell].tb-hover { outline: none; }
+  .hit[data-dwell].tb-focus { outline: 6px dashed #ffe14d; outline-offset: -6px; }
+  .hit.country { border-radius: 40px; display: flex; align-items: flex-end; justify-content: center; }
+  .tag { display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 10px; border-radius: 40px; background: #000c; border: 3px solid #ffffff60;
+    font-size: 34px; font-weight: 900; transform: translateY(-10px); white-space: nowrap; transition: border-color .2s, transform .2s; }
+  .tag svg { width: 54px; height: 36px; border-radius: 6px; display: block; box-shadow: 0 0 0 2px #fff; }
+  .hit.tb-hover .tag { border-color: #ffe14d; transform: translateY(-10px) scale(1.08); }
+  /* the card: black panel on one side, the picture on top; text read aloud */
+  .card { position: absolute; top: 150px; width: 640px; z-index: 10; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 40px;
+    background: #000; border: 4px solid #ffffff38; opacity: 0; transform: translateY(20px) scale(.97); pointer-events: none; transition: opacity .35s, transform .35s; }
+  .card.left { left: 60px; } .card.right { right: 60px; }
+  .card.on { opacity: 1; transform: none; pointer-events: auto; }
+  .card .pic { height: 300px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .card .pic svg, .card .pic img { max-height: 300px; max-width: 100%; display: block; }
+  .card .ball { width: 280px; height: 280px; border-radius: 50%; background-size: 200% 100%; box-shadow: inset -40px -20px 70px #000d, 0 0 40px #fff2; animation: spinball 40s linear infinite; }
+  @keyframes spinball { from { background-position: 0 0; } to { background-position: -560px 0; } }
+  .card h2 { margin: 0 0 12px; font-size: 64px; line-height: 1; }
+  .card .kid { font-size: 38px; line-height: 1.25; margin: 0 0 12px; }
+  .card .facts { list-style: none; margin: 0 0 10px; padding: 0; font-size: 36px; line-height: 1.2; }
+  .card .facts li { display: flex; align-items: center; gap: 16px; margin: 10px 0; }
+  .card .fi { font-size: 48px; width: 64px; text-align: center; flex: none; }
+  .card .fi svg { width: 64px; height: 64px; display: block; }
+  .card .more { font-size: 26px; line-height: 1.3; color: #b9c2d8; margin: 0 0 20px; }
+  .card .more:empty, .card .kid:empty, .card .facts:empty { display: none; }
+  .card .row { display: flex; gap: 20px; }
+  .card .btn { flex: 1; height: 120px; border-radius: 30px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 36px; font-weight: 900;
+    background: #1d2a4a; border: 3px solid #ffffff40; min-width: 220px; }
+  .card .btn svg { width: 48px; height: 48px; }
+  #toast { position: absolute; left: 50%; top: 150px; transform: translate(-50%, -20px); z-index: 12; font-size: 72px; font-weight: 900; padding: 18px 50px;
+    border-radius: 60px; background: #000; border: 4px solid #ffe14d; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; text-align: center; max-width: 1500px; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  #veil { position: absolute; inset: 0; background: #000; z-index: 8; opacity: 0; pointer-events: none; }
+  #credits { position: absolute; right: 24px; bottom: 14px; z-index: 6; font-size: 18px; color: #6c7384; }
+  #probe { position: absolute; left: 24px; bottom: 14px; z-index: 30; font: 24px ui-monospace, Menlo, monospace; color: #ffe14d; display: none; background: #000; padding: 6px 12px; border-radius: 10px; }
+  #still { display: none; }
+  body.nogl #still { display: flex; position: absolute; inset: 0; z-index: 4; flex-direction: column; align-items: center; justify-content: center; gap: 50px; }
+  body.nogl #hits { display: none; }
+  .still-earth { width: 600px; height: 600px; border-radius: 50%; background: url(assets/earth_day.jpg) 47% 22% / 300% 150%; box-shadow: 0 0 60px #4a90ff80; }
+  .still-row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; max-width: 1700px; }
+  .still-btn { width: 260px; height: 220px; border-radius: 36px; background: #10182c; border: 3px solid #ffffff40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 34px; }
+  .still-btn svg { width: 120px; height: 80px; }
+  .still-btn .ball { width: 120px; height: 120px; border-radius: 50%; background-size: 200% 100%; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="still"></div>
+<div id="hits"></div>
+
+<header class="tb-bar">
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+
+<div class="card" id="card">
+  <div class="pic"></div>
+  <h2></h2>
+  <p class="kid"></p>
+  <ul class="facts"></ul>
+  <p class="more"></p>
+  <div class="row">
+    <div class="btn" id="cardSay" data-dwell="1300"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18h8l10-8v28l-10-8H8z" fill="#fff"/><path d="M32 16q6 8 0 16M37 11q10 13 0 26" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg><span data-t="again"></span></div>
+    <div class="btn" id="cardClose" data-dwell="1300"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12l24 24M36 12L12 36" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg><span data-t="close"></span></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="veil"></div>
+<div id="credits" data-t="credits"></div>
+<div id="probe"></div>
+
+<script src="../../shared/remote.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
