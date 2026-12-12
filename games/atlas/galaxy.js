@@ -16,6 +16,24 @@ const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
 
+// #1215 Full version: the same journey with up to 7 in-between frames per frame (8x), from assets/cosmos-full/
+// (tools/atlas-full-render.sh; kept on the Mac, not on GitHub Pages). Used when that folder is there and the device is
+// strong; ?quality=full forces it, ?quality=tv turns it off. Positions stay in the old frame units (0..249).
+const FULL_D = 8;
+const FULL_URL = j => {
+  const i = Math.floor(j / FULL_D), k = (j % FULL_D) * (16 / FULL_D);
+  return `assets/cosmos-full/f${String(i).padStart(3, '0')}${k ? '_' + String(k).padStart(2, '0') : ''}.webp?v=${COSMOS_VER}`;
+};
+async function wantFull() {
+  const q = new URLSearchParams(location.search).get('quality');
+  if (q === 'tv') return false;
+  if (q !== 'full' && (navigator.deviceMemory || 8) < 4) return false;   // the LG TV reports 2
+  try { return (await fetch(`assets/cosmos-full/planet_tracks.json?v=${COSMOS_VER}`, { cache: 'no-store' })).ok; } catch { return false; }
+}
+const FULL = await wantFull();
+const D = FULL ? FULL_D : 1;
+const snap = p => Math.round(p * D) / D;   // nearest picture we have, in old frame units
+
 const PLANET_LABELS = {
   mercury: { pt: 'Mercúrio', en: 'Mercury', dir: -1, len: 52 },
   venus:   { pt: 'Vénus',    en: 'Venus',   dir:  1, len: 52 },
@@ -27,7 +45,7 @@ const PLANET_LABELS = {
   neptune: { pt: 'Neptuno',  en: 'Neptune', dir:  1, len: 56 },
 };
 let planetTracks = null;
-fetch(`assets/cosmos/planet_tracks.json?v=${COSMOS_VER}`)
+fetch(`assets/${FULL ? 'cosmos-full' : 'cosmos'}/planet_tracks.json?v=${COSMOS_VER}`)
   .then(r => (r.ok ? r.json() : null))
   .then(d => { planetTracks = d; if (window.atlasGalaxy?.S) window.atlasGalaxy.S.lastDrawnPos = -999; })
   .catch(() => {});
@@ -78,8 +96,8 @@ const WORDS = {
 
 // Shared frame pools across level transitions so returning from Solar/Earth/Dino is instant
 const pools = {
-  cosmos: { count: WORLD_COUNT, cache: new Array(WORLD_COUNT).fill(null), loaded: new Uint8Array(WORLD_COUNT), started: false, url: COSMOS_URL },
-  dino:   { count: DINO_TAIL,   cache: new Array(DINO_TAIL).fill(null),   loaded: new Uint8Array(DINO_TAIL),   started: false, url: DINO_URL },
+  cosmos: { count: (WORLD_COUNT - 1) * D + 1, step: D, cache: new Array((WORLD_COUNT - 1) * D + 1).fill(null), loaded: new Uint8Array((WORLD_COUNT - 1) * D + 1), started: false, url: FULL ? FULL_URL : COSMOS_URL },
+  dino:   { count: DINO_TAIL, step: 1, cache: new Array(DINO_TAIL).fill(null),   loaded: new Uint8Array(DINO_TAIL),   started: false, url: DINO_URL },
 };
 
 function preloadPool(pool, priorityIndex = 0) {
@@ -89,9 +107,10 @@ function preloadPool(pool, priorityIndex = 0) {
   const seen = new Set();
   const push = i => { if (i >= 0 && i < pool.count && !seen.has(i)) { seen.add(i); order.push(i); } };
   push(priorityIndex);
-  for (let i = 0; i < pool.count; i += 4) push(i);
+  // coarse to fine: every 4th old frame, the last, all old frames, then the in-betweens level by level (2x, 4x, 8x)
+  for (let i = 0; i < pool.count; i += 4 * pool.step) push(i);
   push(pool.count - 1);
-  for (let i = 0; i < pool.count; i++) push(i);
+  for (let st = pool.step; st >= 1; st /= 2) for (let i = 0; i < pool.count; i += st) push(i);
 
   let cursor = 0, active = 0;
   const MAX_CONC = 6;
@@ -109,11 +128,11 @@ function preloadPool(pool, priorityIndex = 0) {
   pump();
 }
 
-function getFrameSlot(story, idx) {
-  if (story === 'dino' && idx >= BRANCH) {
-    return { pool: pools.dino, i: Math.min(DINO_TAIL - 1, idx - BRANCH) };
+function getFrameSlot(story, pos) {   // pos in old frame units (a multiple of 1/D)
+  if (story === 'dino' && pos >= BRANCH) {
+    return { pool: pools.dino, i: Math.min(DINO_TAIL - 1, Math.round(pos) - BRANCH) };
   }
-  return { pool: pools.cosmos, i: Math.max(0, Math.min(WORLD_COUNT - 1, idx)) };
+  return { pool: pools.cosmos, i: Math.max(0, Math.min(pools.cosmos.count - 1, Math.round(pos * D))) };
 }
 
 function getLoadedImg(story, idx) {
@@ -121,13 +140,11 @@ function getLoadedImg(story, idx) {
   return pool.loaded[i] === 1 ? pool.cache[i] : null;
 }
 
-function nearestLoaded(story, idx, last) {
-  const c = Math.max(0, Math.min(last, Math.round(idx)));
-  const exact = getLoadedImg(story, c);
-  if (exact) return exact;
-  for (let d = 1; d <= last; d++) {
-    if (c - d >= 0) { const img = getLoadedImg(story, c - d); if (img) return img; }
-    if (c + d <= last) { const img = getLoadedImg(story, c + d); if (img) return img; }
+function nearestLoaded(story, pos) {
+  const { pool, i: c } = getFrameSlot(story, pos);
+  for (let d = 1; d < pool.count; d++) {
+    if (c - d >= 0 && pool.loaded[c - d] === 1) return pool.cache[c - d];
+    if (c + d < pool.count && pool.loaded[c + d] === 1) return pool.cache[c + d];
   }
   return null;
 }
@@ -164,9 +181,9 @@ function makeGalaxy(ctx, opts) {
 
   if (story === 'dino') {
     preloadPool(pools.dino, Math.max(0, Math.round(initial - BRANCH)));
-    preloadPool(pools.cosmos, Math.min(BRANCH - 1, Math.round(initial)));
+    preloadPool(pools.cosmos, Math.round(Math.min(BRANCH - 1, initial) * D));
   } else {
-    preloadPool(pools.cosmos, Math.round(initial));
+    preloadPool(pools.cosmos, Math.round(initial * D));
   }
 
   const S = {
@@ -234,8 +251,8 @@ function makeGalaxy(ctx, opts) {
 
   function drawFrame(pos, tx, ty) {
     // Snap cleanly to whole rendered frames (ZERO alpha cross-fade ghosting / double-exposure on OLED TV!)
-    const idx = Math.max(0, Math.min(LAST, Math.round(pos)));
-    const img0 = getLoadedImg(story, idx) || nearestLoaded(story, idx, LAST);
+    const idx = Math.max(0, Math.min(LAST, snap(pos)));
+    const img0 = getLoadedImg(story, idx) || nearestLoaded(story, idx);
     if (!img0) return pools.cosmos.loaded[0] === 2 ? drawFallback() : false;
 
     // Exact 1:1 native 1920x1080 pixel draw (zero 1.03x bilinear stretch blur on 65" OLED TVs!)
@@ -362,7 +379,7 @@ function makeGalaxy(ctx, opts) {
         S.lastEpoch = ei;
       }
 
-      const curLoaded = !!getLoadedImg(story, Math.round(S.pos));
+      const curLoaded = !!getLoadedImg(story, snap(S.pos));
       const moved = Math.abs(S.pos - S.lastDrawnPos) > 0.005 ||
         Math.abs(S.tiltX - S.lastDrawnTx) > 0.002 ||
         Math.abs(S.tiltY - S.lastDrawnTy) > 0.002 ||
