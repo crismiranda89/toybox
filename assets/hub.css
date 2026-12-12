@@ -97,8 +97,8 @@ body:not(.armed) .tb-hover:not(.tb-focus)::after { border-color: transparent !im
 .tile.grown .sub svg { width: 26px; height: 20px; flex: none; }
 .tile.grown[data-dwell].tb-hover, .tile.grown[data-dwell].tb-focus { transform: translateY(-4px); }
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 55% { transform: rotate(3deg); } 80% { transform: rotate(-1deg); } }
-/* Kepler TV 18+ (#1185): second grown-ups card, left of Pulse Rail, Kepler brand */
-.tile.grown.adult { right: 290px; background: radial-gradient(circle at 30% 0%, #1e1b4b, #05070d 75%); box-shadow: 0 0 0 2px #818cf8, 0 8px 0 #0006; }
+/* Kepler TV 18+ (#1185): the grown-ups card, bottom-right, Kepler brand. Pulse Rail moved into Kepler TV as an app. */
+.tile.grown.adult { background: radial-gradient(circle at 30% 0%, #1e1b4b, #05070d 75%); box-shadow: 0 0 0 2px #818cf8, 0 8px 0 #0006; }
 .tile.grown.adult .label { font-size: 26px; background: linear-gradient(90deg, #38bdf8, #818cf8 55%, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tile.grown.adult .sub { color: #a1a1aa; }
 .tile.grown.ask { animation: wiggle .5s ease-out; box-shadow: 0 0 0 7px #ffe14d, 0 8px 0 #0003; }
