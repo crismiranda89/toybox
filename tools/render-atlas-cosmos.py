@@ -948,13 +948,15 @@ def build_milky_way_stars():
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
     # Milky Way stars emerge with the galaxy at f50 and fade cleanly out by f163 so inner Solar System space is pure #000 with crisp distant stars (zero close-up bokeh dots!)
-    for f, st in [(50, 0.0), (66, 1.4), (126, 1.4), (146, 0.45), (160, 0.12), (163, 0.0)]:
+    # #1215: without the Sun dive (see build_camera) nearby Milky Way stars showed as blobs around t=153..164: fade them by t=156.
+    mw_fade = [(146, 0.45), (160, 0.12), (163, 0.0)] if os.environ.get("ATLAS_SUN_DIVE") == "1" else [(146, 0.45), (152, 0.12), (156, 0.0)]
+    for f, st in [(50, 0.0), (66, 1.4), (126, 1.4)] + mw_fade:
         em.inputs["Strength"].default_value = st
         em.inputs["Strength"].keyframe_insert("default_value", frame=f)
     make_smooth_fcurves(mat.node_tree)
 
     obj = make_star_pointcloud("MilkyWayStars", coords, radii, colors, mat)
-    key_visibility(obj, 50, 163)
+    key_visibility(obj, 50, 163 if os.environ.get("ATLAS_SUN_DIVE") == "1" else 157)
     return obj
 
 
@@ -1493,7 +1495,12 @@ def build_camera():
         (114, (-6.0, 38.0,  70.0), (0.0, 0.0,   0.0), 34.0),   # Unclipped majestic 3/4 view!
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
-        (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
+        # #1215: the old t=160 key sat 1.52 above the Sun, closer than t=167 (4.40), so the camera dived into the Sun and
+        # pulled back out (owner: "zooms in on the sun, then zooms out"). Now it stays between t=148 and t=167, still looking
+        # straight down (the roll fix below relies on that). ATLAS_SUN_DIVE=1 brings the old dive back for comparison.
+        ((160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0)
+         if os.environ.get("ATLAS_SUN_DIVE") == "1" else
+         (160, (SUN_POS.x + 1.0, SUN_POS.y, SUN_POS.z + 6.2), (SUN_POS.x + 1.0, SUN_POS.y, SUN_POS.z), 41.0)),
         # Act 5 (f161..220):
         #  t=167: Wide establishing shot — WHOLE Sun on the left + ALL 8 planets stretched out as tiny dots on the same screen!
         #  t=167..185: Scroll zooms in to the giant curving Sun slice while pulling all 8 true-size planets smoothly inward!
