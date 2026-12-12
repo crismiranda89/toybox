@@ -57,29 +57,52 @@ family.forCountry = cc => family.places.filter(p => p.cc === cc);
 // #1215 gallery: one big photo at a time (up to 12), previous/next buttons, dots, Magic Remote left/right; a slow
 // slideshow runs until the first manual step
 const ARROW = d => `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${d < 0 ? 'M30 10 L16 24 L30 38' : 'M18 10 L32 24 L18 38'}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const G = { n: 0, i: 0, timer: 0 };
-function galleryHtml(p) {
+const G = { n: 0, i: 0, timer: 0, full: false };
+const EXPAND = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19V8h11M29 8h11v11M40 29v11H29M19 40H8V29" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CLOSE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 13l22 22M35 13L13 35" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>';
+function galleryHtml(p, full) {
   const urls = family.photosFor(p), many = urls.length > 1;
-  return `<div class="fam-gallery${many ? ' many' : ''}">
+  return `<div class="fam-gallery${many ? ' many' : ''}${full ? ' full' : ''}">
     ${urls.map((u, k) => `<img alt="" src="${u}" loading="${k < 2 ? 'eager' : 'lazy'}">`).join('')}
+    ${full ? `<div class="fg-close" data-dwell="1000" aria-label="Close">${CLOSE}</div>`
+      : `<div class="fg-zoom" data-dwell="1800" aria-label="Full screen"><span class="fg-expand">${EXPAND}</span></div>`}
     ${many ? `<div class="fg-btn fg-prev" data-dwell="900" aria-label="Previous">${ARROW(-1)}</div><div class="fg-btn fg-next" data-dwell="900" aria-label="Next">${ARROW(1)}</div>
     <div class="fg-dots">${urls.map(() => '<i></i>').join('')}</div>` : ''}</div>`;
 }
-function showPhoto() {
-  const g = document.querySelector('#card .fam-gallery'); if (!g) return;
-  g.querySelectorAll('img').forEach((im, k) => im.classList.toggle('on', k === G.i));
-  g.querySelectorAll('.fg-dots i').forEach((d, k) => d.classList.toggle('on', k === G.i));
-  g.querySelector('.fg-prev')?.addEventListener('choose', G.prev ||= () => step(-1, true));
-  g.querySelector('.fg-next')?.addEventListener('choose', G.next ||= () => step(1, true));
+function showPhoto() {   // the card's gallery and, when open, the full-screen one
+  document.querySelectorAll('#card .fam-gallery, #famFull .fam-gallery').forEach(g => {
+    g.querySelectorAll('img').forEach((im, k) => im.classList.toggle('on', k === G.i));
+    g.querySelectorAll('.fg-dots i').forEach((d, k) => d.classList.toggle('on', k === G.i));
+    g.querySelector('.fg-prev')?.addEventListener('choose', G.prev ||= () => step(-1, true));
+    g.querySelector('.fg-next')?.addEventListener('choose', G.next ||= () => step(1, true));
+    g.querySelector('.fg-zoom')?.addEventListener('choose', G.zoom ||= () => openFull());
+    g.querySelector('.fg-close')?.addEventListener('choose', G.unzoom ||= () => closeFull());
+  });
+}
+// full screen: the photo fills the screen; arrows, dots, left/right and the Real life / Raptors / Neanderthals bar stay
+function openFull() {
+  if (!G.place) return;
+  clearInterval(G.timer); G.timer = 0;
+  let f = document.getElementById('famFull');
+  if (!f) { f = document.createElement('div'); f.id = 'famFull'; document.body.appendChild(f); }
+  f.innerHTML = galleryHtml(G.place, true);
+  G.full = true; document.body.classList.add('fam-full');
+  showPhoto();
+}
+function closeFull() {
+  if (!G.full) return;
+  G.full = false; document.body.classList.remove('fam-full');
+  const f = document.getElementById('famFull'); if (f) f.innerHTML = '';
 }
 function step(d, manual) {
   if (!G.n) return;
   if (manual) { clearInterval(G.timer); G.timer = 0; }
   G.i = (G.i + d + G.n) % G.n; showPhoto();
 }
-function stopGallery() { clearInterval(G.timer); G.timer = 0; G.n = 0; }
+function stopGallery() { clearInterval(G.timer); G.timer = 0; G.n = 0; closeFull(); }
 addEventListener('keydown', e => {   // before the level sees the arrows
-  if (!G.n || !Card.open || !document.querySelector('#card .fam-gallery')) return;
+  if (G.full && (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.keyCode === 461)) { e.preventDefault(); e.stopPropagation(); closeFull(); return; }
+  if (!G.n || !(G.full || (Card.open && document.querySelector('#card .fam-gallery')))) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowLeft' ? -1 : 1, true); }
 }, true);
 document.addEventListener('langchange', () => setTimeout(showPhoto, 0));   // Card.render() rebuilt the picture
@@ -137,7 +160,8 @@ function setMode(m) {
   document.querySelectorAll('#famMode .fm-seg').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   family.onMode?.();
   if (Card.open && G.place && document.querySelector('#card .fam-gallery')) {   // reopen the open card with this version
-    const p = G.place, oc = G.onClose; family.openPlace(p, oc);
+    const p = G.place, oc = G.onClose, full = G.full; family.openPlace(p, oc);
+    if (full) openFull();   // and stay full screen
   }
 }
 document.querySelectorAll('#famMode .fm-seg').forEach(b => b.addEventListener('choose', () => { T.beep(660 + 120 * ['real', 'raptor', 'neanderthal'].indexOf(b.dataset.mode), 80); setMode(b.dataset.mode); }));
