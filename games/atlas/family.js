@@ -118,13 +118,14 @@ async function load() {
   }
 }
 
-// only from the local server on the Mac (?jarvis=http://127.0.0.1:...); never asked of Jarvis or the public site
+// from Jarvis at home (LAN only, #1215) or the local server on the Mac (tools/atlas-local.mjs); away from home Jarvis
+// is not reachable and the buttons stay hidden
 async function loadVariants(b) {
-  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)) return;
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b) && b !== JARVIS_HTTPS && b !== JARVIS_TV_HTTP) return;
   try {
     const d = await (await fetch(b + '/api/atlas/variants', { cache: 'no-store' })).json();
     if (!d?.ok || !Array.isArray(d.places) || !d.places.length) return;
-    const safe = u => typeof u === 'string' && /^\/kit\/[\w%.-]+$/.test(u);
+    const safe = u => typeof u === 'string' && /^\/(api\/atlas\/)?kit\/[\w%.-]+$/.test(u);
     family.variants = {};
     for (const p of d.places) family.variants[norm(String(p.label || ''))] = { raptor: (p.raptor || []).filter(safe), neanderthal: (p.neanderthal || []).filter(safe) };
     document.body.classList.add('fam-variants');
