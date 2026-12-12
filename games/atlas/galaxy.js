@@ -1,20 +1,20 @@
 // Atlas cosmic journey level (Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Solar System):
-// Scroll-scrubbed 100-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
-// works forward & reverse with sub-frame cross-blend and silky inertia). Draws a 2D starfield fallback if frames fail.
+// Scroll-scrubbed 160-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
+// 55 dense frames for silky Big Bang expansion, forward & reverse with sub-frame cross-blend and inertia).
 import { ctx, register, makeHit, place, deeper } from './core.js';
 
 const T = ctx.T;
-const COUNT = 100;
+const COUNT = 160;
 const LAST = COUNT - 1;
 const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp`;
 
-// Five cosmic epochs matched frame-by-frame to f000..f099 (100 samples of render frames 1..160)
+// Five cosmic epochs matched frame-by-frame to smooth160 (f000..f159)
 const EPOCHS = [
-  { max: 17, name: { pt: 'Big Bang', en: 'Big Bang' } },
-  { max: 36, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
-  { max: 50, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
-  { max: 84, name: { pt: 'Via Láctea', en: 'Milky Way' } },
-  { max: 99, name: { pt: 'Sistema Solar', en: 'Solar System' } },
+  { max: 54, name: { pt: 'Big Bang', en: 'Big Bang' } },
+  { max: 84, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
+  { max: 104, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
+  { max: 139, name: { pt: 'Via Láctea', en: 'Milky Way' } },
+  { max: 159, name: { pt: 'Sistema Solar', en: 'Solar System' } },
 ];
 const WORDS = {
   here: { pt: 'Estamos aqui!', en: 'We are here!' },
@@ -160,8 +160,9 @@ function makeGalaxy(ctx, opts) {
     S,
     scroll(dy) {
       if (S.fly) return null;
-      // Normalize mouse wheel clicks (~100px) and trackpad gestures into silky frame steps
-      const step = Math.sign(dy) * Math.min(8, Math.max(1.2, Math.abs(dy) / 22));
+      // Gentle, silky frame steps (finer during Big Bang expansion so zero harsh jumps)
+      const scale = S.target < 55 ? 28 : 22;
+      const step = Math.sign(dy) * Math.min(6.5, Math.max(1.0, Math.abs(dy) / scale));
       if (step > 0 && S.target >= LAST - 0.1) {
         S.overScroll += Math.abs(dy);
         if (S.overScroll >= 60) { S.overScroll = 0; return 'in'; }
@@ -178,16 +179,16 @@ function makeGalaxy(ctx, opts) {
       if (S.fly) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         if (S.target >= LAST - 0.1) deeper();
-        else S.target = Math.min(LAST, S.target + 5);
+        else S.target = Math.min(LAST, S.target + 6);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        S.target = Math.max(0, S.target - 5);
-      } else if (e.key === 'Enter' && S.pos >= 65) {
+        S.target = Math.max(0, S.target - 6);
+      } else if (e.key === 'Enter' && S.pos >= 105) {
         deeper();
       }
     },
     update(dt, now) {
       if (S.fly) S.fly(now);
-      else S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 9));
+      else S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 7.5));
 
       const p = ctx.pointer;
       const tx = p.x >= 0 ? (p.x / 1920 - 0.5) : 0;
@@ -202,11 +203,10 @@ function makeGalaxy(ctx, opts) {
         S.lastEpoch = ei;
       }
 
-      // Show "We are here!" dwell target during Milky Way & Orion/Sun dive (frames 65..99)
-      const showHere = !S.fly && S.pos >= 65;
+      // Show "We are here!" dwell target on the Milky Way Orion Spur (frames 105..142), hide right on the giant Sun close-up
+      const showHere = !S.fly && S.pos >= 105 && S.pos <= 144;
       if (showHere) {
-        // Interpolate target position from Orion Spur on the Milky Way (~1190, 520) to centered Sun (960, 540)
-        const k = Math.max(0, Math.min(1, (S.pos - 72) / 22));
+        const k = Math.max(0, Math.min(1, (S.pos - 114) / 26));
         const hx = 1180 + (960 - 1180) * k;
         const hy = 510 + (540 - 510) * k;
         place(hit, hx, hy, 250, 250, true);

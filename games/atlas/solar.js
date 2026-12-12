@@ -42,7 +42,9 @@ function ringGeometry(inner, outer) {   // RingGeometry with UVs running inner â
 
 function makeSolar(ctx, opts) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 400);
-  const S = { zi: START, zoom: opts.from === 1 ? 2.6 : opts.from === -1 ? 0.35 : ZOOM[START], time: 0, speed: 1, chosen: null, fly: null };
+  const S = { zi: START, zoom: opts.from === -1 ? 0.35 : ZOOM[START], time: 0, speed: 1, chosen: null, fly: null, camPos: null, lookAt: null, align: 0 };
+  const useIntro = opts.from === 1 || ctx.Q.get('intro') === '1';
+  if (useIntro) S.align = 1;
   scene.add(stars(1600, 150));
 
   // the Sun: shader sphere + additive glow sprites (corona + slow rays)
@@ -88,8 +90,16 @@ function makeSolar(ctx, opts) {
     const ring = key === 'saturn' ? `<div class="sring"></div>` : '';
     return `<div class="ballwrap">${ring}<div class="ball ${key}" style="background-image:url(assets/${file})"></div></div>`;
   }
-  const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), lookTmp = new THREE.Vector3();
   const order = bodies.map(b => b.key);
+  const smooth = t => t * t * (3 - 2 * t);
+  const lerp3 = (a, b, k, out) => out.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+
+  // Align angles: all 8 planets lined up cleanly to the LEFT (-X) of the colossal Sun with zero overlap
+  const ALIGN_A = [3.16, 3.14, 3.12, 3.10, 3.06, 3.22, 3.04, 3.20];
+  const P0 = new THREE.Vector3(0, 0.3, 4.3), L0 = new THREE.Vector3(0, 0, 0);           // Giant Sun hero (matches end of cosmos)
+  const P1 = new THREE.Vector3(-5.8, 2.3, 14.4), L1 = new THREE.Vector3(-5.4, -0.1, 0); // Colossal Sun on right edge, all 8 planets cleanly aligned left!
+  const P2 = CAM.clone().multiplyScalar(ZOOM[START]), L2 = new THREE.Vector3(0, 0, 0);  // Interactive Solar System overview
 
   const level = {
     scene, camera, S, bodies,
@@ -122,21 +132,32 @@ function makeSolar(ctx, opts) {
       sunMat.uniforms.t.value = now / 1000;
       rays.forEach((r, i) => r.material.rotation = i * Math.PI / 3 + now / 14000);
       sun.rotation.y += dt * 0.02;
-      for (const b of bodies) {
+      for (let idx = 0; idx < bodies.length; idx++) {
+        const b = bodies[idx];
         if (b.orbit) {
-          const a = b.a0 + S.time / b.period * Math.PI * 2;
+          const orbA = b.a0 + S.time / b.period * Math.PI * 2;
+          // Blend from aligned perspective line (S.align=1) into live orbits (S.align=0)
+          const alignA = ALIGN_A[idx - 1] ?? Math.PI;
+          const a = S.align > 0.001 ? orbA + (alignA - orbA) * S.align : orbA;
           b.obj.position.set(Math.cos(a) * b.orbit, 0, -Math.sin(a) * b.orbit);
           b.mesh.rotation.y += dt * 0.3 * S.speed;
           if (b.moon) { const m = S.time * 0.9; b.moon.position.set(Math.cos(m) * 0.75, 0.05, -Math.sin(m) * 0.75); }
         }
-        const g = S.chosen === b.key ? (b.key === 'sun' ? 1.35 : 2.4) : 1;
-        b.grow += (g - b.grow) * Math.min(1, dt * 5);
+        const baseG = b.key === 'sun' ? (1 + 0.55 * S.align) : 1;
+        const g = S.chosen === b.key ? (b.key === 'sun' ? 1.35 : 2.4) : baseG;
+        b.grow += (g - b.grow) * Math.min(1, dt * 6);
         b.obj.scale.setScalar(b.grow);
       }
       if (S.fly) S.fly(now); else S.zoom += (ZOOM[S.zi] - S.zoom) * (1 - Math.exp(-dt * 5));
-      camera.position.copy(CAM).multiplyScalar(S.zoom);
-      if (S.target) camera.position.add(S.target);
-      camera.lookAt(S.target || tmp.set(0, 0, 0));
+      if (S.camPos && S.lookAt) {
+        camera.position.copy(S.camPos);
+        camera.lookAt(S.lookAt);
+      } else {
+        camera.up.set(0, 1, 0);
+        camera.position.copy(CAM).multiplyScalar(S.zoom);
+        if (S.target) camera.position.add(S.target);
+        camera.lookAt(S.target || tmp.set(0, 0, 0));
+      }
       camera.updateMatrixWorld();
       // hit boxes follow (â‰¥ 220 px), hidden when off screen
       camDir.copy(camera.position);
@@ -149,15 +170,45 @@ function makeSolar(ctx, opts) {
       }
       return !!(S.fly || S.speed > 0.01 || Math.abs(S.zoom - ZOOM[S.zi]) > 0.002 || bodies.some(b => Math.abs(b.grow - (S.chosen === b.key ? (b.key === 'sun' ? 1.35 : 2.4) : 1)) > 0.003));
     },
-    leave(dir) {   // into the Earth: fly to it; out to the galaxy: pull far back
+    leave(dir) {   // into the Earth: fly to it; out to the cosmos: zoom right back to the giant Sun
       const z0 = S.zoom, t0 = performance.now(), e = byKey.earth.obj.position.clone();
+      const startPos = camera.position.clone(), startLook = S.lookAt ? S.lookAt.clone() : new THREE.Vector3(0, 0, 0);
       S.fly = now => {
         const k = Math.min(1, (now - t0) / 560), q = k * k;
-        if (dir > 0) { S.target = e.clone().multiplyScalar(q); S.zoom = z0 + (0.06 - z0) * q; } else S.zoom = z0 + 2.2 * q;
+        if (dir > 0) { S.camPos = null; S.lookAt = null; S.target = e.clone().multiplyScalar(q); S.zoom = z0 + (0.06 - z0) * q; }
+        else { S.camPos = lerp3(startPos, P0, q, new THREE.Vector3()); S.lookAt = lerp3(startLook, L0, q, lookTmp); orbits.material.opacity = 0.45 * (1 - q); }
       };
     },
   };
-  if (opts.from) { const z0 = S.zoom, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.zoom = z0 + (ZOOM[S.zi] - z0) * e; if (k >= 1) S.fly = null; }; }
+  if (useIntro) {
+    // Cinematic Sun-scale reveal (3.2 s): giant Sun tilts & sweeps to the right edge -> tiny aligned planets appear -> rise into Solar System!
+    const t0 = performance.now(), curCam = P0.clone(), curLook = L0.clone();
+    S.camPos = curCam; S.lookAt = curLook; orbits.material.opacity = 0;
+    S.fly = now => {
+      const k = Math.min(1, (now - t0) / 3200);
+      if (k < 0.56) {
+        const p = smooth(k / 0.56);
+        lerp3(P0, P1, p, curCam);
+        lerp3(L0, L1, p, curLook);
+        // Subtle cinematic tilt as the giant Sun sweeps right
+        const roll = Math.sin(p * Math.PI) * 0.14;
+        camera.up.set(Math.sin(roll), Math.cos(roll), 0);
+        S.align = 1;
+        orbits.material.opacity = 0.12 * p;
+      } else {
+        const p = smooth((k - 0.56) / 0.44);
+        lerp3(P1, P2, p, curCam);
+        lerp3(L1, L2, p, curLook);
+        camera.up.set(0, 1, 0);
+        S.align = 1 - p;
+        orbits.material.opacity = 0.12 + 0.33 * p;
+      }
+      if (k >= 1) { S.fly = null; S.camPos = null; S.lookAt = null; S.align = 0; camera.up.set(0, 1, 0); orbits.material.opacity = 0.45; }
+    };
+  } else if (opts.from) {
+    const z0 = S.zoom, t0 = performance.now();
+    S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.zoom = z0 + (ZOOM[S.zi] - z0) * e; if (k >= 1) S.fly = null; };
+  }
   if (!ctx.gl) fallback(level);
   window.atlasSolar = level;
   return level;

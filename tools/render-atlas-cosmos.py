@@ -28,6 +28,7 @@ parser.add_argument("--samples", type=int, default=24)
 parser.add_argument("--start", type=int, default=1)
 parser.add_argument("--end", type=int, default=160)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
+parser.add_argument("--schedule", choices=["", "smooth160"], default="", help="Non-linear dense schedule (e.g. smooth160 gives 55 frames to Big Bang)")
 args = parser.parse_args(argv)
 
 os.makedirs(args.out, exist_ok=True)
@@ -1166,6 +1167,18 @@ if args.mode == "lookdev":
     jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156]]
 elif args.mode == "frames":
     jobs = [(int(x.strip()), 0.0, f"frame_{int(x.strip()):04d}.png") for x in args.frames.split(",") if x.strip()]
+elif args.schedule == "smooth160":
+    # Piecewise dense sampling (160 frames total): 55 silky frames for Big Bang (t=1..28),
+    # 30 for Cosmic Web (28.5..59), 20 for Galaxy Cluster (60..81), 35 for Milky Way (82..136), 20 for Sun dive (137..160)
+    segs = [(55, 1.0, 28.0), (30, 28.5, 59.0), (20, 60.0, 81.0), (35, 82.0, 136.0), (20, 137.0, 160.0)]
+    jobs = []
+    idx = 0
+    for n, t0, t1 in segs:
+        for k in range(n):
+            t = t0 + (t1 - t0) * (k / max(1, n - 1))
+            fi = int(math.floor(t))
+            jobs.append((fi, t - fi, f"frame_{idx:03d}.png"))
+            idx += 1
 elif args.count > 0:
     jobs = []
     for i in range(args.count):
