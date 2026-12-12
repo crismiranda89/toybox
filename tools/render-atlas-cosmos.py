@@ -1243,24 +1243,52 @@ def make_planet_mesh(name, tex_file, radius, location, roughness=0.82):
     return obj
 
 
+def animate_planet_inward(obj, final_pos, real_au, z_offset=0.0):
+    """Start each planet stretched far off-screen to the right (proportional to real AU!) at t=160..167,
+    then glide smoothly inward as the user scrolls (t=167..185) into the true-size lineup beside the Sun slice!"""
+    # Real astronomical stretch factor so at t=167 space beside the Sun slice is empty (Mercury starts far right, Earth/others way off-screen)
+    far_x = SUN_POS.x + 0.42 + 0.65 + real_au * 2.4
+    far_pos = Vector((far_x, final_pos.y, final_pos.z + z_offset))
+    obj.location = far_pos
+    obj.keyframe_insert("location", frame=155)
+    obj.keyframe_insert("location", frame=167)
+    # Midpoint ease for dramatic deceleration as planets lock into place
+    mid_pos = far_pos.lerp(final_pos, 0.72)
+    obj.location = mid_pos
+    obj.keyframe_insert("location", frame=176)
+    obj.location = final_pos
+    obj.keyframe_insert("location", frame=185)
+    obj.keyframe_insert("location", frame=TOTAL_FRAMES)
+    make_smooth_fcurves(obj)
+
+
 def build_earth_and_planets():
     build_solar_flares()
 
-    # All 8 Solar System planets at TRUE 109:1 proportion alongside the colossal Sun!
-    make_planet_mesh("HeroMercury", "mercury.jpg", MERCURY_R, MERCURY_POS, roughness=0.92)
-    make_planet_mesh("HeroVenus",   "venus.jpg",   VENUS_R,   VENUS_POS,   roughness=0.68)
-    make_planet_mesh("HeroMars",    "mars.jpg",    MARS_R,    MARS_POS,    roughness=0.88)
-    make_planet_mesh("HeroJupiter", "jupiter.jpg", JUPITER_R, JUPITER_POS, roughness=0.72)
-    sat = make_planet_mesh("HeroSaturn", "saturn.jpg", SATURN_R, SATURN_POS, roughness=0.74)
-    make_planet_mesh("HeroUranus",  "uranus.jpg",  URANUS_R,  URANUS_POS,  roughness=0.70)
-    make_planet_mesh("HeroNeptune", "neptune.jpg", NEPTUNE_R, NEPTUNE_POS, roughness=0.70)
+    # All 8 Solar System planets at TRUE 109:1 proportion — animated sliding INWARD from real astronomical spacing!
+    p_merc = make_planet_mesh("HeroMercury", "mercury.jpg", MERCURY_R, MERCURY_POS, roughness=0.92)
+    p_ven  = make_planet_mesh("HeroVenus",   "venus.jpg",   VENUS_R,   VENUS_POS,   roughness=0.68)
+    p_mars = make_planet_mesh("HeroMars",    "mars.jpg",    MARS_R,    MARS_POS,    roughness=0.88)
+    p_jup  = make_planet_mesh("HeroJupiter", "jupiter.jpg", JUPITER_R, JUPITER_POS, roughness=0.72)
+    p_sat  = make_planet_mesh("HeroSaturn",  "saturn.jpg",  SATURN_R,  SATURN_POS,  roughness=0.74)
+    p_ura  = make_planet_mesh("HeroUranus",  "uranus.jpg",  URANUS_R,  URANUS_POS,  roughness=0.70)
+    p_nep  = make_planet_mesh("HeroNeptune", "neptune.jpg", NEPTUNE_R, NEPTUNE_POS, roughness=0.70)
 
-    # Translucent Saturn Ring (unit circle scaled to 2.32*SATURN_R so Object coords span 0..1 cleanly!)
-    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type="NGON", location=SATURN_POS)
+    animate_planet_inward(p_merc, MERCURY_POS, 0.39)
+    animate_planet_inward(p_ven,  VENUS_POS,   0.72)
+    animate_planet_inward(p_mars, MARS_POS,    1.52)
+    animate_planet_inward(p_jup,  JUPITER_POS, 5.20)
+    animate_planet_inward(p_sat,  SATURN_POS,  9.54)
+    animate_planet_inward(p_ura,  URANUS_POS,  19.2)
+    animate_planet_inward(p_nep,  NEPTUNE_POS, 30.1)
+
+    # Translucent Saturn Ring (parented to HeroSaturn so it slides inward smoothly with Saturn!)
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type="NGON", location=(0.0, 0.0, 0.0))
     sring = bpy.context.active_object
     sring.name = "HeroSaturnRing"
+    sring.parent = p_sat
     sring.scale = (SATURN_R * 2.32, SATURN_R * 2.32, 1.0)
-    sring.rotation_euler = Euler((math.radians(68.0), math.radians(-14.0), 0.0), "XYZ")
+    sring.rotation_euler = Euler((math.radians(158.0), math.radians(-14.0), 0.0), "XYZ")
     mat_sr = bpy.data.materials.new("HeroSaturnRingMat")
     mat_sr.use_nodes = True
     nt = mat_sr.node_tree; nt.nodes.clear()
@@ -1307,6 +1335,7 @@ def build_earth_and_planets():
     eg_pitch.location = EARTH_POS
     eg_pitch.rotation_euler = Euler((0.5, 0.0, 0.0), "XYZ")   # exact earth.js pitch = 0.5 rad
     scene.collection.objects.link(eg_pitch)
+    animate_planet_inward(eg_pitch, EARTH_POS, 1.00)
 
     eg = bpy.data.objects.new("EarthGroup", None)
     eg.parent = eg_pitch
@@ -1428,10 +1457,11 @@ def build_earth_and_planets():
     atmo.data.materials.append(mat_a)
     key_visibility(atmo, 152, TOTAL_FRAMES)
 
-    # 4. Distant Moon positioned to drift past during Earth approach and clear frame 220
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.27, location=EARTH_POS + Vector((-EARTH_R * 4.5, EARTH_R * 1.4, EARTH_R * 3.2)))
+    # 4. Distant Moon parented to EarthPitch so it slides inward alongside Earth and drifts past before f220
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.27, location=(-EARTH_R * 4.5, EARTH_R * 1.4, EARTH_R * 3.2))
     moon = bpy.context.active_object
     moon.name = "HeroMoon"
+    moon.parent = eg_pitch
     for poly in moon.data.polygons:
         poly.use_smooth = True
     mat_m = bpy.data.materials.new("HeroMoonMat")
@@ -1476,13 +1506,17 @@ def build_camera():
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): Sun sweeps LEFT to a super-big curving slice showing ALL 8 planets at TRUE 109:1 scale
-        # alongside it (t=172), then dives STRAIGHT INTO EARTH (no detours to Mercury/Venus!) all the way to pixel-matched Earth!
-        (170, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
-        (178, (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z + 0.96), (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z), 40.0),
-        (190, (EARTH_POS.x + 0.04, EARTH_POS.y, EARTH_POS.z + 0.36), (EARTH_POS.x + 0.04, EARTH_POS.y, EARTH_POS.z), 37.5),
-        (202, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + 0.11), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 35.0),
-        (212, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 10.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.2),
+        # Act 5 (f161..220):
+        #  t=167: Giant curving Sun slice on left, empty pitch-black space on right (planets at real distance far off-screen!)
+        #  t=167..185: Hold beside Sun slice while user's scroll pulls all 8 true-size planets smoothly INWARD into lineup!
+        #  t=185..191: Brief steady hero beat with all 8 planets locked in place (Orbiting Planets pop-up!)
+        #  t=191..220: Unbroken dive straight into pixel-matched Earth!
+        (167, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
+        (185, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
+        (191, (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z + 0.96), (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z), 40.0),
+        (200, (EARTH_POS.x + 0.03, EARTH_POS.y, EARTH_POS.z + 0.34), (EARTH_POS.x + 0.03, EARTH_POS.y, EARTH_POS.z), 37.5),
+        (208, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + 0.10), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 35.0),
+        (214, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 10.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.2),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 
@@ -1611,26 +1645,30 @@ from bpy_extras.object_utils import world_to_camera_view
 
 track_data = {}
 planets_to_track = [
-    ("mercury", MERCURY_POS, MERCURY_R),
-    ("venus",   VENUS_POS,   VENUS_R),
-    ("earth",   EARTH_POS,   EARTH_R),
-    ("mars",    MARS_POS,    MARS_R),
-    ("jupiter", JUPITER_POS, JUPITER_R),
-    ("saturn",  SATURN_POS,  SATURN_R),
-    ("uranus",  URANUS_POS,  URANUS_R),
-    ("neptune", NEPTUNE_POS, NEPTUNE_R),
+    ("mercury", "HeroMercury", MERCURY_R),
+    ("venus",   "HeroVenus",   VENUS_R),
+    ("earth",   "EarthPitch",  EARTH_R),
+    ("mars",    "HeroMars",    MARS_R),
+    ("jupiter", "HeroJupiter", JUPITER_R),
+    ("saturn",  "HeroSaturn",  SATURN_R),
+    ("uranus",  "HeroUranus",  URANUS_R),
+    ("neptune", "HeroNeptune", NEPTUNE_R),
 ]
 
 for fi, sub, fname in jobs:
     scene.frame_set(fi, subframe=sub)
+    bpy.context.view_layer.update()
     if args.schedule in ("earth50", "earth90", "sun110") and fname.startswith("frame_"):
         fnum = int(fname.replace("frame_", "").replace(".png", ""))
         if fnum >= 160:
             entry = {}
             cam_obj = scene.camera
-            for pname, ppos, prad in planets_to_track:
+            for pname, obj_name, prad in planets_to_track:
+                pobj = bpy.data.objects.get(obj_name)
+                if not pobj:
+                    continue
+                ppos = pobj.matrix_world.translation.copy()
                 co = world_to_camera_view(scene, cam_obj, ppos)
-                # Also project a point offset by +Y = prad to get exact apparent pixel radius!
                 co_top = world_to_camera_view(scene, cam_obj, ppos + Vector((0.0, prad, 0.0)))
                 if co.z > 0.0 and -0.05 <= co.x <= 1.05 and -0.05 <= co.y <= 1.05:
                     px = round(co.x * 1920.0, 1)

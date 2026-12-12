@@ -11,7 +11,7 @@ const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direc
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 10;
+const COSMOS_VER = 11;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
@@ -58,9 +58,21 @@ const EPOCHS_BY_STORY = {
 
 const WORDS = {
   hint: { pt: 'Roda para viajar', en: 'Scroll to travel' },
-  scaleNote: {
-    pt: 'Tamanhos reais (Sol 109× a Terra) · Aproximámos as distâncias para caber no ecrã',
-    en: 'True sizes (Sun 109× Earth) · Distances brought closer to fit on screen',
+  scaleFar: {
+    pt: 'À distância real, os planetas ficam fora do ecrã · Roda para os aproximar',
+    en: 'At real distance, the planets are far off-screen · Scroll to bring them closer',
+  },
+  scalePull: pct => ({
+    pt: `Tamanhos reais (Sol 109× a Terra) · A aproximar planetas: ${pct}%`,
+    en: `True sizes (Sun 109× Earth) · Bringing planets closer: ${pct}%`,
+  }),
+  scaleReady: {
+    pt: 'Tamanhos reais (Sol 109× a Terra) · Distâncias: 1% — Roda para ir para a Terra',
+    en: 'True sizes (Sun 109× Earth) · Distances: 1% — Scroll to dive into Earth',
+  },
+  orbitPop: {
+    pt: 'Ver Planetas em Órbita',
+    en: 'Explore Orbiting Planets',
   },
 };
 
@@ -135,6 +147,7 @@ function makeGalaxy(ctx, opts) {
   const g2d = canvas.getContext('2d', { alpha: false });
   const epochEl = document.getElementById('epoch');
   const scaleNoteEl = document.getElementById('scaleNote');
+  const orbitPopEl = document.getElementById('orbitPop');
   const epNameEl = epochEl.querySelector('.ep-name');
   const epHintEl = epochEl.querySelector('.ep-hint');
   const epDotsWrap = epochEl.querySelector('.ep-dots');
@@ -170,9 +183,33 @@ function makeGalaxy(ctx, opts) {
     fly: null,
   };
 
+  function updateScaleNote(pos) {
+    if (!scaleNoteEl) return;
+    // t=167..185 maps to frames ~169..196 in earth90 (160 + (t - 160.8) / (59.2 / 89))
+    const inRange = pos >= 165 && pos <= 212 && (story === 'world' || pos < BRANCH);
+    scaleNoteEl.classList.toggle('on', inRange);
+    if (inRange) {
+      if (pos < 171) {
+        scaleNoteEl.textContent = T.t(WORDS.scaleFar);
+      } else if (pos < 196) {
+        const k = (pos - 171) / (196 - 171);
+        const pct = Math.max(1, Math.round(100 * Math.pow(1 - k, 1.8)));
+        scaleNoteEl.textContent = T.t(WORDS.scalePull(pct));
+      } else {
+        scaleNoteEl.textContent = T.t(WORDS.scaleReady);
+      }
+    }
+    if (orbitPopEl) {
+      // Pop up "Explore Orbiting Planets" right when all 8 planets lock into place (f194..214)!
+      const showPop = pos >= 194 && pos <= 214 && (story === 'world' || pos < BRANCH);
+      orbitPopEl.classList.toggle('on', showPop);
+    }
+  }
+
   function updateLabels() {
     epHintEl.textContent = T.t(WORDS.hint);
-    if (scaleNoteEl) scaleNoteEl.textContent = T.t(WORDS.scaleNote);
+    if (orbitPopEl) orbitPopEl.querySelector('span').textContent = T.t(WORDS.orbitPop);
+    updateScaleNote(S.pos);
     const ei = epochIndex(EPOCHS, S.pos);
     epNameEl.textContent = T.t(EPOCHS[ei].name);
     epDots.forEach((d, i) => d.classList.toggle('on', i === ei));
@@ -320,10 +357,7 @@ function makeGalaxy(ctx, opts) {
       S.tiltX += (tx - S.tiltX) * Math.min(1, dt * 3);
       S.tiltY += (ty - S.tiltY) * Math.min(1, dt * 3);
 
-      if (scaleNoteEl) {
-        const showNote = S.pos >= 164 && S.pos <= 206 && (story === 'world' || S.pos < BRANCH);
-        scaleNoteEl.classList.toggle('on', showNote);
-      }
+      updateScaleNote(S.pos);
 
       const ei = epochIndex(EPOCHS, S.pos);
       if (ei !== S.lastEpoch) {
@@ -361,6 +395,7 @@ function makeGalaxy(ctx, opts) {
       canvas.classList.remove('on');
       epochEl.classList.remove('on');
       scaleNoteEl?.classList.remove('on');
+      orbitPopEl?.classList.remove('on');
     },
   };
 

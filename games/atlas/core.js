@@ -246,6 +246,15 @@ if (solarToggle) {
     else go('solar', { from: 1 });
   });
 }
+const orbitPop = document.getElementById('orbitPop');
+if (orbitPop) {
+  orbitPop.addEventListener('choose', () => {
+    if (ctx.gliding) return;
+    T.beep(988, 100);
+    setPlaying(false);
+    go('solar', { from: 1 });
+  });
+}
 const playToggle = document.getElementById('playToggle');
 if (playToggle) {
   playToggle.addEventListener('choose', () => {
