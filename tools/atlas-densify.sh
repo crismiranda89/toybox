@@ -19,6 +19,8 @@ mkdir -p "$OUT"
 busy() {
   now=$(date +%s)
   p1=$(python3 -c "import json;print(json.load(open('$CLAUDE/.claude/priority.json'))['p1'])")
+  # work on the priority-1 project itself is never paused (Atlas previews / game-studio)
+  case "$p1" in atlas-previews|game-studio) return 1 ;; esac
   c=$(git -C "$CLAUDE/$p1" log -1 --format=%ct 2>/dev/null || echo 0)
   [ $((now - c)) -lt 2700 ] && { echo "priority 1 ($p1) committed $(( (now - c) / 60 )) min ago"; return 0; }
   r=$(find "$CLAUDE/studio-m5/ComfyUI/output" -type f -mmin -45 2>/dev/null | head -1)
@@ -29,7 +31,7 @@ if [ "${FORCE:-0}" != 1 ] && why=$(busy); then echo "paused: $why. Try later or 
 
 render() {  # $1 = level
   if [ "$MODE" = full ]; then W=1920 H=1080 SMP=24; else W=854 H=480 SMP=8; fi
-  "$BLENDER" -b -P "$HERE/render-atlas-cosmos.py" -- --dense "$A:$B:$1" --out "$OUT" --width $W --height $H --samples $SMP \
+  "$BLENDER" -b -P "$HERE/render-atlas-cosmos.py" -- --mode full --dense "$A:$B:$1" --out "$OUT" --width $W --height $H --samples $SMP \
     2>&1 | grep -E "Rendering|Done|Error|Traceback" || true
 }
 
