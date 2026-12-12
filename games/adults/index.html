@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>18+ · Toybox</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<style>
+/* 18+ door (#1185): the code 18, then Jarvis's TV module (/tv, #1186), whose apps the owner picks on the phone. Inter (OFL). */
+@font-face { font-family: "Inter TV"; src: url("Inter.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #000; --card: #12131a; --card2: #1a1c26; --line: #ffffff14; --txt: #f2f3f7; --dim: #9aa0b4;
+  --gold: #e8c47a; --gold2: #b8873d; --accent: #7aa2ff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--txt); font-family: "Inter TV", "Inter", system-ui, sans-serif; }
+body { min-height: 1080px; width: 1920px; overflow-x: hidden;
+  background: radial-gradient(1200px 600px at 85% -10%, #2a1f4a55, transparent 70%),
+              radial-gradient(900px 500px at -5% 110%, #3a2a1255, transparent 70%), #000; }
+.tb-bar { position: fixed; top: 0; left: 0; right: 0; height: 150px; padding: 24px 48px; display: flex; align-items: center;
+  justify-content: space-between; z-index: 5; background: linear-gradient(#000 60%, #0000); }
+.brand { display: flex; align-items: center; gap: 26px; position: absolute; left: 50%; transform: translateX(-50%); }
+.badge { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  background: radial-gradient(circle at 35% 30%, #2b2416, #0c0a06); box-shadow: 0 0 0 3px var(--gold2), 0 0 0 7px #000, 0 0 0 9px #e8c47a55; }
+.badge b { font-weight: 800; font-size: 34px; letter-spacing: -1px; color: var(--gold); }
+.brand h1 { margin: 0; font-weight: 300; font-size: 52px; letter-spacing: .5px; }
+.brand h1 em { font-style: normal; font-weight: 700; background: linear-gradient(90deg, var(--gold), #f6e2b3); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 72px; font-size: 20px; color: var(--dim);
+  background: linear-gradient(#0000, #000 50%); display: flex; justify-content: space-between; }
+/* the 18+ gate: real click or the remote's number keys only (no hover-choose), so little hands do not get in */
+#gate { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }
+#gate .badge { width: 170px; height: 170px; } #gate .badge b { font-size: 64px; }
+#gate h2 { margin: 0; font-size: 54px; font-weight: 300; } #gate p { margin: 0; font-size: 28px; color: var(--dim); }
+.dots { display: flex; gap: 22px; } .dots u { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold2); }
+.dots u.on { background: var(--gold); }
+.pad { display: grid; grid-template-columns: repeat(5, 120px); gap: 18px; }
+.pad button { height: 104px; border-radius: 24px; border: 1px solid var(--line); background: var(--card2); color: var(--txt);
+  font: 600 44px "Inter TV", system-ui, sans-serif; cursor: pointer; }
+.pad button:hover, .pad button:focus-visible { border-color: var(--gold); outline: none; }
+#gate.no { animation: no .4s; } @keyframes no { 25% { transform: translateX(-18px); } 75% { transform: translateX(18px); } }
+</style>
+</head>
+<body class="locked">
+<header class="tb-bar">
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="brand"><div class="badge"><b>18+</b></div><h1 id="title"></h1></div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+
+<div id="gate">
+  <div class="badge"><b>18+</b></div>
+  <h2 id="gateT"></h2><p id="gateP"></p>
+  <div class="dots"><u></u><u></u></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<div class="foot"><span id="where"></span><span id="hint"></span></div>
+
+<script src="../../shared/remote.js"></script>
+<script>
+(function () {
+  const T = window.Toybox, $ = id => document.getElementById(id);
+  // Jarvis on the home network; ?jarvis=<origin> changes it (kept on this TV)
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+                  sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+                  sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
+  const q = new URLSearchParams(location.search).get('jarvis');
+  // only home-network addresses (192.168.x, 10.x, 127.0.0.1, localhost, *.local): a link cannot send the TV elsewhere
+  const LAN = /^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|127\.0\.0\.1|localhost|[\w-]+\.local)(:\d{1,5})?$/;
+  if (q && LAN.test(q)) store.set('adults.jarvis', q);
+  const saved = store.get('adults.jarvis');
+  const JARVIS = saved && LAN.test(saved) ? saved : 'https://192.168.68.200:8444';
+  function render() {
+    $('title').innerHTML = T.t({ pt: 'Jarvis <em>TV</em>', en: 'Jarvis <em>TV</em>' });
+    $('where').textContent = T.t({ pt: 'Abre a TV do Jarvis · ', en: 'Opens Jarvis TV · ' }) + JARVIS.replace(/^https?:\/\//, '') + '/tv';
+    $('hint').textContent = T.t({ pt: 'Voltar sai', en: 'Back leaves' });
+    $('gateT').textContent = T.t({ pt: 'Só para adultos', en: 'Adults only' });
+    $('gateP').textContent = T.t({ pt: 'Escreve 1 8 com os números do comando', en: 'Type 1 8 with the remote number keys' });
+  }
+
+  // ---- the gate: code 18, by the remote's number keys or a real click on the pad (never by hovering) ----
+  const CODE = '18', KEEP_MS = 30 * 60 * 1000;
+  let typed = '';
+  const dots = [...document.querySelectorAll('.dots u')];
+  $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('');
+  $('pad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) digit(b.dataset.n); });
+  function unlocked() { return Date.now() - Number(store.sget('adults.ok') || 0) < KEEP_MS; }
+  function open() { store.sset('adults.ok', String(Date.now())); location.href = JARVIS + '/tv'; }   // the apps live in Jarvis's TV module (#1186)
+  function digit(d) {
+    if (!$('gate')) return;
+    typed += d; dots.forEach((u, i) => u.classList.toggle('on', i < typed.length));
+    if (typed.length < CODE.length) return;
+    if (typed === CODE) { T.beep && T.beep(880, 120, 'sine', 0.08); open(); return; }
+    typed = ''; dots.forEach(u => u.classList.remove('on'));
+    const g = $('gate'); g.classList.remove('no'); void g.offsetWidth; g.classList.add('no');
+  }
+  addEventListener('keydown', e => {
+    if (!$('gate')) return;
+    const k = e.key >= '0' && e.key <= '9' ? e.key : (e.keyCode >= 48 && e.keyCode <= 57 ? String(e.keyCode - 48) : null);
+    if (k !== null) { digit(k); e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  const goHome = () => { location.href = '../../index.html'; };
+  $('home').addEventListener('choose', goHome);
+  document.addEventListener('back', goHome);
+  document.addEventListener('langchange', render);
+  render();
+  if (unlocked()) open();   // unlocked in the last 30 min: straight through
+})();
+</script>
+</body>
+</html>
