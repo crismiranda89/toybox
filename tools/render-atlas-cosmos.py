@@ -29,6 +29,9 @@ parser.add_argument("--start", type=int, default=1)
 parser.add_argument("--end", type=int, default=220)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
 parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50", "earth90", "sun110"], default="", help="Non-linear dense schedule (sun110 renders unbroken f140..f249 from Milky Way exit -> Sun -> All 8 Planets -> Earth)")
+parser.add_argument("--dense", default="", help="#1215 doubling: 'A:B:L' renders ONLY the new in-between frames of level L "
+                    "(1 = halves _08, 2 = quarters _04/_12, 3 = eighths, 4 = sixteenths) between live WebP frames fA..fB, "
+                    "at the Blender times the live frames were rendered at (frame_A_08.png ...). Existing frames are never re-rendered.")
 args = parser.parse_args(argv)
 
 os.makedirs(args.out, exist_ok=True)
@@ -1613,6 +1616,31 @@ elif args.schedule == "smooth160":
             fi = int(math.floor(t))
             jobs.append((fi, t - fi, f"frame_{idx:03d}.png"))
             idx += 1
+elif args.dense:
+    # Blender time of each live WebP frame: f000..f139 = smooth160 (rendered at edbea5d, an older scene: midpoints there may
+    # not match the look), f140..f249 = sun110 (rendered with this script at 3e98bb1).
+    def webp_t(i):
+        if i >= 160:
+            return 160.8 + 59.2 * (i - 160) / 89.0
+        if i >= 140:
+            return 137.0 + 23.0 * (i - 140) / 19.0
+        base = 0
+        for n, t0, t1 in [(55, 1.0, 28.0), (30, 28.5, 59.0), (20, 60.0, 81.0), (35, 82.0, 136.0)]:
+            if i < base + n:
+                return t0 + (t1 - t0) * ((i - base) / max(1, n - 1))
+            base += n
+        raise ValueError(i)
+    a, b, level = (int(x) for x in args.dense.split(":"))
+    step = 16 >> level
+    subs = list(range(step, 16, 2 * step))          # only the new ones of this level, e.g. L2 -> [4, 12]
+    if level == 0:                                  # level 0 = the live frames' own times (only for low-res previews)
+        subs, b = [0], b + 1
+    jobs = []
+    for i in range(a, b):
+        for k in subs:
+            t = webp_t(i) + (webp_t(i + 1) - webp_t(i)) * k / 16.0
+            fi = int(math.floor(t))
+            jobs.append((fi, t - fi, f"frame_{i:03d}_{k:02d}.png"))
 elif args.count > 0:
     jobs = []
     for i in range(args.count):
