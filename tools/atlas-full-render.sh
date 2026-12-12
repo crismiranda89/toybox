@@ -2,7 +2,7 @@
 # #1215 Full version of the cosmos journey (Mac, or Mac -> TV over HDMI): f000..f249 at up to 8x density, rendered level by
 # level (1 = 2x, 2 = 4x, 3 = 8x) into games/atlas/assets/cosmos-full/ (local only, git-ignored; the live assets/cosmos/
 # used by the TV and GitHub Pages is never touched). Today's scene for every frame: f000..f139 and the camera-fixed
-# f150..f158 are re-rendered, the other live frames are copied. Resumable: PNGs already made are skipped.
+# f150..f167 are re-rendered (roll fix + no Sun dive), the other live frames are copied. Resumable: PNGs already made are skipped.
 #   tools/atlas-full-render.sh [MAXLEVEL=3]
 # Pauses (exit 3) when the priority-1 project is another one and it or ComfyUI was active in the last 45 min.
 set -eu
@@ -38,9 +38,9 @@ render() {  # A B LEVEL
 
 # level 0: live frames whose look did not change are copied; the rest re-rendered with today's scene
 [ -e "$FULL/planet_tracks.json" ] || cp "$LIVE/planet_tracks.json" "$FULL/planet_tracks.json"
-for i in $(seq 140 149) $(seq 159 249); do n=$(printf f%03d "$i"); [ -e "$FULL/$n.webp" ] || cp "$LIVE/$n.webp" "$FULL/$n.webp"; done
+for i in $(seq 140 149) $(seq 168 249); do n=$(printf f%03d "$i"); [ -e "$FULL/$n.webp" ] || cp "$LIVE/$n.webp" "$FULL/$n.webp"; done
 for pass in 1 2 3; do
-  render 150 158 0
+  render 150 167 0
   a=0; while [ $a -le 139 ]; do b=$((a + 24)); [ $b -gt 139 ] && b=139; render $a $b 0; a=$((b + 1)); done
 done
 L=1
