@@ -953,10 +953,12 @@ def build_milky_way_stars():
 
 
 def build_hero_sun():
-    """Blazing HDR NASA-SDO Sun: Voronoi granulation + limb darkening (7200K -> 3200K) + volumetric corona!"""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.42, location=SUN_POS)
+    """Blazing HDR NASA-SDO Sun: Voronoi granulation + limb darkening + crisp golden-yellow photosphere!"""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=192, ring_count=96, radius=0.42, location=SUN_POS)
     sun = bpy.context.active_object
     sun.name = "HeroSun"
+    for p in sun.data.polygons:
+        p.use_smooth = True
 
     mat = bpy.data.materials.new("HeroSunMat")
     mat.use_nodes = True
@@ -1011,18 +1013,19 @@ def build_hero_sun():
     nt.links.new(tex_mix.outputs["Value"], gran_b.inputs["Value"])
     nt.links.new(gran_b.outputs["Result"], t_fac.inputs[1])
 
+    # Crisp golden-yellow photosphere matching real NASA/SDO white-light Sun (rich golden granulation + dark sunspots!)
     temp_map = add_node(nt, "ShaderNodeMapRange", (-100, 100))
     temp_map.inputs["From Min"].default_value = 0.08; temp_map.inputs["From Max"].default_value = 0.95
-    temp_map.inputs["To Min"].default_value = 2000.0; temp_map.inputs["To Max"].default_value = 6300.0
+    temp_map.inputs["To Min"].default_value = 3000.0; temp_map.inputs["To Max"].default_value = 4900.0
     nt.links.new(t_fac.outputs["Value"], temp_map.inputs["Value"])
 
     bb = add_node(nt, "ShaderNodeBlackbody", (120, 120))
     nt.links.new(temp_map.outputs["Result"], bb.inputs["Temperature"])
 
-    # Photosphere emission 0.55..6.2: searing white-gold center + rich orange-red textured limb under AgX!
+    # Calibrated emission (0.65..3.1) so AgX preserves crisp golden-yellow granulation & sunspots
     em_str = add_node(nt, "ShaderNodeMapRange", (120, -100))
     em_str.inputs["From Min"].default_value = 0.08; em_str.inputs["From Max"].default_value = 0.95
-    em_str.inputs["To Min"].default_value = 0.55; em_str.inputs["To Max"].default_value = 6.2
+    em_str.inputs["To Min"].default_value = 0.65; em_str.inputs["To Max"].default_value = 3.1
     nt.links.new(t_fac.outputs["Value"], em_str.inputs["Value"])
 
     em = add_node(nt, "ShaderNodeEmission", (340, 60))
@@ -1073,28 +1076,29 @@ def build_hero_sun():
     out_c = add_node(nt, "ShaderNodeOutputMaterial", (560, 40))
     nt.links.new(em_c.outputs["Emission"], out_c.inputs["Volume"])
     cor.data.materials.append(mat_c)
-    key_visibility(cor, 130, 182)
-    for f, sc in [(130, 1.0), (160, 1.0), (170, 0.52), (182, 0.35)]:
+    # Fade out the wide interstellar bloom sphere once we arrive at the crisp photosphere (f161) so there is zero thick orange wall!
+    key_visibility(cor, 130, 160)
+    for f, sc in [(130, 1.0), (156, 0.55), (160, 0.28)]:
         cor.scale = (sc, sc, sc); cor.keyframe_insert("scale", frame=f)
     make_smooth_fcurves(cor)
     return sun, cor
 
 
 # ---------------------------------------------------------------------------
-# 4b. ACT 5 — SUN RIGHT-LIMB FLARES -> REAL-DIMENSION MERCURY -> VENUS -> EARTH
-#     Camera zooms past the far-right limb of the colossal Sun (Sun sweeps LEFT
-#     out of frame revealing glowing solar flares against deepening #000 space),
-#     then glides past real-proportion Mercury (0.38x Earth) and Venus (0.95x)
-#     straight up to pixel-matched Earth (earth.js 35 deg vFOV, dist=4.2*R)!
+# 4b. ACT 5 — TRUE 109:1 SCALE: SUN RIGHT-LIMB FLARES -> MERCURY -> VENUS -> EARTH
+#     Sun radius = 0.42, Earth radius = 0.42 / 109 = 0.003853 (true real-world ratio!).
+#     As you scroll past the Sun's far-right limb, the colossal Sun sweeps LEFT while
+#     delicate solar flares lick into pure #000 space and tiny true-scale Mercury, Venus,
+#     and Earth appear beside it before zooming smoothly into pixel-matched Earth!
 # ---------------------------------------------------------------------------
-EARTH_R = 0.052
-MERCURY_R = EARTH_R * 0.38   # true relative diameter!
-VENUS_R = EARTH_R * 0.95     # true relative diameter!
-# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y) so the Sun sweeps cleanly LEFT
-# and Mercury -> Venus -> Earth glide dead-center with zero vertical clipping!
-MERCURY_POS = SUN_POS + Vector((1.75, 0.0, 0.40))
-VENUS_POS   = SUN_POS + Vector((2.75, 0.0, 0.20))
-EARTH_POS   = SUN_POS + Vector((3.80, 0.0, 0.0))
+SUN_R = 0.42
+EARTH_R = SUN_R / 109.0         # 0.003853 — TRUE 1:109 Sun-to-Earth diameter ratio!
+MERCURY_R = EARTH_R * 0.383     # 0.001476 — true Mercury diameter
+VENUS_R = EARTH_R * 0.949       # 0.003657 — true Venus diameter
+# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y)
+MERCURY_POS = SUN_POS + Vector((0.56, 0.0, 0.0))
+VENUS_POS   = SUN_POS + Vector((0.72, 0.0, 0.0))
+EARTH_POS   = SUN_POS + Vector((0.90, 0.0, 0.0))
 
 
 def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
@@ -1110,8 +1114,8 @@ def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
 
 
 def build_solar_flares():
-    """Organic volumetric coronal flare plumes erupting off the Sun's right (+X) limb (zero solid torus tubes!)."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, radius=0.72, location=SUN_POS)
+    """Delicate, wispy volumetric coronal prominences hugging the Sun's right (+X) limb (radius 0.50 around 0.42 photosphere)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.50, location=SUN_POS)
     fl = bpy.context.active_object
     fl.name = "SolarFlaresVolume"
 
@@ -1128,14 +1132,14 @@ def build_solar_flares():
     vn = add_node(nt, "ShaderNodeVectorMath", (-1080, -220)); vn.operation = "NORMALIZE"
     nt.links.new(tc.outputs["Object"], vn.inputs[0])
 
-    # Radial band just outside the photosphere (r = 0.44..0.95 in unit sphere -> 0.40..0.87 world)
+    # Delicate radial shell fading completely to 0.0 by r=0.90 (well inside 0.50 sphere -> ZERO outer boundary edge!)
     r_band = add_node(nt, "ShaderNodeValToRGB", (-800, 40))
     cr = r_band.color_ramp
     cr.interpolation = "B_SPLINE"
-    cr.elements[0].position = 0.42; cr.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    e1 = cr.elements.new(0.50); e1.color = (1.0, 1.0, 1.0, 1.0)
-    e2 = cr.elements.new(0.72); e2.color = (0.35, 0.35, 0.35, 1.0)
-    cr.elements[-1].position = 0.94; cr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
+    cr.elements[0].position = 0.83; cr.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    e1 = cr.elements.new(0.855); e1.color = (1.0, 1.0, 1.0, 1.0)
+    e2 = cr.elements.new(0.885); e2.color = (0.18, 0.18, 0.18, 1.0)
+    cr.elements[-1].position = 0.915; cr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
     nt.links.new(vlen.outputs["Value"], r_band.inputs["Fac"])
 
     # Emphasize flares along the +X (right) limb facing the camera flyby
@@ -1351,7 +1355,7 @@ def build_earth_and_planets():
     key_visibility(atmo, 152, TOTAL_FRAMES)
 
     # 4. Distant Moon positioned to drift past during Earth approach and clear frame 220
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.27, location=EARTH_POS + Vector((-0.24, 0.08, 0.18)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.27, location=EARTH_POS + Vector((-EARTH_R * 4.5, EARTH_R * 1.4, EARTH_R * 3.2)))
     moon = bpy.context.active_object
     moon.name = "HeroMoon"
     for poly in moon.data.polygons:
@@ -1374,7 +1378,7 @@ def build_earth_and_planets():
 def build_camera():
     cam_data = bpy.data.cameras.new("CosmosCam")
     cam_data.lens = 34.0
-    cam_data.clip_start = 0.005
+    cam_data.clip_start = 0.0004
     cam_data.clip_end = 1200.0
     cam = bpy.data.objects.new("CosmosCam", cam_data)
     scene.collection.objects.link(cam)
@@ -1397,14 +1401,16 @@ def build_camera():
         (114, (-6.0, 38.0,  70.0), (0.0, 0.0,   0.0), 34.0),   # Unclipped majestic 3/4 view!
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
-        (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): Pan strictly sideways along +X with dx=0 so camera NEVER rolls — Sun stays cleanly on the LEFT
-        # and sweeps LEFT out of frame revealing volumetric solar flares against pure #000 space, then Mercury -> Venus -> Earth!
-        (166, (SUN_POS.x + 0.56, SUN_POS.y, SUN_POS.z + 1.38), (SUN_POS.x + 0.56, SUN_POS.y, SUN_POS.z), 42.0),
-        (171, (SUN_POS.x + 1.05, SUN_POS.y, SUN_POS.z + 0.95), (SUN_POS.x + 1.05, SUN_POS.y, SUN_POS.z), 40.0),
-        (180, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.2), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
-        (194, (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z + VENUS_R * 4.6), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
-        (208, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + 0.44), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
+        (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
+        # Act 5 (f161..220): TRUE 109:1 scale! Zoom onto the far-right limb of the colossal Sun (Sun sweeps LEFT with delicate
+        # solar flares against #000 space, tiny real-scale Mercury visible right beside the giant Sun!), then zoom cleanly
+        # into Mercury -> Venus -> pixel-matched Earth!
+        (166, (SUN_POS.x + 0.44, SUN_POS.y, SUN_POS.z + 0.34), (SUN_POS.x + 0.44, SUN_POS.y, SUN_POS.z), 40.0),
+        (171, (MERCURY_POS.x - 0.02, MERCURY_POS.y, MERCURY_POS.z + 0.08), (MERCURY_POS.x - 0.02, MERCURY_POS.y, MERCURY_POS.z), 39.0),
+        (178, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.6), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
+        (186, (VENUS_POS.x - 0.04, VENUS_POS.y, VENUS_POS.z + 0.07), (VENUS_POS.x - 0.04, VENUS_POS.y, VENUS_POS.z), 37.0),
+        (194, (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z + VENUS_R * 4.8), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
+        (206, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 12.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 
