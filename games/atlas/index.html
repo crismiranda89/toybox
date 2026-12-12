@@ -292,7 +292,18 @@
 <div id="credits" data-t="credits"></div>
 <div id="probe"></div>
 
+<script>/* the game is a 1920x1080 screen (the TV): in any other window size, scale it to fit (letterboxed). On the TV k = 1 and nothing changes */
+(function () {
+  function fit() {
+    var k = Math.min(innerWidth / 1920, innerHeight / 1080), b = document.body;
+    if (Math.abs(k - 1) < 0.01) { b.style.transform = ''; window.atlasFit = { k: 1, x: 0, y: 0 }; return; }
+    var x = (innerWidth - 1920 * k) / 2, y = (innerHeight - 1080 * k) / 2;
+    b.style.transformOrigin = '0 0'; b.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
+    window.atlasFit = { k: k, x: x, y: y };
+  }
+  fit(); addEventListener('resize', fit);
+})();</script>
 <script src="../../shared/remote.js"></script>
-<script type="module" src="main.js?v=15"></script>
+<script type="module" src="main.js?v=16"></script>
 </body>
 </html>

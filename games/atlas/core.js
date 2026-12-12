@@ -318,7 +318,8 @@ addEventListener('wheel', e => {
 }, { passive: false });
 
 // ---------- pointer + drag (shared; levels read ctx.pointer) ----------
-addEventListener('pointermove', e => { ctx.pointer.x = e.clientX; ctx.pointer.y = e.clientY; ctx.lastInput = performance.now(); ctx.level?.pointermove?.(e); }, { passive: true });
+addEventListener('pointermove', e => { const f = window.atlasFit || { k: 1, x: 0, y: 0 }; ctx.pointer.x = (e.clientX - f.x) / f.k; ctx.pointer.y = (e.clientY - f.y) / f.k;   // in the 1920x1080 frame
+  ctx.lastInput = performance.now(); ctx.level?.pointermove?.(e); }, { passive: true });
 addEventListener('pointerdown', e => { if (e.target.closest('.card, .tb-bar')) return; ctx.pointer.down = true; ctx.level?.pointerdown?.(e); });
 addEventListener('pointerup', e => { ctx.pointer.down = false; ctx.level?.pointerup?.(e); });
 addEventListener('keydown', e => { ctx.lastInput = performance.now(); ctx.level?.key?.(e); });
