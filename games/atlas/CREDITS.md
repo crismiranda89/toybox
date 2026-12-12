@@ -28,3 +28,9 @@ adapt, and share these textures for any purpose". The Atlas page shows a small c
 "Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth".
 
 Drawn by code or by hand (ours): galaxy and stars, glow sprites, flags (SVG), landmark drawings (SVG, `landmarks.js`, simple drawings made by us for Atlas; no photos).
+
+Dinosaur story frames (`assets/dino-hit/`, `assets/dino-miss/`, `assets/dino-drift/` and their `-720/` TV copies, #1215):
+rendered by us in Blender from our own scenes. The ancient continents come from Scotese, C.R. & Wright, N. (2018),
+PALEOMAP Paleodigital Elevation Models (PaleoDEMS) for the Phanerozoic, Zenodo, https://doi.org/10.5281/zenodo.5460860
+(CC BY 4.0); colours, smoothing and noise are ours. Today's Earth: NASA Blue Marble, Solar System Scope (as above).
+The credits line on the page names PALEOMAP too. Hits / Misses button pictures (`assets/dino-ui/`): rendered by us.

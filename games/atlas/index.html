@@ -66,6 +66,30 @@
   .tb-bar .tb-home .tb-label, .tb-bar .tb-mode .tb-label { font-size: 22px; font-weight: 800; text-shadow: none; letter-spacing: .02em; white-space: nowrap; }
   .tb-bar .tb-home.tb-hover, .tb-bar .tb-mode.tb-hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.30); color: rgba(236, 240, 248, 0.95); transform: translateY(-4px); }
   body[data-level="solar"] #solarToggle .lbl-solar, body:not([data-level="solar"]) #solarToggle .lbl-cosmos { display: none; }
+  body[data-quality="tv"] #qualityToggle .lbl-full, body:not([data-quality="tv"]) #qualityToggle .lbl-tv { display: none; }
+  #timePill { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); z-index: 6; height: 60px; padding: 0 30px;
+    display: flex; align-items: center; border-radius: 30px; background: rgba(8, 10, 16, 0.58); border: 1.5px solid rgba(255, 255, 255, 0.16);
+    font-size: 28px; font-weight: 800; letter-spacing: .02em; color: rgba(226, 232, 244, 0.94); white-space: nowrap; font-variant-numeric: tabular-nums;
+    pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+  #storyCap { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 6; height: 64px; padding: 0 30px;
+    display: flex; align-items: center; border-radius: 32px; background: rgba(8, 10, 16, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.16);
+    font-size: 26px; font-weight: 800; color: rgba(236, 242, 252, 0.94); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+  body[data-level="galaxy"] #timePill.on, body[data-level="galaxy"] #storyCap.on { opacity: 1; }
+  #dinoChoice { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px;
+    pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+  body[data-level="galaxy"] #dinoChoice.on { opacity: 1; pointer-events: auto; }
+  #dinoChoice h2 { margin: 0; font-size: 56px; font-weight: 800; color: rgba(240, 244, 252, 0.96); text-shadow: 0 2px 18px rgba(0, 0, 0, .7); }
+  #dinoChoice .row { display: flex; gap: 120px; }
+  .dchoice { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 26px 22px; border-radius: 40px;
+    background: rgba(8, 10, 16, 0.42); border: 2px solid rgba(255, 255, 255, 0.16); color: #fff; transition: transform .2s, background .2s, border-color .2s; }
+  .dchoice img { width: 250px; height: 250px; border-radius: 50%; }
+  .dchoice b { font-size: 40px; font-weight: 800; }
+  .dchoice span { font-size: 24px; font-weight: 700; opacity: .8; }
+  .dchoice.tb-hover { transform: translateY(-6px) scale(1.04); background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 225, 140, 0.7); }
+  #chapterCard { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%) scale(.96); z-index: 7; padding: 28px 64px; border-radius: 48px;
+    background: rgba(8, 10, 16, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.18); color: rgba(236, 242, 252, 0.96);
+    font-size: 64px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .3s ease, transform .3s ease; }
+  #chapterCard.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   body[data-story="dino"] #storyToggle .lbl-dino, body:not([data-story="dino"]) #storyToggle .lbl-world { display: none; }
   body[data-playing="1"] #playToggle .lbl-play, body[data-playing="1"] #playToggle .ico-play,
   body:not([data-playing="1"]) #playToggle .lbl-pause, body:not([data-playing="1"]) #playToggle .ico-pause { display: none; }
@@ -200,6 +224,11 @@
     </div>
   </div>
   <div class="tb-right">
+    <div class="tb-mode" id="qualityToggle" data-dwell="1200" aria-label="Quality">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 40h14M24 33v7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="tb-label lbl-tv" data-tb-pt="Versão TV" data-tb-en="TV version"></span>
+      <span class="tb-label lbl-full" data-tb-pt="Versão completa" data-tb-en="Full version"></span>
+    </div>
     <div class="tb-mode" id="playToggle" data-dwell="1000" aria-label="Autoplay">
       <svg class="ico-play" viewBox="0 0 48 48" aria-hidden="true"><polygon points="16,10 38,24 16,38" fill="currentColor"/></svg>
       <svg class="ico-pause" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="10" width="8" height="28" rx="2" fill="currentColor"/><rect x="27" y="10" width="8" height="28" rx="2" fill="currentColor"/></svg>
@@ -225,12 +254,22 @@
   </div>
 </div>
 
+<div id="chapterCard"></div>
+<div id="timePill"></div>
+<div id="storyCap"></div>
+<div id="dinoChoice">
+  <h2 data-t="whatIf"></h2>
+  <div class="row">
+    <div class="dchoice" id="dinoHit" data-dwell="1300" aria-label="Hits"><img src="assets/dino-ui/icon-hit.png" alt=""><b data-t="hits"></b><span data-t="hitsSub"></span></div>
+    <div class="dchoice" id="dinoMiss" data-dwell="1300" aria-label="Misses"><img src="assets/dino-ui/icon-miss.png" alt=""><b data-t="misses"></b><span data-t="missesSub"></span></div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="veil"></div>
 <div id="credits" data-t="credits"></div>
 <div id="probe"></div>
 
 <script src="../../shared/remote.js"></script>
-<script type="module" src="main.js?v=12"></script>
+<script type="module" src="main.js?v=13"></script>
 </body>
 </html>

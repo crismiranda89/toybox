@@ -133,7 +133,10 @@ document.addEventListener('langchange', () => { Card.render(); words(); });
 // little words on the page (data-t keys)
 export const WORDS = {
   close: { pt: 'Fechar', en: 'Close' }, again: { pt: 'Ouvir', en: 'Listen' },
-  credits: { pt: 'Texturas: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth', en: 'Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth' },
+  whatIf: { pt: 'E se o asteroide...', en: 'What if the asteroid...' },
+  hits: { pt: 'Acerta', en: 'Hits' }, hitsSub: { pt: 'O último dia dos dinossauros', en: "The dinosaurs' last day" },
+  misses: { pt: 'Falha', en: 'Misses' }, missesSub: { pt: 'Os raptores continuam', en: 'The raptors live on' },
+  credits: { pt: 'Texturas: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Mapas antigos: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)', en: 'Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Ancient maps: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)' },
   nogl: { pt: 'Este ecrã não consegue mostrar 3D: aqui fica a versão simples.', en: 'This screen cannot show 3D: here is the simple version.' },
 };
 export function words() { document.querySelectorAll('[data-t]').forEach(el => { const w = WORDS[el.dataset.t]; if (w) el.textContent = T.t(w); }); }
@@ -225,9 +228,14 @@ export function out(toHub = false) {   // one level out; at the top only Back/Ho
   if (toHub) home();
   return false;
 }
+// the drift (dino story, Hits) ends at 48 N 10 E, 1.95 globe radii away with a 40 mm lens (28.4 deg tall): the same globe
+// size with earth.js's 35 deg view is 1.76 radii (fitted on 70 places: 1 px rms)
+const DRIFT_END_VIEW = { lon: 10, lat: 48, dist: 1.76, zi: 6 };
 export function deeper(opts) {
   if (ctx.name === 'solar') return go('earth', { ...opts });
-  if (ctx.name === 'galaxy' && ctx.story === 'dino' && LEVELS.dino) return go('dino', { ...opts, seamless: true });
+  if (ctx.name === 'galaxy' && ctx.story === 'dino' && ctx.dinoBranch === 'hit') return go('earth', { ...opts, seamless: true, view: DRIFT_END_VIEW });
+  // dino story: Misses ends with the dinosaurs living on (dino.js); Hits ends at today's Earth, like the world story
+  if (ctx.name === 'galaxy' && ctx.story === 'dino' && ctx.dinoBranch === 'miss' && LEVELS.dino) return go('dino', { ...opts, seamless: true });
   const i = ORDER.indexOf(ctx.name);
   for (let j = i + 1; j < ORDER.length; j++) if (LEVELS[ORDER[j]] && ORDER[j] !== 'country') {
     return go(ORDER[j], { ...opts, seamless: ctx.name === 'galaxy' && ORDER[j] === 'earth' });
@@ -276,8 +284,9 @@ if (storyToggle) {
     T.beep(740, 90);
     const next = ctx.story === 'dino' ? 'world' : 'dino';
     setStory(next);
-    // Jump right to the Venus -> Comet/Earth branch point (frame 195) so the kid immediately sees the chosen storyline!
-    go('galaxy', { frame: 195 });
+    ctx.dinoBranch = null;
+    // jump close to where the storylines part (Earth, f249) so the kid sees the chosen story right away
+    go('galaxy', { frame: next === 'dino' ? 246 : 230 });
   });
 }
 document.addEventListener('back', () => { if (Card.open) { Card.hide(); return; } if (!ctx.gliding) out(true); });

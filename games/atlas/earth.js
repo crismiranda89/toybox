@@ -63,6 +63,9 @@ function makeEarth(ctx, opts) {
     dist: opts.seamless ? DIST[START] : (opts.from === -1 ? 1.6 : opts.from === 1 ? 12 : DIST[START]),
     drag: null, glow: { pt: 0, es: 0 }, lit: { pt: 0, es: 0 }, mode: 'globe', fly: null, country: null,
   };
+  // #1215 opts.view {lon, lat, dist, zi}: open on the exact view the last rendered frame showed (the dino story's drift ends
+  // close on Europe), so the dissolve has no jump; the globe then settles on the zoom step zi
+  if (opts.view) { S.yaw = yawFor(opts.view.lon); S.pitch = opts.view.lat * Math.PI / 180; S.dist = S.rest = opts.view.dist; S.zi = opts.view.zi; }
   const globe = new THREE.Group(); scene.add(globe);
   const mat = new THREE.ShaderMaterial({
     uniforms: { day: { value: tex('earth_day.jpg', false) }, night: { value: tex('earth_night.jpg', false) }, mask: { value: null }, detail: { value: tex('iberia_day.jpg', false) },
@@ -126,6 +129,7 @@ function makeEarth(ctx, opts) {
     wheel(dir) {
       if (S.fly) return null;
       if (S.mode === 'country') return level.countryWheel ? level.countryWheel(dir) : (dir < 0 ? 'out' : null);
+      S.rest = null;   // the entry view (opts.view) holds until the first scroll
       if (dir > 0) {
         if (S.zi < DIST.length - 1) { S.zi++; return null; }
         // Keep zooming in past closest Earth globe -> fly straight into Portugal!
@@ -156,7 +160,7 @@ function makeEarth(ctx, opts) {
       if (!S.fly) {
         S.yaw = wrap(S.yaw + S.vYaw * dt); S.pitch = Math.max(-1.1, Math.min(1.1, S.pitch + S.vPitch * dt));
         if (!S.drag && Math.abs(S.vYaw) < 0.002 && Math.abs(S.vPitch) < 0.002) S.vYaw = S.vPitch = 0;
-        const want = S.mode === 'country' ? S.dist : DIST[S.zi]; S.dist += (want - S.dist) * (1 - Math.exp(-dt * 5));
+        const want = S.mode === 'country' ? S.dist : (S.rest ?? DIST[S.zi]); S.dist += (want - S.dist) * (1 - Math.exp(-dt * 5));
       } else S.fly(now);
       globe.rotation.set(S.pitch, S.yaw, 0);
       cloud.rotation.y += dt * 0.012;
@@ -187,7 +191,7 @@ function makeEarth(ctx, opts) {
       mat.uniforms.glow.value.set(S.glow.pt, S.glow.es);
       if (inCountry) mat.uniforms.keep.value.set(S.lit.pt, S.lit.es); else mat.uniforms.keep.value.set(1, 1);
       level.afterUpdate?.(dt, now);
-      return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || (S.mode === 'globe' && Math.abs(S.dist - DIST[S.zi]) > 0.003));
+      return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || (S.mode === 'globe' && Math.abs(S.dist - (S.rest ?? DIST[S.zi])) > 0.003));
     },
     leave(dir) {   // glide out (dir -1: away to the solar system) or in
       const d0 = S.dist; S.fly = () => {}; const t0 = performance.now();
