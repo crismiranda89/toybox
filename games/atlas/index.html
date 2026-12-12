@@ -66,7 +66,7 @@
   .tb-bar .tb-home .tb-label, .tb-bar .tb-mode .tb-label { font-size: 22px; font-weight: 800; text-shadow: none; letter-spacing: .02em; white-space: nowrap; }
   .tb-bar .tb-home.tb-hover, .tb-bar .tb-mode.tb-hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.30); color: rgba(236, 240, 248, 0.95); transform: translateY(-4px); }
   body[data-level="solar"] #solarToggle .lbl-solar, body:not([data-level="solar"]) #solarToggle .lbl-cosmos { display: none; }
-  body[data-quality="4k"] #qualityToggle .lbl-1080, body:not([data-quality="4k"]) #qualityToggle .lbl-4k { display: none; }
+  body[data-quality="tv"] #qualityToggle .lbl-hires, body:not([data-quality="tv"]) #qualityToggle .lbl-tv { display: none; }
   #timePill { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); z-index: 6; height: 60px; padding: 0 30px;
     display: flex; align-items: center; border-radius: 30px; background: rgba(8, 10, 16, 0.58); border: 1.5px solid rgba(255, 255, 255, 0.16);
     font-size: 28px; font-weight: 800; letter-spacing: .02em; color: rgba(226, 232, 244, 0.94); white-space: nowrap; font-variant-numeric: tabular-nums;
@@ -266,8 +266,8 @@
   <div class="tb-right">
     <div class="tb-mode" id="qualityToggle" data-dwell="1200" aria-label="Quality">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 40h14M24 33v7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-      <span class="tb-label lbl-1080" data-tb-pt="1080" data-tb-en="1080"></span>
-      <span class="tb-label lbl-4k" data-tb-pt="4K" data-tb-en="4K"></span>
+      <span class="tb-label lbl-tv" data-tb-pt="TV" data-tb-en="TV"></span>
+      <span class="tb-label lbl-hires" data-tb-pt="HiRes" data-tb-en="HiRes"></span>
     </div>
     <div class="tb-mode" id="playToggle" data-dwell="1000" aria-label="Autoplay">
       <svg class="ico-play" viewBox="0 0 48 48" aria-hidden="true"><polygon points="16,10 38,24 16,38" fill="currentColor"/></svg>
@@ -327,6 +327,6 @@
   fit(); addEventListener('resize', fit);
 })();</script>
 <script src="../../shared/remote.js"></script>
-<script type="module" src="main.js?v=20"></script>
+<script type="module" src="main.js?v=21"></script>
 </body>
 </html>

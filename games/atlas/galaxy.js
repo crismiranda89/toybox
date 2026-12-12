@@ -19,25 +19,29 @@ const IMPACT = BRANCH + 186;                // h186: the asteroid hits
 
 const COSMOS_VER = 13;
 const DINO_VER = 2;
-// #1215 1080 / 4K: the same frames rendered at 1920x1080 or 3840x2160 (assets/<set>-4k/, tools/atlas-4k-render.sh; a set
-// is used in 4K only when assets/4k.json lists it). The button (or ?quality=1080|4k) switches and is remembered
-// ('atlasRes'; the old 'atlasQuality' tv/full value is ignored, so a TV left on the old full version is back to normal).
-// STREAM (TV browsers, devices with < 4 GB, and every 4K device: a 4K frame is 33 MB decoded) keeps only a window of
-// frames around the camera, lets the camera lead by at most 12 frames and shows a title card at each chapter while the
-// next frames load. Other computers at 1080 keep every frame in memory.
-function pickRes() {
+// #1215 two versions of the same frames, chosen by the TV / HiRes button (or ?quality=tv|hires), remembered on this
+// device ('atlasMode'). Auto: TV browsers and devices with < 4 GB get TV, the rest HiRes.
+// TV (LG webOS: ~77 ms to decode a 1080p frame, the browser gives up past ~50 decoded frames): 1280x720 copies
+//   (assets/<set>-720/, tools/atlas-tv-frames.sh) drawn at 1920x1080, only a window of frames around the camera kept,
+//   and a title card at each chapter while the next frames load.
+// HiRes: 1920x1080 frames, all kept in memory; a set listed in assets/4k.json uses its 3840x2160 frames instead
+//   (assets/<set>-4k/, tools/atlas-4k-render.sh) on a 4K canvas, streamed like the TV (a 4K frame is 33 MB decoded).
+function pickMode() {
   const q = (new URLSearchParams(location.search).get('quality') || '').toLowerCase();
-  if (q === '1080' || q === '4k') { try { localStorage.setItem('atlasRes', q); } catch {} return q; }
-  let saved = null; try { saved = localStorage.getItem('atlasRes'); } catch {}
-  return saved === '4k' ? '4k' : '1080';
+  const m = q === 'tv' ? 'tv' : (q === 'hires' || q === 'full') ? 'hires' : '';
+  if (m) { try { localStorage.setItem('atlasMode', m); } catch {} return m; }
+  let saved = null; try { saved = localStorage.getItem('atlasMode'); } catch {}
+  if (saved === 'tv' || saved === 'hires') return saved;
+  const tvish = /Web0S|webOS|SmartTV|SMART-TV|Tizen|BRAVIA|HbbTV/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
+  return tvish ? 'tv' : 'hires';
 }
-const RES = pickRes();
-const TVISH = /Web0S|webOS|SmartTV|SMART-TV|Tizen|BRAVIA|HbbTV/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
-const READY_4K = RES === '4k' ? await fetch('assets/4k.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sets: [] }).then(j => new Set(j.sets || [])).catch(() => new Set()) : new Set();
-const TV = TVISH || RES === '4k';   // stream frames (see above)
-export const QUALITY = RES;
-document.body.dataset.quality = RES;
-const SET = name => `assets/${name}${READY_4K.has(name) ? '-4k' : ''}`;
+const MODE = pickMode();
+const READY_4K = MODE === 'hires' ? await fetch('assets/4k.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sets: [] }).then(j => new Set(j.sets || [])).catch(() => new Set()) : new Set();
+const HI4K = READY_4K.size > 0;
+const TV = MODE === 'tv' || HI4K;   // stream a window of frames (see above)
+export const QUALITY = MODE;
+document.body.dataset.quality = MODE;
+const SET = name => `assets/${name}${MODE === 'tv' ? '-720' : READY_4K.has(name) ? '-4k' : ''}`;
 const WIN_BACK = 10, WIN_AHEAD = 34;   // at most ~45 frames held (the LG failed past ~50 decoded 1080p frames)
 const COSMOS_URL = i => `${SET('cosmos')}/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = (set, l) => i => `${SET(set)}/${l}${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
@@ -292,9 +296,9 @@ function makeGalaxy(ctx, opts) {
   const choiceEl = document.getElementById('dinoChoice');
 
   const canvas = document.getElementById('cosmos');
-  if (RES === '4k') { canvas.width = 3840; canvas.height = 2160; }   // 4K backing; the CSS size stays 1920x1080
+  if (HI4K) { canvas.width = 3840; canvas.height = 2160; }   // 4K backing; the CSS size stays 1920x1080
   const g2d = canvas.getContext('2d', { alpha: false });
-  if (RES === '4k') { g2d.setTransform(2, 0, 0, 2, 0, 0); g2d.imageSmoothingQuality = 'high'; }   // draw code keeps 1920x1080 units
+  if (HI4K) { g2d.setTransform(2, 0, 0, 2, 0, 0); g2d.imageSmoothingQuality = 'high'; }   // draw code keeps 1920x1080 units
   const epochEl = document.getElementById('epoch');
   const scaleNoteEl = document.getElementById('scaleNote');
   const orbitPopEl = document.getElementById('orbitPop');
@@ -621,11 +625,11 @@ function makeGalaxy(ctx, opts) {
 
 register('galaxy', makeGalaxy);
 
-// #1215 quality button: 1080 <-> 4K, remembered on this device
+// #1215 quality button: TV <-> HiRes, remembered on this device
 const qualityToggle = document.getElementById('qualityToggle');
 qualityToggle?.addEventListener('choose', () => {
-  const next = RES === '4k' ? '1080' : '4k';
-  try { localStorage.setItem('atlasRes', next); } catch {}
+  const next = MODE === 'tv' ? 'hires' : 'tv';
+  try { localStorage.setItem('atlasMode', next); } catch {}
   const q = new URLSearchParams(location.search); q.set('quality', next);
   location.search = q.toString();
 });
