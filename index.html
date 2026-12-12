@@ -161,8 +161,8 @@
     </svg></div>
     <div class="cap"><div class="label" data-pt="Junta e Lê" data-en="Join &amp; Read"></div></div>
   </div>
-  <!-- Atlas (zoom from the galaxy to the planets, the Earth, Portugal and Spain) -->
-  <div class="tile t-atlas" data-dwell="1200" data-href="games/atlas/index.html" data-say-pt="Atlas" data-say-en="Atlas">
+  <!-- Atlas (local-hosted on Jarvis LAN so family photos stay strictly at home; relative path when already on LAN/local) -->
+  <div class="tile t-atlas" id="atlasTile" data-dwell="1200" data-href="https://192.168.68.200:8444/atlas/" data-local-href="games/atlas/index.html" data-say-pt="Atlas" data-say-en="Atlas">
     <div class="art"><svg viewBox="0 0 200 160" aria-hidden="true">
       <ellipse cx="100" cy="84" rx="86" ry="24" fill="none" stroke="#ffd23f" stroke-width="5" transform="rotate(-14 100 84)"/>
       <g class="bob"><circle cx="100" cy="80" r="46" fill="#2f7dff"/>
@@ -250,6 +250,12 @@
 <script>
   (function () {
     const T = Toybox;
+    // Atlas points to the local Jarvis server when opened remotely (GitHub Pages), or relative when already local.
+    const atlasTile = document.getElementById('atlasTile');
+    if (atlasTile && /^(localhost|127\.0\.0\.1|192\.168\.)/.test(location.hostname)) {
+      atlasTile.dataset.href = atlasTile.dataset.localHref;
+    }
+
     // Family Adventure lives only on the home computer (not on the public site): drop its tile if missing.
     const fam = document.getElementById('familyTile');
     const drop = () => { fam.remove(); T.hub.layout(); };

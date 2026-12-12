@@ -16,16 +16,39 @@
   #view, #cosmos { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
   #cosmos { z-index: 2; display: none; pointer-events: none; background: #000; }
   body[data-level="galaxy"] #cosmos.on { display: block; }
-  #epoch { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 6; display: none;
-    align-items: center; gap: 18px; padding: 12px 30px; border-radius: 40px; background: #000b; border: 2px solid #ffffff30;
-    font-size: 32px; font-weight: 800; letter-spacing: .04em; color: #f3f6ff; pointer-events: none; transition: opacity .35s; }
+  #epoch { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 6; display: none;
+    align-items: center; gap: 16px; height: 68px; padding: 0 28px; border-radius: 34px;
+    background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    font-size: 26px; font-weight: 800; letter-spacing: .04em; color: rgba(208, 214, 226, 0.82); pointer-events: none; transition: opacity .35s; }
   body[data-level="galaxy"] #epoch.on { display: flex; }
-  #epoch .ep-dots { display: flex; gap: 10px; align-items: center; }
-  #epoch .ep-dots i { width: 10px; height: 10px; border-radius: 50%; background: #ffffff38; transition: transform .25s, background .25s; }
-  #epoch .ep-dots i.on { background: #ffe14d; transform: scale(1.45); }
-  #epoch .ep-hint { font-size: 22px; font-weight: 700; color: #9aa7c4; border-left: 2px solid #ffffff28; padding-left: 16px; }
-  .tb-bar { position: absolute; left: 24px; right: 24px; top: 20px; z-index: 20; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
-  .tb-bar > * { pointer-events: auto; }
+  #epoch .ep-dots { display: flex; gap: 9px; align-items: center; }
+  #epoch .ep-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: transform .25s, background .25s; }
+  #epoch .ep-dots i.on { background: rgba(226, 232, 244, 0.85); transform: scale(1.4); }
+  #epoch .ep-hint { font-size: 20px; font-weight: 700; color: rgba(162, 170, 188, 0.65); border-left: 1.5px solid rgba(255, 255, 255, 0.14); padding-left: 14px; }
+  /* Atlas-only minimal smoked-glass controls anchored at the bottom so space animations stay unobstructed */
+  .tb-bar { position: absolute; left: 28px; right: 28px; top: auto; bottom: 28px; width: auto; height: auto; z-index: 20;
+    display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .tb-bar > .tb-home, .tb-bar > .tb-lang { pointer-events: auto; position: relative; left: auto; right: auto; top: auto; }
+  .tb-bar .tb-home { width: auto; min-width: 176px; height: 68px; padding: 0 24px 0 18px; border-radius: 34px;
+    background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(255, 255, 255, 0.14); box-shadow: none; color: rgba(198, 204, 218, 0.78); gap: 10px; }
+  .tb-bar .tb-home > svg { width: 34px; height: 34px; opacity: 0.78; }
+  .tb-bar .tb-home .tb-label { font-size: 24px; font-weight: 800; text-shadow: none; letter-spacing: .02em; }
+  .tb-bar .tb-home.tb-hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.30); color: rgba(236, 240, 248, 0.95); }
+  .tb-bar .tb-lang { padding: 5px; gap: 6px; border-radius: 34px;
+    background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(255, 255, 255, 0.14); }
+  .tb-bar .tb-seg { width: 98px; height: 56px; border-radius: 28px; background: transparent;
+    color: rgba(164, 172, 188, 0.65); gap: 8px; }
+  .tb-bar .tb-seg > svg { width: 28px; height: 19px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+    filter: grayscale(1) opacity(0.62); }
+  .tb-bar .tb-seg b { font-size: 22px; font-weight: 800; }
+  .tb-bar .tb-seg.on { background: rgba(255, 255, 255, 0.14); color: rgba(226, 232, 244, 0.90); }
+  .tb-bar .tb-seg.on > svg { filter: grayscale(1) opacity(0.88); }
+  .tb-bar .tb-seg.tb-hover { background: rgba(255, 255, 255, 0.18); color: rgba(240, 244, 252, 0.96); }
+  .tb-bar .tb-seg.tb-on { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.26) !important; }
+  .tb-bar .tb-seg.tb-on::before { display: none; }
   #hits { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
   .hit { position: absolute; left: 0; top: 0; pointer-events: auto; border-radius: 50%; box-sizing: border-box; will-change: transform; }
   .hit[data-dwell].tb-hover { outline: none; }
@@ -91,7 +114,7 @@
     border-radius: 60px; background: #000; border: 4px solid #ffe14d; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; text-align: center; max-width: 1500px; }
   #toast.on { opacity: 1; transform: translate(-50%, 0); }
   #veil { position: absolute; inset: 0; background: #000; z-index: 8; opacity: 0; pointer-events: none; }
-  #credits { position: absolute; right: 24px; bottom: 14px; z-index: 6; font-size: 18px; color: #6c7384; }
+  #credits { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 6; font-size: 13px; color: rgba(140, 148, 166, 0.38); white-space: nowrap; pointer-events: none; }
   #probe { position: absolute; left: 24px; bottom: 14px; z-index: 30; font: 24px ui-monospace, Menlo, monospace; color: #ffe14d; display: none; background: #000; padding: 6px 12px; border-radius: 10px; }
   #still { display: none; }
   body.nogl #still { display: flex; position: absolute; inset: 0; z-index: 4; flex-direction: column; align-items: center; justify-content: center; gap: 50px; }
@@ -112,7 +135,7 @@
 
 <header class="tb-bar">
   <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
-    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="12" height="22" rx="3" fill="currentColor" opacity="0.45"/></svg>
     <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
   </div>
   <div class="tb-lang" role="group" aria-label="Língua / Language">
