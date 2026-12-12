@@ -28,7 +28,7 @@ parser.add_argument("--samples", type=int, default=24)
 parser.add_argument("--start", type=int, default=1)
 parser.add_argument("--end", type=int, default=220)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
-parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50", "earth90"], default="", help="Non-linear dense schedule (earth90 renders 90 silky frames f160..f249 Sun->All8Planets->Earth)")
+parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50", "earth90", "sun110"], default="", help="Non-linear dense schedule (sun110 renders unbroken f140..f249 from Milky Way exit -> Sun -> All 8 Planets -> Earth)")
 args = parser.parse_args(argv)
 
 os.makedirs(args.out, exist_ok=True)
@@ -1014,19 +1014,19 @@ def build_hero_sun():
     nt.links.new(tex_mix.outputs["Value"], gran_b.inputs["Value"])
     nt.links.new(gran_b.outputs["Result"], t_fac.inputs[1])
 
-    # Crisp golden-yellow photosphere matching real NASA/SDO white-light Sun (rich golden granulation + dark sunspots!)
+    # Rich golden-amber NASA SDO photosphere calibrated for bright OLED TVs (vivid boiling granulation, ZERO flat-white clipping!)
     temp_map = add_node(nt, "ShaderNodeMapRange", (-100, 100))
     temp_map.inputs["From Min"].default_value = 0.08; temp_map.inputs["From Max"].default_value = 0.95
-    temp_map.inputs["To Min"].default_value = 3000.0; temp_map.inputs["To Max"].default_value = 4900.0
+    temp_map.inputs["To Min"].default_value = 2400.0; temp_map.inputs["To Max"].default_value = 4600.0
     nt.links.new(t_fac.outputs["Value"], temp_map.inputs["Value"])
 
     bb = add_node(nt, "ShaderNodeBlackbody", (120, 120))
     nt.links.new(temp_map.outputs["Result"], bb.inputs["Temperature"])
 
-    # Calibrated emission (0.65..3.1) so AgX preserves crisp golden-yellow granulation & sunspots
+    # Calibrated emission (0.45..1.85) so OLED TVs show crisp golden-orange convection cells & dark sunspots instead of blowing out to white!
     em_str = add_node(nt, "ShaderNodeMapRange", (120, -100))
     em_str.inputs["From Min"].default_value = 0.08; em_str.inputs["From Max"].default_value = 0.95
-    em_str.inputs["To Min"].default_value = 0.65; em_str.inputs["To Max"].default_value = 3.1
+    em_str.inputs["To Min"].default_value = 0.45; em_str.inputs["To Max"].default_value = 1.85
     nt.links.new(t_fac.outputs["Value"], em_str.inputs["Value"])
 
     em = add_node(nt, "ShaderNodeEmission", (340, 60))
@@ -1538,6 +1538,18 @@ if args.mode == "lookdev":
     jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156, 178, 220]]
 elif args.mode == "frames":
     jobs = [(int(x.strip()), 0.0, f"frame_{int(x.strip()):04d}.png") for x in args.frames.split(",") if x.strip()]
+elif args.schedule == "sun110":
+    # Unbroken 110-frame continuous shot (f140..f249): 20 frames Milky Way -> Sun approach (t=137..160)
+    # + 90 frames Sun slice -> All 8 Planets -> direct Earth dive (t=160.8..220), eliminating any f159->f160 seam!
+    jobs = []
+    for k in range(20):
+        t = 137.0 + (160.0 - 137.0) * (k / 19.0)
+        fi = int(math.floor(t))
+        jobs.append((fi, t - fi, f"frame_{140 + k:03d}.png"))
+    for k in range(90):
+        t = 160.8 + (220.0 - 160.8) * (k / 89.0)
+        fi = int(math.floor(t))
+        jobs.append((fi, t - fi, f"frame_{160 + k:03d}.png"))
 elif args.schedule == "earth90":
     # 90 silky frames (f160..f249) from t=160.8 (full Sun) -> Sun slice + all 8 planets -> smooth dive straight into Earth!
     jobs = []
@@ -1603,21 +1615,22 @@ planets_to_track = [
 
 for fi, sub, fname in jobs:
     scene.frame_set(fi, subframe=sub)
-    if args.schedule in ("earth50", "earth90") and fname.startswith("frame_"):
+    if args.schedule in ("earth50", "earth90", "sun110") and fname.startswith("frame_"):
         fnum = int(fname.replace("frame_", "").replace(".png", ""))
-        entry = {}
-        cam_obj = scene.camera
-        for pname, ppos, prad in planets_to_track:
-            co = world_to_camera_view(scene, cam_obj, ppos)
-            # Also project a point offset by +Y = prad to get exact apparent pixel radius!
-            co_top = world_to_camera_view(scene, cam_obj, ppos + Vector((0.0, prad, 0.0)))
-            if co.z > 0.0 and -0.05 <= co.x <= 1.05 and -0.05 <= co.y <= 1.05:
-                px = round(co.x * 1920.0, 1)
-                py = round((1.0 - co.y) * 1080.0, 1)
-                rpx = round(abs(co_top.y - co.y) * 1080.0, 1)
-                entry[pname] = [px, py, rpx]
-        if entry:
-            track_data[str(fnum)] = entry
+        if fnum >= 160:
+            entry = {}
+            cam_obj = scene.camera
+            for pname, ppos, prad in planets_to_track:
+                co = world_to_camera_view(scene, cam_obj, ppos)
+                # Also project a point offset by +Y = prad to get exact apparent pixel radius!
+                co_top = world_to_camera_view(scene, cam_obj, ppos + Vector((0.0, prad, 0.0)))
+                if co.z > 0.0 and -0.05 <= co.x <= 1.05 and -0.05 <= co.y <= 1.05:
+                    px = round(co.x * 1920.0, 1)
+                    py = round((1.0 - co.y) * 1080.0, 1)
+                    rpx = round(abs(co_top.y - co.y) * 1080.0, 1)
+                    entry[pname] = [px, py, rpx]
+            if entry:
+                track_data[str(fnum)] = entry
     out_path = os.path.join(args.out, fname)
     scene.render.filepath = out_path
     print(f"[Cosmos] Rendering {fname} (t={fi + sub:.2f}) -> {out_path}")

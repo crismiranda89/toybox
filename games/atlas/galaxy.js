@@ -11,7 +11,7 @@ const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direc
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 8;
+const COSMOS_VER = 9;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
@@ -190,10 +190,9 @@ function makeGalaxy(ctx, opts) {
   }
 
   function drawFrame(pos, tx, ty) {
-    const i0 = Math.max(0, Math.min(LAST, Math.floor(pos)));
-    const i1 = Math.min(LAST, i0 + 1);
-    const frac = pos - i0;
-    const img0 = getLoadedImg(story, i0) || nearestLoaded(story, i0, LAST);
+    // Snap cleanly to whole rendered frames (ZERO alpha cross-fade ghosting / double-exposure on OLED TV!)
+    const idx = Math.max(0, Math.min(LAST, Math.round(pos)));
+    const img0 = getLoadedImg(story, idx) || nearestLoaded(story, idx, LAST);
     if (!img0) return pools.cosmos.loaded[0] === 2 ? drawFallback() : false;
 
     // Smoothly fade pointer parallax to 0 near the final frame so dissolve into earth.js or dino.js is pixel-exact!
@@ -205,17 +204,10 @@ function makeGalaxy(ctx, opts) {
 
     g2d.globalAlpha = 1;
     g2d.drawImage(img0, ox, oy, w, h);
-    const img1 = i1 !== i0 ? getLoadedImg(story, i1) : null;
-    if (frac > 0.02 && img1) {
-      g2d.globalAlpha = frac;
-      g2d.drawImage(img1, ox, oy, w, h);
-      g2d.globalAlpha = 1;
-    }
 
-    // Subtle gray pointer callouts locked to exact Blender-projected planet dot pixels (f160..f246)
-    if (planetTracks && i0 >= 160 && (story === 'world' ? i0 <= 246 : i0 < BRANCH)) {
-      const t0 = planetTracks[String(i0)];
-      const t1 = planetTracks[String(i1)];
+    // Subtle gray pointer callouts locked to exact Blender-projected planet pixels of this exact frame
+    if (planetTracks && idx >= 160 && (story === 'world' ? idx <= 246 : idx < BRANCH)) {
+      const t0 = planetTracks[String(idx)];
       if (t0) {
         g2d.save();
         g2d.font = '700 20px "Toybox Round", "Nunito", system-ui, sans-serif';
@@ -223,13 +215,9 @@ function makeGalaxy(ctx, opts) {
         for (const [key, meta] of Object.entries(PLANET_LABELS)) {
           const a = t0[key];
           if (!a) continue;
-          const b = t1 && t1[key] ? t1[key] : a;
-          const px = a[0] + (b[0] - a[0]) * frac;
-          const py = a[1] + (b[1] - a[1]) * frac;
-          const rpx = a[2] + (b[2] - a[2]) * frac;
-          const sx = ox + px * scale;
-          const sy = oy + py * scale;
-          const sr = rpx * scale;
+          const sx = ox + a[0] * scale;
+          const sy = oy + a[1] * scale;
+          const sr = a[2] * scale;
           if (sx < 38 || sx > 1882 || sy < 45 || sy > 960 || sr > 185) continue;
           const edgeA = Math.min(1, (sx - 38) / 70, (1882 - sx) / 70);
           const sizeA = sr > 125 ? Math.max(0, (185 - sr) / 60) : 1;
@@ -308,10 +296,10 @@ function makeGalaxy(ctx, opts) {
     update(dt, now) {
       if (S.fly) S.fly(now);
       else if (ctx.playing) {
-        // Smooth cinematic autoplay (13 fps; slightly gentler 10.5 fps through Sun -> All 8 Planets -> Earth dive)
-        const rate = S.pos >= 158 ? 10.5 : 13.0;
+        // Fluid cinema-paced autoplay (18 fps; smooth 15 fps through Sun -> All 8 Planets -> Earth dive)
+        const rate = S.pos >= 158 ? 15.0 : 18.0;
         S.target = Math.min(LAST, S.target + dt * rate);
-        S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 9.0));
+        S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 12.0));
         if (S.pos >= LAST - 0.15) {
           setPlaying(false);
           deeper({ autoplay: true });
