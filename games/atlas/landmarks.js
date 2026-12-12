@@ -3,6 +3,10 @@ const sky = (a = '#1b2a55', b = '#0b1230') => `<defs><linearGradient id="sk" x1=
 const svg = body => `<svg viewBox="0 0 300 200" aria-hidden="true">${body}</svg>`;
 
 export const PICS = {
+  chichen: svg(sky('#6cc0ff', '#d8f0ff') + `<rect y="160" width="300" height="40" fill="#7fb04a"/>
+    <path d="M60 165 L90 145 L210 145 L240 165 Z M80 145 L105 125 L195 125 L220 145 Z M100 125 L118 105 L182 105 L200 125 Z M114 105 L130 88 L170 88 L186 105 Z" fill="#d9c49a" stroke="#b49e74" stroke-width="2"/>
+    <rect x="135" y="66" width="30" height="22" fill="#cdb88c" stroke="#b49e74" stroke-width="2"/><path d="M142 88 v77 h16 v-77z" fill="#c2ab7e"/>
+    <circle cx="245" cy="45" r="16" fill="#ffe14d"/>`),
   belem: svg(sky('#5aa9e6', '#bfe3ff') + `<rect y="150" width="300" height="50" fill="#2f7dc4"/><path d="M0 160 q25 -6 50 0 t50 0 t50 0 t50 0 t50 0 t50 0" stroke="#bfe3ff" stroke-width="4" fill="none"/>
     <rect x="70" y="105" width="160" height="50" fill="#efe3c4"/><rect x="120" y="40" width="60" height="70" fill="#f5ead0"/>
     <g fill="#efe3c4"><rect x="70" y="95" width="12" height="12"/><rect x="94" y="95" width="12" height="12"/><rect x="194" y="95" width="12" height="12"/><rect x="218" y="95" width="12" height="12"/>

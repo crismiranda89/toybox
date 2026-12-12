@@ -8,7 +8,7 @@ import { FLAGS } from './flags.js';
 import { PICS, ICONS } from './landmarks.js';
 
 const T = ctx.T;
-const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, es: { lon: -3.4, lat: 40.0, dist: 1.5 } };
+const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, es: { lon: -3.4, lat: 40.0, dist: 1.5 }, mx: { lon: -89.0, lat: 20.5, dist: 1.36 } };
 const OFF_X = -330;   // the country sits right of centre; its card is on the left
 
 // Family layer hook (A6): Jarvis' /api/atlas/family fills `places` at home only; the public repo holds no family data.
@@ -140,12 +140,12 @@ export function attachCountry(k) {
   };
 
   function enter(c, ms, done) {
-    S.mode = 'country'; S.country = c; S.lit.pt = c === 'pt' ? 1 : 0; S.lit.es = c === 'es' ? 1 : 0; S.vYaw = S.vPitch = 0;
+    S.mode = 'country'; S.country = c; S.lit.pt = c === 'pt' ? 1 : 0; S.lit.es = c === 'es' ? 1 : 0; S.lit.mx = c === 'mx' ? 1 : 0; S.vYaw = S.vPitch = 0;
     Card.hide(); clearTiles();
     flyTo(...view(c), ms, () => { makeTiles(c); Card.show(countryCard(c)); done?.(); });
   }
   function exit(done) {
-    S.mode = 'globe'; S.country = null; S.lit.pt = S.lit.es = 0; focusIdx = -1;
+    S.mode = 'globe'; S.country = null; S.lit.pt = S.lit.es = S.lit.mx = 0; focusIdx = -1;
     Card.hide(); clearTiles();
     flyTo(S.yaw, Math.max(-1.1, Math.min(1.1, S.pitch)), DIST[S.zi], 0, 1100, done);
   }

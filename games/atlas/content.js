@@ -1,6 +1,6 @@
 // Atlas words (spec §7): everything a child hears or reads lives here, pt-PT + English, short lines.
 // The owner can change any line; keep each kid line short enough to read aloud in one breath.
-// Countries (v1: Portugal and Spain). facts: capital, animal, food. landmarks: lon/lat of the place, and dx/dy = where
+// Countries (Portugal, Spain; Mexico since #1215, for the family's places there). facts: capital, animal, food. landmarks: lon/lat of the place, and dx/dy = where
 // its picture tile sits on screen, in px from the place (tiles are ≥ 220 px, so close places fan out with a thin line).
 export const COUNTRIES = {
   pt: { name: { pt: 'Portugal', en: 'Portugal' },
@@ -36,6 +36,17 @@ export const COUNTRIES = {
         line: { pt: 'Um palácio vermelho com jardins e fontes, em Granada.', en: 'A red palace with gardens and fountains, in Granada.' } },
       { id: 'palacio', lon: -3.714, lat: 40.418, dx: 0, dy: -60, name: { pt: 'Palácio Real de Madrid', en: 'Royal Palace of Madrid' },
         line: { pt: 'O palácio do rei, com mais de três mil salas!', en: 'The king\'s palace, with more than three thousand rooms!' } },
+    ] },
+  mx: { name: { pt: 'México', en: 'Mexico' },
+    kid: { pt: 'O México fica do outro lado do mar, com praias quentes e pirâmides antigas.', en: 'Mexico is across the ocean, with warm beaches and ancient pyramids.' },
+    facts: [
+      { icon: 'capital', text: { pt: 'A capital é a Cidade do México.', en: 'The capital is Mexico City.' } },
+      { icon: 'animal', text: { pt: 'Um animal: o jaguar.', en: 'An animal: the jaguar.' } },
+      { icon: 'food', text: { pt: 'Uma comida: os tacos!', en: 'A food: tacos!' } },
+    ],
+    landmarks: [
+      { id: 'chichen', lon: -88.569, lat: 20.683, dx: 0, dy: -60, name: { pt: 'Chichén Itzá', en: 'Chichén Itzá' },
+        line: { pt: 'Uma pirâmide de pedra feita pelos Maias há mais de mil anos.', en: 'A stone pyramid built by the Maya more than a thousand years ago.' } },
     ] },
 };
 

@@ -61,7 +61,7 @@ function makeEarth(ctx, opts) {
   const S = {   // globe state
     yaw: yawFor(-6), pitch: 0.5, vYaw: 0, vPitch: 0, zi: START,
     dist: opts.seamless ? DIST[START] : (opts.from === -1 ? 1.6 : opts.from === 1 ? 12 : DIST[START]),
-    drag: null, glow: { pt: 0, es: 0 }, lit: { pt: 0, es: 0 }, mode: 'globe', fly: null, country: null,
+    drag: null, glow: { pt: 0, es: 0, mx: 0 }, lit: { pt: 0, es: 0, mx: 0 }, mode: 'globe', fly: null, country: null,
   };
   // #1215 opts.view {lon, lat, dist, zi}: open on the exact view the last rendered frame showed (the dino story's drift ends
   // close on Europe), so the dissolve has no jump; the globe then settles on the zoom step zi
@@ -94,7 +94,7 @@ function makeEarth(ctx, opts) {
       globe.add(lines[k]);
     }
   });
-  for (const k of ['pt', 'es']) {
+  for (const k of ['pt', 'es', 'mx']) {   // Mexico: a name tag only (no outline or glow mask)
     boxes[k] = makeHit({ cls: 'country', data: { c: k }, html: `<span class="tag">${FLAGS[k]}<b></b></span>`,
       onChoose: () => level.pick(k) });
   }
@@ -102,7 +102,8 @@ function makeEarth(ctx, opts) {
   tagNames(); document.addEventListener('langchange', tagNames);
 
   // anchors for the boxes (mainland label points) and an east-west span to size them
-  const ANCHOR = { pt: [-8.0, 39.6], es: [-3.6, 40.2] }, SPAN = { pt: [[-9.3, 39.6], [-6.4, 39.6]], es: [[-8.6, 40.2], [3.0, 40.2]] };
+  const ANCHOR = { pt: [-8.0, 39.6], es: [-3.6, 40.2], mx: [-101.5, 23.5] },
+    SPAN = { pt: [[-9.3, 39.6], [-6.4, 39.6]], es: [[-8.6, 40.2], [3.0, 40.2]], mx: [[-110, 23.5], [-92, 23.5]] };
   const camDir = new THREE.Vector3(), tmp = new THREE.Vector3();
   const rPx = () => 540 / Math.tan(FOV / 2 * Math.PI / 180) * Math.tan(Math.asin(Math.min(0.999, 1 / S.dist)));
 
@@ -167,7 +168,7 @@ function makeEarth(ctx, opts) {
       camera.position.set(0, 0, S.dist); camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld(); globe.updateMatrixWorld();
       mat.uniforms.pulse.value = Math.sin(now / 380);
-      const inCountry = S.mode === 'country';
+      const inCountry = S.mode === 'country' && S.country !== 'mx';   // Mexico has no mask: keep the globe as it is
       mat.uniforms.dim.value += ((inCountry ? 0.45 : 0.62) - mat.uniforms.dim.value) * Math.min(1, dt * 4);
       cloudMat.uniforms.dim.value = inCountry ? 0.5 : 1;
       // boxes follow the countries; hover lights them up
@@ -188,6 +189,7 @@ function makeEarth(ctx, opts) {
         place(boxes.pt, ptR - pa.pt.w / 2, pa.pt.a.y - hp / 2 + Math.max(60, hp * 0.3), pa.pt.w, hp, pa.pt.show);
         place(boxes.es, esL + pa.es.w / 2, pa.es.a.y - he / 2 + Math.max(70, he * 0.45), pa.es.w, he, pa.es.show);
       }
+      if (pa.mx) { const hm = Math.max(220, pa.mx.w * 0.7); place(boxes.mx, pa.mx.a.x, pa.mx.a.y + hm * 0.2, pa.mx.w, hm, pa.mx.show); }
       mat.uniforms.glow.value.set(S.glow.pt, S.glow.es);
       if (inCountry) mat.uniforms.keep.value.set(S.lit.pt, S.lit.es); else mat.uniforms.keep.value.set(1, 1);
       level.afterUpdate?.(dt, now);
@@ -222,12 +224,12 @@ function makeEarth(ctx, opts) {
 // No WebGL: a still picture of the Earth and the same choices as DOM buttons.
 function fallback(level) {
   const still = document.getElementById('still');
-  still.innerHTML = `<div class="still-earth"></div><div class="still-row">${['pt', 'es'].map(k => `<div class="still-btn" data-dwell="1300" data-c="${k}">${FLAGS[k]}<b></b></div>`).join('')}</div>`;
+  still.innerHTML = `<div class="still-earth"></div><div class="still-row">${['pt', 'es', 'mx'].map(k => `<div class="still-btn" data-dwell="1300" data-c="${k}">${FLAGS[k]}<b></b></div>`).join('')}</div>`;
   const nm = () => still.querySelectorAll('.still-btn').forEach(b => b.querySelector('b').textContent = T.t(COUNTRIES[b.dataset.c].name));
   nm(); document.addEventListener('langchange', nm);
   still.querySelectorAll('.still-btn').forEach(b => b.addEventListener('choose', () => level.pick(b.dataset.c)));
 }
 
 register('earth', makeEarth);
-register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: opts.c === 'es' ? 'es' : 'pt' }));
+register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: ['es', 'mx'].includes(opts.c) ? opts.c : 'pt' }));
 export { makeEarth, BOX };

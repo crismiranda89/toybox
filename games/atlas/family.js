@@ -35,7 +35,7 @@ function clean(data) {
     label: String(p.label || '').slice(0, 60),
     lat: typeof p.lat === 'number' && isFinite(p.lat) ? p.lat : null,
     lon: typeof p.lon === 'number' && isFinite(p.lon) ? p.lon : null,
-    photos: (Array.isArray(p.photos) ? p.photos : []).map(String).filter(i => ID.test(i)).slice(0, 2),
+    photos: (Array.isArray(p.photos) ? p.photos : []).map(String).filter(i => ID.test(i)).slice(0, 12),   // Immich albums: up to 12 per place
   })).filter(p => p.cc && p.photos.length && p.label);
 }
 
@@ -43,16 +43,49 @@ const photoUrl = id => (family.base || '') + '/api/atlas/photo/' + encodeURIComp
 
 family.photoUrl = photoUrl;
 family.forCountry = cc => family.places.filter(p => p.cc === cc);
+// #1215 gallery: one big photo at a time (up to 12), previous/next buttons, dots, Magic Remote left/right; a slow
+// slideshow runs until the first manual step
+const ARROW = d => `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${d < 0 ? 'M30 10 L16 24 L30 38' : 'M18 10 L32 24 L18 38'}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const G = { n: 0, i: 0, timer: 0 };
+function galleryHtml(p) {
+  const many = p.photos.length > 1;
+  return `<div class="fam-gallery${many ? ' many' : ''}">
+    ${p.photos.map((id, k) => `<img alt="" src="${photoUrl(id)}" loading="${k < 2 ? 'eager' : 'lazy'}">`).join('')}
+    ${many ? `<div class="fg-btn fg-prev" data-dwell="900" aria-label="Previous">${ARROW(-1)}</div><div class="fg-btn fg-next" data-dwell="900" aria-label="Next">${ARROW(1)}</div>
+    <div class="fg-dots">${p.photos.map(() => '<i></i>').join('')}</div>` : ''}</div>`;
+}
+function showPhoto() {
+  const g = document.querySelector('#card .fam-gallery'); if (!g) return;
+  g.querySelectorAll('img').forEach((im, k) => im.classList.toggle('on', k === G.i));
+  g.querySelectorAll('.fg-dots i').forEach((d, k) => d.classList.toggle('on', k === G.i));
+  g.querySelector('.fg-prev')?.addEventListener('choose', G.prev ||= () => step(-1, true));
+  g.querySelector('.fg-next')?.addEventListener('choose', G.next ||= () => step(1, true));
+}
+function step(d, manual) {
+  if (!G.n) return;
+  if (manual) { clearInterval(G.timer); G.timer = 0; }
+  G.i = (G.i + d + G.n) % G.n; showPhoto();
+}
+function stopGallery() { clearInterval(G.timer); G.timer = 0; G.n = 0; }
+addEventListener('keydown', e => {   // before the level sees the arrows
+  if (!G.n || !Card.open || !document.querySelector('#card .fam-gallery')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowLeft' ? -1 : 1, true); }
+}, true);
+document.addEventListener('langchange', () => setTimeout(showPhoto, 0));   // Card.render() rebuilt the picture
+
 family.openPlace = (p, onClose) => {
   T.beep(1046, 120);
+  stopGallery(); G.n = p.photos.length; G.i = 0;
   Card.show({
     title: { pt: p.label, en: p.label },
     kid: WORDS.been,
     side: 'left',
     cls: 'family',
-    pic: `<div class="fam-photos">${p.photos.map(id => `<img alt="" src="${photoUrl(id)}">`).join('')}</div>`,
-    onClose,
+    pic: galleryHtml(p),
+    onClose: () => { stopGallery(); onClose?.(); },
   });
+  showPhoto();
+  if (G.n > 1) G.timer = setInterval(() => step(1, false), 4500);
 };
 
 async function load() {

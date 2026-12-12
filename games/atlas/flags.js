@@ -1,5 +1,15 @@
 // Official-proportion crisp SVG flags (3:2 viewBox).
 export const FLAGS = {
+  // Mexico: green, white and red, with a simple drawing of the eagle on the cactus (ours)
+  mx: `<svg viewBox="0 0 300 200" aria-hidden="true">
+    <rect width="100" height="200" fill="#006847"/><rect x="100" width="100" height="200" fill="#fff"/><rect x="200" width="100" height="200" fill="#ce1126"/>
+    <g transform="translate(150 104)">
+      <path d="M-30 18 q30 26 60 0" fill="none" stroke="#3c8a3a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-8 24 v-16 h16 v16" fill="#3c8a3a"/>
+      <path d="M-22 -2 q4 -24 22 -26 q18 2 22 26 q-12 -8 -22 -6 q-10 -2 -22 6z" fill="#8a5a2b"/>
+      <circle cx="9" cy="-22" r="6" fill="#6b4220"/><path d="M14 -22 l8 3 l-8 2z" fill="#e0a31f"/>
+      <path d="M-4 6 q10 10 24 2" fill="none" stroke="#3a6f2a" stroke-width="3"/>
+    </g></svg>`,
   pt: `<svg viewBox="0 0 300 200" aria-hidden="true">
     <rect width="120" height="200" fill="#006600"/>
     <rect x="120" width="180" height="200" fill="#ff0000"/>
