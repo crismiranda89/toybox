@@ -11,7 +11,7 @@ const WORLD_COUNT = 210;   // f000..f209
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 4;
+const COSMOS_VER = 5;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;

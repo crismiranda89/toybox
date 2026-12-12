@@ -869,7 +869,7 @@ def build_milky_way_volume():
     out = add_node(nt, "ShaderNodeOutputMaterial", (2120, 80))
     nt.links.new(pv.outputs["Volume"], out.inputs["Volume"])
     mw.data.materials.append(mat)
-    key_visibility(mw, 50, TOTAL_FRAMES)
+    key_visibility(mw, 50, 162)
     make_smooth_fcurves(mat.node_tree)
     return mw
 
@@ -941,14 +941,14 @@ def build_milky_way_stars():
     nt.links.new(attr.outputs["Color"], em.inputs["Color"])
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
-    # Milky Way stars emerge with the galaxy at f50, dim gently during Act 4 Sun close-up
-    for f, st in [(50, 0.0), (66, 1.4), (126, 1.4), (146, 0.45), (160, 0.30)]:
+    # Milky Way stars emerge with the galaxy at f50 and fade cleanly out by f163 so inner Solar System space is pure #000 with crisp distant stars (zero close-up bokeh dots!)
+    for f, st in [(50, 0.0), (66, 1.4), (126, 1.4), (146, 0.45), (160, 0.12), (163, 0.0)]:
         em.inputs["Strength"].default_value = st
         em.inputs["Strength"].keyframe_insert("default_value", frame=f)
     make_smooth_fcurves(mat.node_tree)
 
     obj = make_star_pointcloud("MilkyWayStars", coords, radii, colors, mat)
-    key_visibility(obj, 50, TOTAL_FRAMES)
+    key_visibility(obj, 50, 163)
     return obj
 
 
@@ -1090,9 +1090,11 @@ def build_hero_sun():
 EARTH_R = 0.052
 MERCURY_R = EARTH_R * 0.38   # true relative diameter!
 VENUS_R = EARTH_R * 0.95     # true relative diameter!
-MERCURY_POS = SUN_POS + Vector((1.72, 0.16, 0.52))
-VENUS_POS = SUN_POS + Vector((2.68, 0.10, 0.28))
-EARTH_POS = SUN_POS + Vector((3.72, 0.04, 0.0))
+# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y) so the Sun sweeps cleanly LEFT
+# and Mercury -> Venus -> Earth glide dead-center with zero vertical clipping!
+MERCURY_POS = SUN_POS + Vector((1.75, 0.0, 0.40))
+VENUS_POS   = SUN_POS + Vector((2.75, 0.0, 0.20))
+EARTH_POS   = SUN_POS + Vector((3.80, 0.0, 0.0))
 
 
 def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
@@ -1396,12 +1398,13 @@ def build_camera():
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): Zoom in past the far-right limb of the Sun (Sun sweeps LEFT out of frame, revealing glowing
-        # volumetric solar flares against darkening #000 space), then glide past real-dimension Mercury -> Venus -> Earth!
-        (168, (SUN_POS.x + 0.58, SUN_POS.y, SUN_POS.z + 1.82), (SUN_POS.x + 0.88, SUN_POS.y, SUN_POS.z), 40.0),
-        (180, (MERCURY_POS.x - 0.02, MERCURY_POS.y + 0.02, MERCURY_POS.z + 0.22), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
-        (194, (VENUS_POS.x - 0.04, VENUS_POS.y + 0.03, VENUS_POS.z + 0.36), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
-        (208, (EARTH_POS.x - 0.08, EARTH_POS.y + 0.04, EARTH_POS.z + 0.52), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
+        # Act 5 (f161..220): Pan strictly sideways along +X with dx=0 so camera NEVER rolls — Sun stays cleanly on the LEFT
+        # and sweeps LEFT out of frame revealing volumetric solar flares against pure #000 space, then Mercury -> Venus -> Earth!
+        (166, (SUN_POS.x + 0.56, SUN_POS.y, SUN_POS.z + 1.38), (SUN_POS.x + 0.56, SUN_POS.y, SUN_POS.z), 42.0),
+        (171, (SUN_POS.x + 1.05, SUN_POS.y, SUN_POS.z + 0.95), (SUN_POS.x + 1.05, SUN_POS.y, SUN_POS.z), 40.0),
+        (180, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.2), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
+        (194, (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z + VENUS_R * 4.6), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
+        (208, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + 0.44), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 
