@@ -1,6 +1,7 @@
 // Atlas country level (spec §1.4, §7): choosing Portugal or Spain flies the globe down, the country glows, a card shows
-// the hand-drawn flag, the spoken name and 3 kid facts (content.js). Landmark tiles (our own drawings) follow their
-// places; dwell on one flies there and opens its card. The family layer (A6) plugs in through `family` below.
+// the proper flag, spoken name and kid facts. When approved family photos exist for that country (via Jarvis /api/atlas/family),
+// they replace the generic cartoon landmarks right on the map pins; otherwise curated landmarks are shown as fallback.
+// Continuing to scroll forward in Country view smoothly zooms straight into each picture/landmark!
 import { ctx, makeHit, place, project, Card, tween } from './core.js';
 import { COUNTRIES } from './content.js';
 import { FLAGS } from './flags.js';
@@ -11,29 +12,38 @@ const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, es: { lon: -3.4, lat: 4
 const OFF_X = -330;   // the country sits right of centre; its card is on the left
 
 // Family layer hook (A6): Jarvis' /api/atlas/family fills `places` at home only; the public repo holds no family data.
-// family.js (A6) sets family.render = (country, toScreen, show) => { … badges … } and family.clear; nothing here shows anything by itself.
-export const family = { places: [], render: null };
+export const family = { places: [], base: '', forCountry: () => [], photoUrl: () => '', openPlace: null, onLoaded: null };
 window.AtlasFamily = family;
 
 export function countryCard(c) {
   const d = COUNTRIES[c];
-  return { title: d.name, kid: d.kid, pic: `<div class="flagpic">${FLAGS[c]}</div>`, side: 'left', cls: 'country',
-    facts: d.facts.map(f => ({ icon: ICONS[f.icon], text: f.text })) };
+  return {
+    title: d.name,
+    kid: d.kid,
+    pic: `<div class="flagpic">${FLAGS[c]}</div>`,
+    side: 'left',
+    cls: 'country',
+    facts: d.facts.map(f => ({ icon: ICONS[f.icon], text: f.text })),
+  };
 }
 
 // k: the earth level's insides { level, S, camera, globe, ll, yawFor, DIST }
 export function attachCountry(k) {
   const { level, S, camera, globe, ll, yawFor, DIST } = k;
-  let tiles = [], leaders = null, cancel = null, focusLm = null;
+  let tiles = [], leaders = null, cancel = null, focusIdx = -1;
   S.offX = 0; S.cDist = DIST[2];
 
   function flyTo(yaw, pitch, dist, offX, ms, done) {
     cancel?.();
     const y0 = S.yaw, p0 = S.pitch, d0 = S.dist, o0 = S.offX;
-    const dy = Math.atan2(Math.sin(yaw - y0), Math.cos(yaw - y0));   // the short way round
-    S.fly = () => {};   // tweens drive the camera; the globe's own update stands still
-    cancel = tween(ms, e => { S.yaw = y0 + dy * e; S.pitch = p0 + (pitch - p0) * e; S.dist = d0 + (dist - d0) * e; S.offX = o0 + (offX - o0) * e; },
-      () => { S.fly = null; cancel = null; done?.(); });
+    const dy = Math.atan2(Math.sin(yaw - y0), Math.cos(yaw - y0));
+    S.fly = () => {};
+    cancel = tween(ms, e => {
+      S.yaw = y0 + dy * e;
+      S.pitch = p0 + (pitch - p0) * e;
+      S.dist = d0 + (dist - d0) * e;
+      S.offX = o0 + (offX - o0) * e;
+    }, () => { S.fly = null; cancel = null; done?.(); });
   }
   const view = c => [yawFor(VIEW[c].lon), VIEW[c].lat * Math.PI / 180, VIEW[c].dist, OFF_X];
 
@@ -42,26 +52,92 @@ export function attachCountry(k) {
     leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     leaders.id = 'leaders'; leaders.setAttribute('viewBox', '0 0 1920 1080');
     document.getElementById('hits').appendChild(leaders);
-    tiles = COUNTRIES[c].landmarks.map(lm => {
-      const el = makeHit({ cls: 'landmark', edge: true, dwell: 1300, data: { lm: lm.id },
-        html: `<div class="lm">${PICS[lm.id]}</div><b></b>`, onChoose: () => openLandmark(c, lm) });
-      el.querySelector('b').textContent = T.t(lm.name);
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line'), dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      dot.setAttribute('r', '9'); leaders.append(line, dot);
-      return { el, lm, line, dot };
+
+    const famPlaces = family.forCountry ? family.forCountry(c) : [];
+    if (famPlaces.length > 0) {
+      // Replace generic landmarks with the user's real family pictures pinned to their places!
+      const offsets = [[-220, -140], [230, -120], [-210, 150], [240, 140], [0, -210], [0, 210]];
+      tiles = famPlaces.map((p, idx) => {
+        const off = offsets[idx % offsets.length];
+        const lon = p.lon !== null ? p.lon : VIEW[c].lon;
+        const lat = p.lat !== null ? p.lat : VIEW[c].lat;
+        const el = makeHit({
+          cls: 'landmark fam-tile',
+          edge: true,
+          dwell: 1300,
+          data: { place: p.id },
+          html: `<div class="lm"><img alt="" src="${family.photoUrl(p.photos[0])}" style="width:100%;height:100%;object-fit:cover;display:block"></div><b></b>`,
+          onChoose: () => openTile(c, idx),
+        });
+        el.querySelector('b').textContent = p.label;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '9'); leaders.append(line, dot);
+        return { kind: 'family', el, p, lon, lat, dx: off[0], dy: off[1], line, dot };
+      });
+    } else {
+      // Fallback: curated country landmarks when no family pictures are present for this country
+      tiles = COUNTRIES[c].landmarks.map((lm, idx) => {
+        const el = makeHit({
+          cls: 'landmark',
+          edge: true,
+          dwell: 1300,
+          data: { lm: lm.id },
+          html: `<div class="lm">${PICS[lm.id]}</div><b></b>`,
+          onChoose: () => openTile(c, idx),
+        });
+        el.querySelector('b').textContent = T.t(lm.name);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '9'); leaders.append(line, dot);
+        return { kind: 'landmark', el, lm, lon: lm.lon, lat: lm.lat, dx: lm.dx, dy: lm.dy, line, dot };
+      });
+    }
+  }
+
+  function clearTiles() {
+    tiles.forEach(t => t.el.remove());
+    tiles = [];
+    leaders?.remove();
+    leaders = null;
+    focusIdx = -1;
+  }
+
+  function names() {
+    tiles.forEach(t => {
+      if (t.kind === 'landmark') t.el.querySelector('b').textContent = T.t(t.lm.name);
     });
   }
-  function clearTiles() { tiles.forEach(t => t.el.remove()); tiles = []; leaders?.remove(); leaders = null; family.clear?.(); }
-  function names() { tiles.forEach(t => t.el.querySelector('b').textContent = T.t(t.lm.name)); }
   document.addEventListener('langchange', names);
 
-  function openLandmark(c, lm) {
-    focusLm = lm.id; T.beep(880, 100);
-    tiles.forEach(t => t.el.classList.toggle('dim', t.lm.id !== lm.id));
-    flyTo(yawFor(lm.lon), lm.lat * Math.PI / 180, VIEW[c].dist - 0.1, OFF_X, 1100);
-    Card.show({ title: lm.name, kid: lm.line, pic: PICS[lm.id], side: 'left', cls: 'landmark',
-      onClose: () => { if (focusLm !== lm.id) return; focusLm = null; tiles.forEach(t => t.el.classList.remove('dim')); if (S.mode === 'country') { flyTo(...view(c), 900); setTimeout(() => { if (S.mode === 'country' && !Card.open) Card.show({ ...countryCard(c), speak: false }); }, 0); } } });
+  function closeFocus(c) {
+    focusIdx = -1;
+    tiles.forEach(t => t.el.classList.remove('dim'));
+    if (S.mode === 'country') {
+      flyTo(...view(c), 900);
+      setTimeout(() => { if (S.mode === 'country' && !Card.open) Card.show({ ...countryCard(c), speak: false }); }, 0);
+    }
   }
+
+  function openTile(c, idx) {
+    const t = tiles[idx];
+    if (!t) return;
+    focusIdx = idx;
+    tiles.forEach((o, i) => o.el.classList.toggle('dim', i !== idx));
+    flyTo(yawFor(t.lon), t.lat * Math.PI / 180, VIEW[c].dist - 0.14, OFF_X, 1000);
+    const onClose = () => { if (focusIdx === idx) closeFocus(c); };
+    if (t.kind === 'family' && family.openPlace) {
+      family.openPlace(t.p, onClose);
+    } else if (t.kind === 'landmark') {
+      T.beep(880, 100);
+      Card.show({ title: t.lm.name, kid: t.lm.line, pic: PICS[t.lm.id], side: 'left', cls: 'landmark', onClose });
+    }
+  }
+
+  // If Jarvis family photos arrive while already viewing a country, seamlessly swap them in!
+  family.onLoaded = () => {
+    if (S.mode === 'country' && S.country && focusIdx < 0) makeTiles(S.country);
+  };
 
   function enter(c, ms, done) {
     S.mode = 'country'; S.country = c; S.lit.pt = c === 'pt' ? 1 : 0; S.lit.es = c === 'es' ? 1 : 0; S.vYaw = S.vPitch = 0;
@@ -69,10 +145,25 @@ export function attachCountry(k) {
     flyTo(...view(c), ms, () => { makeTiles(c); Card.show(countryCard(c)); done?.(); });
   }
   function exit(done) {
-    S.mode = 'globe'; S.country = null; S.lit.pt = S.lit.es = 0; focusLm = null;
+    S.mode = 'globe'; S.country = null; S.lit.pt = S.lit.es = 0; focusIdx = -1;
     Card.hide(); clearTiles();
     flyTo(S.yaw, Math.max(-1.1, Math.min(1.1, S.pitch)), DIST[S.zi], 0, 1100, done);
   }
+
+  // Scroll forward in Country view zooms smoothly into the pictures (or landmarks); scroll back steps out!
+  level.countryWheel = dir => {
+    const c = S.country;
+    if (!c) return dir < 0 ? 'out' : null;
+    if (dir > 0) {
+      if (!tiles.length) return null;
+      const next = focusIdx < 0 ? 0 : Math.min(tiles.length - 1, focusIdx + 1);
+      if (next !== focusIdx) openTile(c, next);
+      return null;
+    }
+    if (focusIdx > 0) { openTile(c, focusIdx - 1); return null; }
+    if (focusIdx === 0) { Card.hide(); return null; }
+    return 'out';
+  };
 
   level.switchTo = (name, opts, done) => {
     if (name === 'country' && opts.c && S.mode === 'globe') { enter(opts.c, 1200, done); return true; }
@@ -80,20 +171,23 @@ export function attachCountry(k) {
     return false;
   };
   level.enterCountry = enter;
-  // every frame (from the earth level's update): tiles + leader lines follow their places
   level.afterUpdate = () => {
     if (S.offX) camera.setViewOffset(1920, 1080, S.offX, 0, 1920, 1080); else camera.clearViewOffset();
     if (!tiles.length) return;
-    const show = !S.fly || focusLm;
+    const show = !S.fly || focusIdx >= 0;
     for (const t of tiles) {
-      const w = globe.localToWorld(ll(t.lm.lon, t.lm.lat)), a = project(w, camera);
-      const x = Math.max(130, Math.min(1790, a.x + t.lm.dx)), y = Math.max(250, Math.min(960, a.y + t.lm.dy));
+      const w = globe.localToWorld(ll(t.lon, t.lat)), a = project(w, camera);
+      const x = Math.max(130, Math.min(1790, a.x + t.dx)), y = Math.max(250, Math.min(960, a.y + t.dy));
       place(t.el, x, y, 220, 220, show && !S.fly);
       t.line.setAttribute('x1', a.x); t.line.setAttribute('y1', a.y); t.line.setAttribute('x2', x); t.line.setAttribute('y2', y);
       t.dot.setAttribute('cx', a.x); t.dot.setAttribute('cy', a.y);
     }
     leaders.style.opacity = S.fly ? '0' : '1';
-    family.render?.(S.country, lonlat => project(globe.localToWorld(ll(...lonlat)), camera), show && !S.fly);
   };
-  level.disposeCountry = () => { cancel?.(); clearTiles(); document.removeEventListener('langchange', names); camera.clearViewOffset(); };
+  level.disposeCountry = () => {
+    cancel?.(); clearTiles();
+    document.removeEventListener('langchange', names);
+    family.onLoaded = null;
+    camera.clearViewOffset();
+  };
 }

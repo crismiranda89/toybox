@@ -125,7 +125,7 @@ function makeEarth(ctx, opts) {
     },
     wheel(dir) {
       if (S.fly) return null;
-      if (S.mode === 'country') return dir < 0 ? 'out' : null;
+      if (S.mode === 'country') return level.countryWheel ? level.countryWheel(dir) : (dir < 0 ? 'out' : null);
       if (dir > 0) { if (S.zi < DIST.length - 1) S.zi++; return null; }
       if (S.zi === 0) return 'out';
       S.zi--; return null;
