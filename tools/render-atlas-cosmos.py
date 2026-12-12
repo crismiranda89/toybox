@@ -28,7 +28,7 @@ parser.add_argument("--samples", type=int, default=24)
 parser.add_argument("--start", type=int, default=1)
 parser.add_argument("--end", type=int, default=220)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
-parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50"], default="", help="Non-linear dense schedule (earth50 appends f160..f209 Sun->Earth)")
+parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50", "earth90"], default="", help="Non-linear dense schedule (earth90 renders 90 silky frames f160..f249 Sun->All8Planets->Earth)")
 args = parser.parse_args(argv)
 
 os.makedirs(args.out, exist_ok=True)
@@ -967,31 +967,31 @@ def build_hero_sun():
     nt.nodes.clear()
     tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
 
-    # Ultra-high-resolution NASA SDO multi-scale solar granulation (Scale=820 micro-cells + Scale=240 boiling plasma + sunspots!)
+    # Ultra-high-resolution NASA SDO 3-octave solar granulation (Scale=1550 micro-cells + Scale=420 plasma + sunspots!)
     vor = add_node(nt, "ShaderNodeTexVoronoi", (-940, 260))
-    vor.inputs["Scale"].default_value = 820.0
+    vor.inputs["Scale"].default_value = 1550.0
     nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
     gran = add_node(nt, "ShaderNodeMapRange", (-720, 260))
-    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.76
-    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.28
+    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.74
+    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.30
     nt.links.new(vor.outputs["Distance"], gran.inputs["Value"])
 
     ns = add_node(nt, "ShaderNodeTexNoise", (-940, 20))
-    ns.inputs["Scale"].default_value = 240.0; ns.inputs["Detail"].default_value = 14.0; ns.inputs["Roughness"].default_value = 0.76
-    ns.inputs["Distortion"].default_value = 1.4
+    ns.inputs["Scale"].default_value = 460.0; ns.inputs["Detail"].default_value = 15.0; ns.inputs["Roughness"].default_value = 0.82
+    ns.inputs["Distortion"].default_value = 1.6
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
     ns_c = add_node(nt, "ShaderNodeMapRange", (-720, 20))
-    ns_c.inputs["From Min"].default_value = 0.26; ns_c.inputs["From Max"].default_value = 0.74
-    ns_c.inputs["To Min"].default_value = 0.14; ns_c.inputs["To Max"].default_value = 1.0
+    ns_c.inputs["From Min"].default_value = 0.25; ns_c.inputs["From Max"].default_value = 0.75
+    ns_c.inputs["To Min"].default_value = 0.16; ns_c.inputs["To Max"].default_value = 1.0
     nt.links.new(ns.outputs["Fac"], ns_c.inputs["Value"])
 
     # Crisp dark sunspot groups with bright magnetic faculae rings
     sp_n = add_node(nt, "ShaderNodeTexNoise", (-940, -140))
-    sp_n.inputs["Scale"].default_value = 9.5; sp_n.inputs["Detail"].default_value = 6.0
+    sp_n.inputs["Scale"].default_value = 14.0; sp_n.inputs["Detail"].default_value = 7.0
     nt.links.new(tc.outputs["Object"], sp_n.inputs["Vector"])
     sp_m = add_node(nt, "ShaderNodeMapRange", (-720, -140))
-    sp_m.inputs["From Min"].default_value = 0.20; sp_m.inputs["From Max"].default_value = 0.26
-    sp_m.inputs["To Min"].default_value = 0.12; sp_m.inputs["To Max"].default_value = 1.0
+    sp_m.inputs["From Min"].default_value = 0.19; sp_m.inputs["From Max"].default_value = 0.25
+    sp_m.inputs["To Min"].default_value = 0.08; sp_m.inputs["To Max"].default_value = 1.0
     nt.links.new(sp_n.outputs["Fac"], sp_m.inputs["Value"])
 
     tex_m0 = add_node(nt, "ShaderNodeMath", (-560, 140)); tex_m0.operation = "MULTIPLY"
@@ -1093,14 +1093,24 @@ def build_hero_sun():
 #     and Earth appear beside it before zooming smoothly into pixel-matched Earth!
 # ---------------------------------------------------------------------------
 SUN_R = 0.42
-EARTH_R = SUN_R / 109.0         # 0.003853 — TRUE 1:109 Sun-to-Earth diameter ratio!
-MERCURY_R = EARTH_R * 0.383     # 0.001476 — true Mercury diameter
-VENUS_R = EARTH_R * 0.949       # 0.003657 — true Venus diameter
-# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y), spaced so that when
-# zoomed into the colossal Sun's right limb, Mercury, Venus & Earth appear as tiny true-scale dots beside it!
-MERCURY_POS = SUN_POS + Vector((0.52, 0.0, 0.0))
-VENUS_POS   = SUN_POS + Vector((0.64, 0.0, 0.0))
-EARTH_POS   = SUN_POS + Vector((0.78, 0.0, 0.0))
+EARTH_R   = SUN_R / 109.1       # 0.00385 — TRUE 1:109 Sun-to-Earth diameter ratio!
+MERCURY_R = SUN_R / 285.0       # 0.00147
+VENUS_R   = SUN_R / 115.0       # 0.00365
+MARS_R    = SUN_R / 205.0       # 0.00205
+JUPITER_R = SUN_R / 9.95        # 0.04221
+SATURN_R  = SUN_R / 11.9        # 0.03529
+URANUS_R  = SUN_R / 27.4        # 0.01533
+NEPTUNE_R = SUN_R / 28.2        # 0.01489
+
+# All 8 planets lined up at TRUE 109:1 scale beside the colossal Sun's right (+X) limb!
+MERCURY_POS = SUN_POS + Vector((0.48, 0.0, 0.0))
+VENUS_POS   = SUN_POS + Vector((0.54, 0.0, 0.0))
+EARTH_POS   = SUN_POS + Vector((0.61, 0.0, 0.0))
+MARS_POS    = SUN_POS + Vector((0.67, 0.0, 0.0))
+JUPITER_POS = SUN_POS + Vector((0.78, 0.0, 0.0))
+SATURN_POS  = SUN_POS + Vector((0.93, 0.0, 0.0))
+URANUS_POS  = SUN_POS + Vector((1.06, 0.0, 0.0))
+NEPTUNE_POS = SUN_POS + Vector((1.15, 0.0, 0.0))
 
 
 def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
@@ -1228,9 +1238,47 @@ def make_planet_mesh(name, tex_file, radius, location, roughness=0.82):
 def build_earth_and_planets():
     build_solar_flares()
 
-    # Real-dimension inner planets along the flyby path!
+    # All 8 Solar System planets at TRUE 109:1 proportion alongside the colossal Sun!
     make_planet_mesh("HeroMercury", "mercury.jpg", MERCURY_R, MERCURY_POS, roughness=0.92)
-    make_planet_mesh("HeroVenus", "venus.jpg", VENUS_R, VENUS_POS, roughness=0.68)
+    make_planet_mesh("HeroVenus",   "venus.jpg",   VENUS_R,   VENUS_POS,   roughness=0.68)
+    make_planet_mesh("HeroMars",    "mars.jpg",    MARS_R,    MARS_POS,    roughness=0.88)
+    make_planet_mesh("HeroJupiter", "jupiter.jpg", JUPITER_R, JUPITER_POS, roughness=0.72)
+    sat = make_planet_mesh("HeroSaturn", "saturn.jpg", SATURN_R, SATURN_POS, roughness=0.74)
+    make_planet_mesh("HeroUranus",  "uranus.jpg",  URANUS_R,  URANUS_POS,  roughness=0.70)
+    make_planet_mesh("HeroNeptune", "neptune.jpg", NEPTUNE_R, NEPTUNE_POS, roughness=0.70)
+
+    # Translucent Saturn Ring (unit circle scaled to 2.32*SATURN_R so Object coords span 0..1 cleanly!)
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type="NGON", location=SATURN_POS)
+    sring = bpy.context.active_object
+    sring.name = "HeroSaturnRing"
+    sring.scale = (SATURN_R * 2.32, SATURN_R * 2.32, 1.0)
+    sring.rotation_euler = Euler((math.radians(68.0), math.radians(-14.0), 0.0), "XYZ")
+    mat_sr = bpy.data.materials.new("HeroSaturnRingMat")
+    mat_sr.use_nodes = True
+    nt = mat_sr.node_tree; nt.nodes.clear()
+    tc_r = add_node(nt, "ShaderNodeTexCoord", (-900, 0))
+    vl_r = add_node(nt, "ShaderNodeVectorMath", (-680, 0)); vl_r.operation = "LENGTH"
+    nt.links.new(tc_r.outputs["Object"], vl_r.inputs[0])
+    # Ring spans r = 1.25*SATURN_R .. 2.30*SATURN_R -> 0.54 .. 0.99 in normalized circle radius
+    r_m = add_node(nt, "ShaderNodeValToRGB", (-440, 0))
+    rc = r_m.color_ramp
+    rc.elements[0].position = 0.52; rc.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    e1 = rc.elements.new(0.56); e1.color = (0.72, 0.72, 0.72, 1.0)
+    e2 = rc.elements.new(0.76); e2.color = (0.18, 0.18, 0.18, 1.0)   # Cassini division!
+    e3 = rc.elements.new(0.80); e3.color = (0.65, 0.65, 0.65, 1.0)
+    rc.elements[-1].position = 0.98; rc.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vl_r.outputs["Value"], r_m.inputs["Fac"])
+    bs_r = add_node(nt, "ShaderNodeBsdfPrincipled", (-180, 120))
+    bs_r.inputs["Base Color"].default_value = (0.86, 0.78, 0.62, 1.0)
+    bs_r.inputs["Roughness"].default_value = 0.75
+    tr_r = add_node(nt, "ShaderNodeBsdfTransparent", (-180, -80))
+    mx_r = add_node(nt, "ShaderNodeMixShader", (120, 40))
+    nt.links.new(r_m.outputs["Color"], mx_r.inputs["Fac"])
+    nt.links.new(tr_r.outputs["BSDF"], mx_r.inputs[1]); nt.links.new(bs_r.outputs["BSDF"], mx_r.inputs[2])
+    om_r = add_node(nt, "ShaderNodeOutputMaterial", (340, 40))
+    nt.links.new(mx_r.outputs["Shader"], om_r.inputs["Surface"])
+    sring.data.materials.append(mat_sr)
+    key_visibility(sring, 155, 200)
 
     # Match earth.js sun direction (0.9, 0.35, 0.75) relative to camera looking down -Z at EARTH_POS
     sun_dir = Vector((0.9, 0.35, 0.75)).normalized()
@@ -1420,15 +1468,13 @@ def build_camera():
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): TRUE 109:1 scale! Zoom onto the far-right limb of the colossal Sun (Sun sweeps LEFT with crisp
-        # 3D magnetic prominence flares against pure #000 space, tiny real-scale Mercury, Venus & Earth dots lined up beside it!),
-        # then zoom cleanly into Mercury -> Venus -> pixel-matched Earth!
-        (165, (SUN_POS.x + 0.54, SUN_POS.y, SUN_POS.z + 0.56), (SUN_POS.x + 0.54, SUN_POS.y, SUN_POS.z), 40.0),
-        (171, (MERCURY_POS.x + 0.04, MERCURY_POS.y, MERCURY_POS.z + 0.24), (MERCURY_POS.x + 0.04, MERCURY_POS.y, MERCURY_POS.z), 39.0),
-        (178, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.8), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
-        (186, (VENUS_POS.x - 0.02, VENUS_POS.y, VENUS_POS.z + 0.08), (VENUS_POS.x - 0.02, VENUS_POS.y, VENUS_POS.z), 37.0),
-        (194, (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z + VENUS_R * 4.8), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
-        (206, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 12.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
+        # Act 5 (f161..220): Sun sweeps LEFT to a super-big curving slice showing ALL 8 planets at TRUE 109:1 scale
+        # alongside it (t=172), then dives STRAIGHT INTO EARTH (no detours to Mercury/Venus!) all the way to pixel-matched Earth!
+        (170, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
+        (178, (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z + 0.96), (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z), 40.0),
+        (190, (EARTH_POS.x + 0.04, EARTH_POS.y, EARTH_POS.z + 0.36), (EARTH_POS.x + 0.04, EARTH_POS.y, EARTH_POS.z), 37.5),
+        (202, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + 0.11), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 35.0),
+        (212, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 10.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.2),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 
@@ -1492,6 +1538,13 @@ if args.mode == "lookdev":
     jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156, 178, 220]]
 elif args.mode == "frames":
     jobs = [(int(x.strip()), 0.0, f"frame_{int(x.strip()):04d}.png") for x in args.frames.split(",") if x.strip()]
+elif args.schedule == "earth90":
+    # 90 silky frames (f160..f249) from t=160.8 (full Sun) -> Sun slice + all 8 planets -> smooth dive straight into Earth!
+    jobs = []
+    for k in range(90):
+        t = 160.8 + (220.0 - 160.8) * (k / 89.0)
+        fi = int(math.floor(t))
+        jobs.append((fi, t - fi, f"frame_{160 + k:03d}.png"))
 elif args.schedule == "earth50":
     # Append 50 smooth frames (f160..f209) from t=161.2 (giant Sun) -> t=220.0 (pixel-matched Earth!)
     jobs = []
@@ -1541,11 +1594,16 @@ planets_to_track = [
     ("mercury", MERCURY_POS, MERCURY_R),
     ("venus",   VENUS_POS,   VENUS_R),
     ("earth",   EARTH_POS,   EARTH_R),
+    ("mars",    MARS_POS,    MARS_R),
+    ("jupiter", JUPITER_POS, JUPITER_R),
+    ("saturn",  SATURN_POS,  SATURN_R),
+    ("uranus",  URANUS_POS,  URANUS_R),
+    ("neptune", NEPTUNE_POS, NEPTUNE_R),
 ]
 
 for fi, sub, fname in jobs:
     scene.frame_set(fi, subframe=sub)
-    if args.schedule == "earth50" and fname.startswith("frame_"):
+    if args.schedule in ("earth50", "earth90") and fname.startswith("frame_"):
         fnum = int(fname.replace("frame_", "").replace(".png", ""))
         entry = {}
         cam_obj = scene.camera

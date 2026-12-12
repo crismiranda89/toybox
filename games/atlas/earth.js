@@ -126,7 +126,12 @@ function makeEarth(ctx, opts) {
     wheel(dir) {
       if (S.fly) return null;
       if (S.mode === 'country') return level.countryWheel ? level.countryWheel(dir) : (dir < 0 ? 'out' : null);
-      if (dir > 0) { if (S.zi < DIST.length - 1) S.zi++; return null; }
+      if (dir > 0) {
+        if (S.zi < DIST.length - 1) { S.zi++; return null; }
+        // Keep zooming in past closest Earth globe -> fly straight into Portugal!
+        level.pick('pt');
+        return null;
+      }
       if (S.zi === 0) return 'out';
       S.zi--; return null;
     },
@@ -193,6 +198,17 @@ function makeEarth(ctx, opts) {
   // arrive: glide from far (or near) to the rest distance
   attachCountry({ level, S, camera, globe, ll, yawFor, DIST });
   if (opts.country && ctx.gl) { S.mode = 'country'; level.enterCountry(opts.country, 1400); }
+  else if (opts.autoplay && ctx.gl) {
+    // Autoplay continuous tour: pause briefly on Earth, glide straight into Portugal, then open the first picture!
+    setTimeout(() => {
+      if (ctx.name === 'earth' && S.mode === 'globe' && !S.fly) {
+        level.pick('pt');
+        setTimeout(() => {
+          if (ctx.name === 'country' && S.mode === 'country') level.countryWheel?.(1);
+        }, 2400);
+      }
+    }, 1100);
+  }
   else if (opts.from && !opts.seamless) { const d0 = S.dist, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.dist = d0 + (DIST[S.zi] - d0) * e; if (k >= 1) S.fly = null; }; }
   if (!ctx.gl) fallback(level);
   if (typeof window !== 'undefined') window.atlasEarth = level;

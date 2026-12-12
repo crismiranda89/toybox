@@ -6,20 +6,25 @@
 import { ctx, register, deeper, setPlaying } from './core.js';
 
 const T = ctx.T;
-const BRANCH = 195;        // shared frames: 0..194 (Big Bang -> Venus)
-const WORLD_COUNT = 210;   // f000..f209
+const BRANCH = 195;        // shared frames: 0..194 (Big Bang -> Sun -> Solar System lineup)
+const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direct Earth dive!)
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 7;
+const COSMOS_VER = 8;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
 
 const PLANET_LABELS = {
-  mercury: { pt: 'Mercúrio', en: 'Mercury', dir: -1 },
-  venus:   { pt: 'Vénus',    en: 'Venus',   dir:  1 },
-  earth:   { pt: 'Terra',    en: 'Earth',   dir: -1 },
+  mercury: { pt: 'Mercúrio', en: 'Mercury', dir: -1, len: 52 },
+  venus:   { pt: 'Vénus',    en: 'Venus',   dir:  1, len: 52 },
+  earth:   { pt: 'Terra',    en: 'Earth',   dir: -1, len: 92 },
+  mars:    { pt: 'Marte',    en: 'Mars',    dir:  1, len: 92 },
+  jupiter: { pt: 'Júpiter',  en: 'Jupiter', dir: -1, len: 58 },
+  saturn:  { pt: 'Saturno',  en: 'Saturn',  dir:  1, len: 62 },
+  uranus:  { pt: 'Urano',    en: 'Uranus',  dir: -1, len: 56 },
+  neptune: { pt: 'Neptuno',  en: 'Neptune', dir:  1, len: 56 },
 };
 let planetTracks = null;
 fetch(`assets/cosmos/planet_tracks.json?v=${COSMOS_VER}`)
@@ -32,15 +37,15 @@ const SHARED_EPOCHS = [
   { max: 84, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
   { max: 104, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
   { max: 139, name: { pt: 'Via Láctea', en: 'Milky Way' } },
-  { max: 170, name: { pt: 'Sol', en: 'The Sun' } },
-  { max: 181, name: { pt: 'Mercúrio', en: 'Mercury' } },
-  { max: 194, name: { pt: 'Vénus', en: 'Venus' } },
+  { max: 172, name: { pt: 'Sol', en: 'The Sun' } },
+  { max: 194, name: { pt: 'Sistema Solar', en: 'Solar System' } },
 ];
 
 const EPOCHS_BY_STORY = {
   world: [
     ...SHARED_EPOCHS,
-    { max: 209, name: { pt: 'Terra', en: 'Earth' } },
+    { max: 205, name: { pt: 'Sistema Solar', en: 'Solar System' } },
+    { max: 249, name: { pt: 'Terra', en: 'Earth' } },
   ],
   dino: [
     ...SHARED_EPOCHS,
@@ -207,13 +212,13 @@ function makeGalaxy(ctx, opts) {
       g2d.globalAlpha = 1;
     }
 
-    // Subtle gray pointer callouts locked to exact Blender-projected planet dot pixels (f160..f206)
-    if (planetTracks && i0 >= 160 && (story === 'world' ? i0 <= 207 : i0 < BRANCH)) {
+    // Subtle gray pointer callouts locked to exact Blender-projected planet dot pixels (f160..f246)
+    if (planetTracks && i0 >= 160 && (story === 'world' ? i0 <= 246 : i0 < BRANCH)) {
       const t0 = planetTracks[String(i0)];
       const t1 = planetTracks[String(i1)];
       if (t0) {
         g2d.save();
-        g2d.font = '700 22px "Toybox Round", "Nunito", system-ui, sans-serif';
+        g2d.font = '700 20px "Toybox Round", "Nunito", system-ui, sans-serif';
         g2d.textBaseline = 'middle';
         for (const [key, meta] of Object.entries(PLANET_LABELS)) {
           const a = t0[key];
@@ -225,24 +230,24 @@ function makeGalaxy(ctx, opts) {
           const sx = ox + px * scale;
           const sy = oy + py * scale;
           const sr = rpx * scale;
-          if (sx < 45 || sx > 1875 || sy < 45 || sy > 960 || sr > 185) continue;
-          // Fade gently near screen edges and as the planet grows large up close
-          const edgeA = Math.min(1, (sx - 45) / 80, (1875 - sx) / 80);
+          if (sx < 38 || sx > 1882 || sy < 45 || sy > 960 || sr > 185) continue;
+          const edgeA = Math.min(1, (sx - 38) / 70, (1882 - sx) / 70);
           const sizeA = sr > 125 ? Math.max(0, (185 - sr) / 60) : 1;
           const alpha = Math.max(0, Math.min(1, edgeA * sizeA));
           if (alpha < 0.03) continue;
 
-          const ringR = Math.max(10, sr + 7);
+          const ringR = Math.max(8, sr + 6);
           const dir = meta.dir; // -1 = above, +1 = below
-          const flipX = sx > 1620 ? -1 : 1; // keep labels inside right edge of screen!
-          const x1 = sx + flipX * ringR * 0.65;
-          const y1 = sy + dir * ringR * 0.76;
-          const x2 = sx + flipX * (ringR + 28);
-          const y2 = sy + dir * (ringR + 48);
-          const x3 = x2 + flipX * 22;
+          const len = meta.len || 52;
+          const flipX = sx > 1650 ? -1 : 1;
+          const x1 = sx + flipX * ringR * 0.55;
+          const y1 = sy + dir * ringR * 0.83;
+          const x2 = sx + flipX * (ringR + 18);
+          const y2 = sy + dir * (ringR + len);
+          const x3 = x2 + flipX * 16;
 
-          g2d.strokeStyle = `rgba(188, 196, 212, ${(0.62 * alpha).toFixed(3)})`;
-          g2d.lineWidth = 1.6;
+          g2d.strokeStyle = `rgba(188, 196, 212, ${(0.58 * alpha).toFixed(3)})`;
+          g2d.lineWidth = 1.5;
           g2d.beginPath();
           g2d.arc(sx, sy, ringR, 0, Math.PI * 2);
           g2d.stroke();
@@ -255,7 +260,7 @@ function makeGalaxy(ctx, opts) {
 
           g2d.textAlign = flipX < 0 ? 'right' : 'left';
           g2d.fillStyle = `rgba(210, 216, 228, ${(0.88 * alpha).toFixed(3)})`;
-          g2d.fillText(T.t(meta), x3 + flipX * 10, y2);
+          g2d.fillText(T.t(meta), x3 + flipX * 8, y2);
         }
         g2d.restore();
       }
@@ -303,13 +308,13 @@ function makeGalaxy(ctx, opts) {
     update(dt, now) {
       if (S.fly) S.fly(now);
       else if (ctx.playing) {
-        // Smooth cinematic autoplay (gentle 12.5 fps; slightly slower 9.5 fps during Sun -> Mercury -> Venus -> Earth / Comet showcase)
-        const rate = S.pos >= 158 ? 9.5 : 12.5;
+        // Smooth cinematic autoplay (13 fps; slightly gentler 10.5 fps through Sun -> All 8 Planets -> Earth dive)
+        const rate = S.pos >= 158 ? 10.5 : 13.0;
         S.target = Math.min(LAST, S.target + dt * rate);
         S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 9.0));
         if (S.pos >= LAST - 0.15) {
           setPlaying(false);
-          deeper();
+          deeper({ autoplay: true });
         }
       } else {
         S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 7.5));

@@ -8,20 +8,22 @@ import { family } from './country.js';
 
 const T = ctx.T;
 const TIMEOUT_MS = 2500;
-const JARVIS = 'https://192.168.68.200:8444';
+const JARVIS_HTTPS = 'https://192.168.68.200:8444';
+const JARVIS_TV_HTTP = 'http://192.168.68.200:8450';
 const WORDS = { been: { pt: 'Já estivemos aqui!', en: "We've been here!" } };
 
-function base() {
+function bases() {
   const q = ctx.Q.get('jarvis');
   if (q) {
     try {
       const u = new URL(q);
       const priv = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(u.hostname);
-      return priv && /^https?:$/.test(u.protocol) ? u.origin : null;
-    } catch (e) { return null; }
+      return priv && /^https?:$/.test(u.protocol) ? [u.origin] : [];
+    } catch (e) { return []; }
   }
-  if (location.pathname.startsWith('/atlas/')) return location.origin;
-  return JARVIS;
+  if (location.pathname.startsWith('/atlas/')) return [location.origin];
+  // On plain HTTP (e.g. LG TV or local dev), try the TV plain-HTTP edge (:8450) as fallback after HTTPS (:8444)
+  return location.protocol === 'http:' ? [JARVIS_TV_HTTP, JARVIS_HTTPS] : [JARVIS_HTTPS];
 }
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -54,16 +56,21 @@ family.openPlace = (p, onClose) => {
 };
 
 async function load() {
-  const b = base(); if (!b) return;
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
-  try {
-    const r = await fetch(b + '/api/atlas/family', { signal: ac.signal, cache: 'no-store', mode: 'cors', credentials: 'omit' });
-    if (!r.ok) return;
-    family.places = clean(await r.json());
-    family.base = b;
-    family.onLoaded?.();
-  } catch (e) { /* not at home: fallback cleanly to curated landmarks */ }
-  finally { clearTimeout(timer); }
+  for (const b of bases()) {
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+    try {
+      const r = await fetch(b + '/api/atlas/family', { signal: ac.signal, cache: 'no-store', mode: 'cors', credentials: 'omit' });
+      if (!r.ok) continue;
+      const places = clean(await r.json());
+      if (places.length) {
+        family.places = places;
+        family.base = b;
+        family.onLoaded?.();
+        return;
+      }
+    } catch (e) { /* try next candidate or fallback cleanly to curated landmarks */ }
+    finally { clearTimeout(timer); }
+  }
 }
 
 load();
