@@ -11,7 +11,7 @@ set -eu
 A=$1; B=$2; LEVEL=$3; MODE=${4:-preview}
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
 CLAUDE="/Volumes/Samsung 990 PRO/Claude"
-OUT="$CLAUDE/game-studio-renders/atlas-dense/$MODE"
+OUT="$CLAUDE/atlas-previews/smooth/$MODE"
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 COSMOS="$REPO/games/atlas/assets/cosmos"
 mkdir -p "$OUT"
