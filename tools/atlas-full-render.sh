@@ -26,7 +26,8 @@ busy() {
 }
 render() {  # A B LEVEL
   if why=$(busy); then echo "paused: $why"; exit 3; fi
-  "$BLENDER" -b -P "$HERE/render-atlas-cosmos.py" -- --mode full --dense "$1:$2:$3" --skip-existing --out "$PNG" \
+  # a frame can stall while ComfyUI holds the GPU: give each chunk 20 min, the next pass resumes it
+  timeout 1200 "$BLENDER" -b -P "$HERE/render-atlas-cosmos.py" -- --mode full --dense "$1:$2:$3" --skip-existing --out "$PNG" \
     --width 1920 --height 1080 --samples 24 --tracks "$FULL/planet_tracks.json" 2>&1 | grep -E "Error|Traceback" || true
   for p in "$PNG"/frame_*.png; do
     n=$(basename "$p" .png | sed -e 's/^frame_/f/' -e 's/_00$//'); w="$FULL/$n.webp"
@@ -38,11 +39,15 @@ render() {  # A B LEVEL
 # level 0: live frames whose look did not change are copied; the rest re-rendered with today's scene
 [ -e "$FULL/planet_tracks.json" ] || cp "$LIVE/planet_tracks.json" "$FULL/planet_tracks.json"
 for i in $(seq 140 149) $(seq 159 249); do n=$(printf f%03d "$i"); [ -e "$FULL/$n.webp" ] || cp "$LIVE/$n.webp" "$FULL/$n.webp"; done
-render 150 158 0
-a=0; while [ $a -le 139 ]; do b=$((a + 24)); [ $b -gt 139 ] && b=139; render $a $b 0; a=$((b + 1)); done
+for pass in 1 2 3; do
+  render 150 158 0
+  a=0; while [ $a -le 139 ]; do b=$((a + 24)); [ $b -gt 139 ] && b=139; render $a $b 0; a=$((b + 1)); done
+done
 L=1
 while [ $L -le "$MAXL" ]; do
-  a=0; while [ $a -lt 249 ]; do b=$((a + 25)); [ $b -gt 249 ] && b=249; render $a $b $L; a=$b; done
+  for pass in 1 2 3; do
+    a=0; while [ $a -lt 249 ]; do b=$((a + 25)); [ $b -gt 249 ] && b=249; render $a $b $L; a=$b; done
+  done
   echo "== level $L complete ($((1 << L))x)"
   L=$((L + 1))
 done
