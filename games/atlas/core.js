@@ -137,6 +137,7 @@ export const WORDS = {
   famReal: { pt: 'Vida real', en: 'Real life' }, famRaptor: { pt: 'Raptores', en: 'Raptors' }, famNeander: { pt: 'Neandertais', en: 'Neanderthals' },
   hits: { pt: 'Acerta', en: 'Hits' }, hitsSub: { pt: 'O último dia dos dinossauros', en: "The dinosaurs' last day" },
   misses: { pt: 'Falha', en: 'Misses' }, missesSub: { pt: 'Os raptores continuam', en: 'The raptors live on' },
+  valley: { pt: 'Visitar os dinossauros', en: 'Visit the dinosaurs' },
   credits: { pt: 'Texturas: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Mapas antigos: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)', en: 'Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Ancient maps: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)' },
   nogl: { pt: 'Este ecrã não consegue mostrar 3D: aqui fica a versão simples.', en: 'This screen cannot show 3D: here is the simple version.' },
 };
@@ -234,9 +235,8 @@ export function out(toHub = false) {   // one level out; at the top only Back/Ho
 const DRIFT_END_VIEW = { lon: 10, lat: 48, dist: 1.76, zi: 6 };
 export function deeper(opts) {
   if (ctx.name === 'solar') return go('earth', { ...opts });
-  if (ctx.name === 'galaxy' && ctx.story === 'dino' && ctx.dinoBranch === 'hit') return go('earth', { ...opts, seamless: true, view: DRIFT_END_VIEW });
-  // dino story: Misses ends with the dinosaurs living on (dino.js); Hits ends at today's Earth, like the world story
-  if (ctx.name === 'galaxy' && ctx.story === 'dino' && ctx.dinoBranch === 'miss' && LEVELS.dino) return go('dino', { ...opts, seamless: true });
+  // dino story: Hits and Misses both end with the drift to today's Earth, then fly to the family photos (Raptors first)
+  if (ctx.name === 'galaxy' && ctx.story === 'dino' && ctx.dinoBranch) return go('earth', { ...opts, seamless: true, view: DRIFT_END_VIEW, photos: 'raptor' });
   const i = ORDER.indexOf(ctx.name);
   for (let j = i + 1; j < ORDER.length; j++) if (LEVELS[ORDER[j]] && ORDER[j] !== 'country') {
     return go(ORDER[j], { ...opts, seamless: ctx.name === 'galaxy' && ORDER[j] === 'earth' });

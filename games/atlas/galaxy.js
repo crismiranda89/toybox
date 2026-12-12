@@ -4,15 +4,17 @@
 //   'dino' (#1215, frames from the dino session, 20 fps): glide from Atlas's Earth back to 66 million years ago
 //     (dino-hit h000..h038), pause: "What if the asteroid..." Hits / Misses.
 //     Hits:   impact h039..h274 -> continents drift to today (dino-drift r000..r122) -> earth.js
-//     Misses: the asteroid grazes the sky and flies off (dino-miss m000..m235) -> dino.js (the dinosaurs live on)
-import { ctx, register, deeper, setPlaying } from './core.js';
+//     Misses: the asteroid grazes the sky and flies off (dino-miss m000..m235) -> the same drift to today -> earth.js
+//     Both end on the family photos, Raptors first (the dinosaur valley, dino.js, has its own button on the choice screen)
+import { ctx, register, deeper, setPlaying, go } from './core.js';
 
 const T = ctx.T;
 const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direct Earth dive!)
 const BRANCH = WORLD_COUNT;                 // the dino story goes on after the last shared frame
 const HIT_N = 275, MISS_N = 236, DRIFT_N = 123, GLIDE = 39;
 const CHOICE = BRANCH + GLIDE - 1;          // 288: last glide frame, the Hits / Misses pause
-const DINO_LAST = { none: CHOICE, hit: BRANCH + HIT_N + DRIFT_N - 1, miss: CHOICE + MISS_N };   // 288 / 647 / 524
+const DINO_LAST = { none: CHOICE, hit: BRANCH + HIT_N + DRIFT_N - 1, miss: CHOICE + MISS_N + DRIFT_N };   // 288 / 647 / 647
+const MISS_DRIFT = CHOICE + 1 + MISS_N;   // 525: first drift frame after Misses
 const IMPACT = BRANCH + 186;                // h186: the asteroid hits
 
 const COSMOS_VER = 13;
@@ -102,7 +104,10 @@ const DINO_EPOCHS = {
     { max: BRANCH + HIT_N + 89, name: { pt: 'Idade do Gelo', en: 'Ice Age' } },
     { max: DINO_LAST.hit, name: { pt: 'Hoje', en: 'Today' } }],
   miss: [...DINO_HEAD,
-    { max: DINO_LAST.miss, name: { pt: 'Por um triz', en: 'A near miss' } }],
+    { max: MISS_DRIFT - 1, name: { pt: 'Por um triz', en: 'A near miss' } },
+    { max: MISS_DRIFT + 77, name: { pt: 'Os continentes', en: 'Moving continents' } },
+    { max: MISS_DRIFT + 89, name: { pt: 'Idade do Gelo', en: 'Ice Age' } },
+    { max: DINO_LAST.miss, name: { pt: 'Hoje', en: 'Today' } }],
 };
 
 // time pill + captions for the dino story (frame data: the dino session's hd-drift-v3/ages.txt)
@@ -146,7 +151,12 @@ function dinoWords(pos) {   // -> { time, cap } word pairs (null = hidden)
   if (k < 0) return { time: null, cap: null };
   if (k < GLIDE - 1) return { time: k < 12 ? null : yearsWords(66e6), cap: CAPTIONS.back };
   if (k === GLIDE - 1) return { time: yearsWords(66e6), cap: null };   // the Hits / Misses pause
-  if (ctx.dinoBranch === 'miss') return { time: yearsWords(66e6), cap: k < 120 ? CAPTIONS.rock : k < 186 ? CAPTIONS.entry : CAPTIONS.missed };
+  if (ctx.dinoBranch === 'miss') {
+    const j = k - GLIDE;   // miss frame; after the last one, the drift
+    if (j < MISS_N) return { time: yearsWords(66e6), cap: k < 120 ? CAPTIONS.rock : k < 186 ? CAPTIONS.entry : CAPTIONS.missed };
+    const d = driftYears(j - MISS_N);
+    return { time: yearsWords(d.y), cap: CAPTIONS[d.cap] };
+  }
   if (k < HIT_N) return { time: yearsWords(66e6), cap: k < 117 ? CAPTIONS.rock : k < 186 ? CAPTIONS.entry : k < 247 ? CAPTIONS.impact : CAPTIONS.after };
   const d = driftYears(k - HIT_N);
   return { time: yearsWords(d.y), cap: CAPTIONS[d.cap] };
@@ -243,7 +253,10 @@ function preloadPool(pool, priorityIndex = 0) {
 function getFrameSlot(story, pos) {   // pos in old frame units (a multiple of 1/D)
   if (story === 'dino' && pos > BRANCH - 0.5) {
     const k = Math.round(pos) - BRANCH;
-    if (ctx.dinoBranch === 'miss' && k >= GLIDE) return { pool: pools.miss, i: Math.min(MISS_N - 1, k - GLIDE) };
+    if (ctx.dinoBranch === 'miss' && k >= GLIDE) {
+      const j = k - GLIDE;
+      return j < MISS_N ? { pool: pools.miss, i: j } : { pool: pools.drift, i: Math.min(DRIFT_N - 1, j - MISS_N) };
+    }
     if (k < HIT_N) return { pool: pools.hit, i: k };
     return { pool: pools.drift, i: Math.min(DRIFT_N - 1, k - HIT_N) };
   }
@@ -309,7 +322,7 @@ function makeGalaxy(ctx, opts) {
     if (story !== 'dino') return;
     preloadPool(pools.hit, c.pool === pools.hit ? c.i : 0);
     if (ctx.dinoBranch === 'hit') preloadPool(pools.drift, c.pool === pools.drift ? c.i : 0);
-    if (ctx.dinoBranch === 'miss') preloadPool(pools.miss, c.pool === pools.miss ? c.i : 0);
+    if (ctx.dinoBranch === 'miss') { preloadPool(pools.miss, c.pool === pools.miss ? c.i : 0); preloadPool(pools.drift, c.pool === pools.drift ? c.i : 0); }
   };
 
   const S = {
@@ -420,9 +433,9 @@ function makeGalaxy(ctx, opts) {
     g2d.drawImage(img0, 0, 0, 1920, 1080);
     // #1215 a 0.3 s crossfade where the cosmos frames hand over to the dino frames (f249 <-> h000): two renders
     const pool = getLoadedImg(story, idx) ? getFrameSlot(story, idx).pool : S.prevPool;
-    if (S.prevImg && pool !== S.prevPool && (pool === pools.cosmos || S.prevPool === pools.cosmos)) S.fade = { img: S.prevImg, t0: performance.now() };
+    if (S.prevImg && pool !== S.prevPool && (pool === pools.cosmos || S.prevPool === pools.cosmos || (pool === pools.drift && S.prevPool === pools.miss) || (pool === pools.miss && S.prevPool === pools.drift))) S.fade = { img: S.prevImg, t0: performance.now(), ms: S.prevPool === pools.cosmos || pool === pools.cosmos ? 300 : 700 };
     if (S.fade) {
-      const k = (performance.now() - S.fade.t0) / 300;
+      const k = (performance.now() - S.fade.t0) / S.fade.ms;
       if (k < 1) { g2d.globalAlpha = 1 - k * k * (3 - 2 * k); g2d.drawImage(S.fade.img, 0, 0, 1920, 1080); g2d.globalAlpha = 1; }
       else S.fade = null;
     }
@@ -618,6 +631,8 @@ qualityToggle?.addEventListener('choose', () => {
 });
 
 // #1215 Hits / Misses buttons (shown at the pause after the glide back to 66 million years ago)
+// the dinosaur valley (dino.js) is no longer the end of Misses; the kid can still visit it from the choice screen
+document.getElementById('dinoValley')?.addEventListener('choose', () => { T.beep?.(640, 90); go('dino'); });
 for (const [id, b] of [['dinoHit', 'hit'], ['dinoMiss', 'miss']]) {
   document.getElementById(id)?.addEventListener('choose', () => { T.beep?.(b === 'hit' ? 520 : 760, 90); window.atlasGalaxy?.choose?.(b); });
 }

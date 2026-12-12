@@ -3,7 +3,7 @@
 // drag rotates with momentum; the wheel zooms in steps; D-pad turns it. Portugal and Spain light up and are picked by
 // dwell (DOM hit boxes ≥ 220 px follow them); every other country is dimmed and not pickable.
 import { ctx, register, tex, stars, makeHit, place, project, go, Card } from './core.js';
-import { attachCountry, countryCard } from './country.js';
+import { attachCountry, family, countryCard } from './country.js';
 import { COUNTRIES } from './content.js';
 import { FLAGS } from './flags.js';
 
@@ -205,6 +205,21 @@ function makeEarth(ctx, opts) {
   // arrive: glide from far (or near) to the rest distance
   attachCountry({ level, S, camera, globe, ll, yawFor, DIST });
   if (opts.country && ctx.gl) { S.mode = 'country'; level.enterCountry(opts.country, 1400); }
+  else if (opts.photos && ctx.gl) {
+    // #1215 end of the dino story: fly to the family photos, in the chosen version (Raptors) where a place has it
+    const t0 = performance.now();
+    const tryGo = () => {
+      if (ctx.level !== level || S.mode !== 'globe') return;
+      const ps = family.places || [];
+      if (!ps.length) { if (performance.now() - t0 < 6000) setTimeout(tryGo, 500); return; }
+      if (S.fly || ctx.gliding) { if (performance.now() - t0 < 10000) setTimeout(tryGo, 300); return; }
+      const p = ps.find(q => family.has?.(q, opts.photos) && ['pt', 'es', 'mx'].includes(q.cc)) || ps.find(q => q.cc === 'pt') || ps[0];
+      if (family.has?.(p, opts.photos)) family.setMode(opts.photos);
+      level.pick(p.cc);
+      setTimeout(() => { if (ctx.name === 'country') level.openPlace?.(p); }, 2400);
+    };
+    setTimeout(tryGo, 1400);
+  }
   else if (opts.autoplay && ctx.gl) {
     // Autoplay continuous tour: pause briefly on Earth, glide straight into Portugal, then open the first picture!
     setTimeout(() => {

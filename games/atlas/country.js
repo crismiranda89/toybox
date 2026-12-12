@@ -173,6 +173,7 @@ export function attachCountry(k) {
     return false;
   };
   level.enterCountry = enter;
+  level.openPlace = p => { const i = tiles.findIndex(t => t.kind === 'family' && t.p === p); if (i >= 0 && S.country) openTile(S.country, i); return i >= 0; };
   level.afterUpdate = () => {
     if (S.offX) camera.setViewOffset(1920, 1080, S.offX, 0, 1920, 1080); else camera.clearViewOffset();
     if (!tiles.length) return;

@@ -164,6 +164,8 @@ function setMode(m) {
     if (full) openFull();   // and stay full screen
   }
 }
+family.setMode = setMode;
+family.has = (p, m) => !!family.variants?.[norm(p.label)]?.[m]?.length;
 document.querySelectorAll('#famMode .fm-seg').forEach(b => b.addEventListener('choose', () => { T.beep(660 + 120 * ['real', 'raptor', 'neanderthal'].indexOf(b.dataset.mode), 80); setMode(b.dataset.mode); }));
 
 load();

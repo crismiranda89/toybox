@@ -85,6 +85,8 @@
   .dchoice img { width: 250px; height: 250px; border-radius: 50%; }
   .dchoice b { font-size: 40px; font-weight: 800; }
   .dchoice span { font-size: 24px; font-weight: 700; opacity: .8; }
+  .dchoice.dvalley { flex-direction: row; padding: 14px 34px; border-radius: 34px; }
+  .dchoice.dvalley b { font-size: 28px; }
   .dchoice.tb-hover { transform: translateY(-6px) scale(1.04); background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 225, 140, 0.7); }
   #famMode { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); z-index: 9; display: none; gap: 10px; padding: 8px;
     border-radius: 44px; background: rgba(8, 10, 16, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.16); }
@@ -306,6 +308,7 @@
     <div class="dchoice" id="dinoHit" data-dwell="1300" aria-label="Hits"><img src="assets/dino-ui/icon-hit.png" alt=""><b data-t="hits"></b><span data-t="hitsSub"></span></div>
     <div class="dchoice" id="dinoMiss" data-dwell="1300" aria-label="Misses"><img src="assets/dino-ui/icon-miss.png" alt=""><b data-t="misses"></b><span data-t="missesSub"></span></div>
   </div>
+  <div class="dchoice dvalley" id="dinoValley" data-dwell="1300" aria-label="Dinosaur valley"><b data-t="valley"></b></div>
 </div>
 <div id="toast"></div>
 <div id="veil"></div>
@@ -324,6 +327,6 @@
   fit(); addEventListener('resize', fit);
 })();</script>
 <script src="../../shared/remote.js"></script>
-<script type="module" src="main.js?v=19"></script>
+<script type="module" src="main.js?v=20"></script>
 </body>
 </html>
