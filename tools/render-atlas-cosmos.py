@@ -1073,18 +1073,26 @@ def build_hero_sun():
     out_c = add_node(nt, "ShaderNodeOutputMaterial", (560, 40))
     nt.links.new(em_c.outputs["Emission"], out_c.inputs["Volume"])
     cor.data.materials.append(mat_c)
-    key_visibility(cor, 130, TOTAL_FRAMES)
+    key_visibility(cor, 130, 182)
+    for f, sc in [(130, 1.0), (160, 1.0), (170, 0.52), (182, 0.35)]:
+        cor.scale = (sc, sc, sc); cor.keyframe_insert("scale", frame=f)
+    make_smooth_fcurves(cor)
     return sun, cor
 
 
 # ---------------------------------------------------------------------------
-# 4b. ACT 5 — SOLAR SYSTEM FLYBY -> PLANET EARTH (pixel-matched to earth.js!)
-#     Earth sits to the front-left of SUN_POS so sunlight hits its front-right
-#     at earth.js's exact (0.9, 0.35, 0.75) direction. Uses the exact same
-#     NASA Blue Marble day, night, and cloud textures + Fresnel blue atmosphere!
+# 4b. ACT 5 — SUN RIGHT-LIMB FLARES -> REAL-DIMENSION MERCURY -> VENUS -> EARTH
+#     Camera zooms past the far-right limb of the colossal Sun (Sun sweeps LEFT
+#     out of frame revealing glowing solar flares against deepening #000 space),
+#     then glides past real-proportion Mercury (0.38x Earth) and Venus (0.95x)
+#     straight up to pixel-matched Earth (earth.js 35 deg vFOV, dist=4.2*R)!
 # ---------------------------------------------------------------------------
-EARTH_R = 0.32
-EARTH_POS = SUN_POS + Vector((-3.2, -0.35, 1.35))
+EARTH_R = 0.052
+MERCURY_R = EARTH_R * 0.38   # true relative diameter!
+VENUS_R = EARTH_R * 0.95     # true relative diameter!
+MERCURY_POS = SUN_POS + Vector((1.72, 0.16, 0.52))
+VENUS_POS = SUN_POS + Vector((2.68, 0.10, 0.28))
+EARTH_POS = SUN_POS + Vector((3.72, 0.04, 0.0))
 
 
 def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
@@ -1099,17 +1107,116 @@ def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
     return node
 
 
+def build_solar_flares():
+    """Organic volumetric coronal flare plumes erupting off the Sun's right (+X) limb (zero solid torus tubes!)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, radius=0.72, location=SUN_POS)
+    fl = bpy.context.active_object
+    fl.name = "SolarFlaresVolume"
+
+    mat = bpy.data.materials.new("SolarFlaresVolMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1300, 0))
+    sep = add_node(nt, "ShaderNodeSeparateXYZ", (-1080, 220))
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    vlen = add_node(nt, "ShaderNodeVectorMath", (-1080, 0)); vlen.operation = "LENGTH"
+    nt.links.new(tc.outputs["Object"], vlen.inputs[0])
+    vn = add_node(nt, "ShaderNodeVectorMath", (-1080, -220)); vn.operation = "NORMALIZE"
+    nt.links.new(tc.outputs["Object"], vn.inputs[0])
+
+    # Radial band just outside the photosphere (r = 0.44..0.95 in unit sphere -> 0.40..0.87 world)
+    r_band = add_node(nt, "ShaderNodeValToRGB", (-800, 40))
+    cr = r_band.color_ramp
+    cr.interpolation = "B_SPLINE"
+    cr.elements[0].position = 0.42; cr.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    e1 = cr.elements.new(0.50); e1.color = (1.0, 1.0, 1.0, 1.0)
+    e2 = cr.elements.new(0.72); e2.color = (0.35, 0.35, 0.35, 1.0)
+    cr.elements[-1].position = 0.94; cr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vlen.outputs["Value"], r_band.inputs["Fac"])
+
+    # Emphasize flares along the +X (right) limb facing the camera flyby
+    limb_x = add_node(nt, "ShaderNodeMapRange", (-800, 260)); limb_x.interpolation_type = "SMOOTHSTEP"
+    limb_x.inputs["From Min"].default_value = -0.1; limb_x.inputs["From Max"].default_value = 0.55
+    limb_x.inputs["To Min"].default_value = 0.25; limb_x.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["X"], limb_x.inputs["Value"])
+
+    # Streaky radial-warped coronal prominence wisps (high distortion = authentic magnetic plasma loops!)
+    v_sc = add_node(nt, "ShaderNodeVectorMath", (-840, -220)); v_sc.operation = "SCALE"; v_sc.inputs["Scale"].default_value = 3.8
+    nt.links.new(vn.outputs["Vector"], v_sc.inputs[0])
+    n1 = add_node(nt, "ShaderNodeTexNoise", (-620, -220))
+    n1.inputs["Scale"].default_value = 3.2; n1.inputs["Detail"].default_value = 5.0
+    n1.inputs["Roughness"].default_value = 0.72; n1.inputs["Distortion"].default_value = 2.4
+    nt.links.new(v_sc.outputs["Vector"], n1.inputs["Vector"])
+
+    # Carve razor-sharp wispy plasma streamers out of pure black space
+    s_sub = add_node(nt, "ShaderNodeMath", (-400, -220)); s_sub.operation = "SUBTRACT"; s_sub.inputs[1].default_value = 0.5
+    nt.links.new(n1.outputs["Fac"], s_sub.inputs[0])
+    s_abs = add_node(nt, "ShaderNodeMath", (-240, -220)); s_abs.operation = "ABSOLUTE"
+    nt.links.new(s_sub.outputs["Value"], s_abs.inputs[0])
+    wisp = add_node(nt, "ShaderNodeMapRange", (-60, -220)); wisp.interpolation_type = "SMOOTHSTEP"
+    wisp.inputs["From Min"].default_value = 0.0; wisp.inputs["From Max"].default_value = 0.085
+    wisp.inputs["To Min"].default_value = 1.0; wisp.inputs["To Max"].default_value = 0.0
+    nt.links.new(s_abs.outputs["Value"], wisp.inputs["Value"])
+
+    m1 = add_node(nt, "ShaderNodeMath", (160, 40)); m1.operation = "MULTIPLY"
+    nt.links.new(r_band.outputs["Color"], m1.inputs[0]); nt.links.new(limb_x.outputs["Result"], m1.inputs[1])
+    m2 = add_node(nt, "ShaderNodeMath", (340, 0)); m2.operation = "MULTIPLY"
+    nt.links.new(m1.outputs["Value"], m2.inputs[0]); nt.links.new(wisp.outputs["Result"], m2.inputs[1])
+    st = add_node(nt, "ShaderNodeMath", (520, 0)); st.operation = "MULTIPLY"; st.inputs[1].default_value = 14.0
+    nt.links.new(m2.outputs["Value"], st.inputs[0])
+
+    # Fiery NASA SDO solar flare color: white-gold base -> blazing orange -> deep crimson outer plasma
+    col_r = add_node(nt, "ShaderNodeValToRGB", (180, 260))
+    col_r.color_ramp.elements[0].position = 0.46; col_r.color_ramp.elements[0].color = (1.0, 0.82, 0.34, 1.0)
+    c1 = col_r.color_ramp.elements.new(0.64); c1.color = (1.0, 0.36, 0.04, 1.0)
+    col_r.color_ramp.elements[-1].position = 0.88; col_r.color_ramp.elements[-1].color = (0.72, 0.06, 0.01, 1.0)
+    nt.links.new(vlen.outputs["Value"], col_r.inputs["Fac"])
+
+    em = add_node(nt, "ShaderNodeEmission", (720, 80))
+    nt.links.new(col_r.outputs["Color"], em.inputs["Color"]); nt.links.new(st.outputs["Value"], em.inputs["Strength"])
+    out = add_node(nt, "ShaderNodeOutputMaterial", (960, 80))
+    nt.links.new(em.outputs["Emission"], out.inputs["Volume"])
+    fl.data.materials.append(mat)
+    key_visibility(fl, 145, 185)
+
+
+def make_planet_mesh(name, tex_file, radius, location, roughness=0.82):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=48, radius=radius, location=location)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.rotation_euler = Euler((math.radians(-90.0), 0.0, 0.0), "XYZ")
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    mat = bpy.data.materials.new(name + "Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree; nt.nodes.clear()
+    tx = load_tex(nt, tex_file, "sRGB", (-500, 0))
+    bs = add_node(nt, "ShaderNodeBsdfPrincipled", (-180, 0)); bs.inputs["Roughness"].default_value = roughness
+    nt.links.new(tx.outputs["Color"], bs.inputs["Base Color"])
+    om = add_node(nt, "ShaderNodeOutputMaterial", (120, 0)); nt.links.new(bs.outputs["BSDF"], om.inputs["Surface"])
+    obj.data.materials.append(mat)
+    key_visibility(obj, 155, TOTAL_FRAMES)
+    return obj
+
+
 def build_earth_and_planets():
+    build_solar_flares()
+
+    # Real-dimension inner planets along the flyby path!
+    make_planet_mesh("HeroMercury", "mercury.jpg", MERCURY_R, MERCURY_POS, roughness=0.92)
+    make_planet_mesh("HeroVenus", "venus.jpg", VENUS_R, VENUS_POS, roughness=0.68)
+
     # Match earth.js sun direction (0.9, 0.35, 0.75) relative to camera looking down -Z at EARTH_POS
     sun_dir = Vector((0.9, 0.35, 0.75)).normalized()
 
-    # Directional Sun light for Act 5 Earth & Moon (hidden until f160 so it never affects galaxies)
+    # Directional Sun light for Act 5 Mercury, Venus, Earth & Moon
     ld = bpy.data.lights.new("EarthSunLight", type="SUN")
     ld.energy = 3.8
     ld.color = (1.0, 0.96, 0.90)
     lobj = bpy.data.objects.new("EarthSunLight", ld)
     scene.collection.objects.link(lobj)
-    # Point -Z of Sun light toward -sun_dir
     lobj.rotation_euler = (-sun_dir).to_track_quat("-Z", "Y").to_euler()
     key_visibility(lobj, 155, TOTAL_FRAMES)
 
@@ -1241,8 +1348,8 @@ def build_earth_and_planets():
     atmo.data.materials.append(mat_a)
     key_visibility(atmo, 152, TOTAL_FRAMES)
 
-    # 4. Distant Moon positioned to drift past during the approach (f170..202) and clear frame 220 for seamless earth.js handoff
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.24, location=EARTH_POS + Vector((-1.15, 0.35, 0.85)))
+    # 4. Distant Moon positioned to drift past during Earth approach and clear frame 220
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.27, location=EARTH_POS + Vector((-0.24, 0.08, 0.18)))
     moon = bpy.context.active_object
     moon.name = "HeroMoon"
     for poly in moon.data.polygons:
@@ -1265,7 +1372,7 @@ def build_earth_and_planets():
 def build_camera():
     cam_data = bpy.data.cameras.new("CosmosCam")
     cam_data.lens = 34.0
-    cam_data.clip_start = 0.1
+    cam_data.clip_start = 0.005
     cam_data.clip_end = 1200.0
     cam = bpy.data.objects.new("CosmosCam", cam_data)
     scene.collection.objects.link(cam)
@@ -1289,10 +1396,12 @@ def build_camera():
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): Sweep gracefully past the blazing Sun -> glide right up to Planet Earth!
-        # Final frame 220 matches earth.js EXACTLY: dist = 4.2 * EARTH_R = 1.344, lens = 32.11 mm (35 deg vFOV)!
-        (178, (SUN_POS.x - 1.8, 0.25, SUN_POS.z + 4.4), (EARTH_POS.x + 0.7, EARTH_POS.y, EARTH_POS.z), 36.0),
-        (198, (EARTH_POS.x - 0.15, EARTH_POS.y + 0.12, EARTH_POS.z + 3.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
+        # Act 5 (f161..220): Zoom in past the far-right limb of the Sun (Sun sweeps LEFT out of frame, revealing glowing
+        # volumetric solar flares against darkening #000 space), then glide past real-dimension Mercury -> Venus -> Earth!
+        (168, (SUN_POS.x + 0.58, SUN_POS.y, SUN_POS.z + 1.82), (SUN_POS.x + 0.88, SUN_POS.y, SUN_POS.z), 40.0),
+        (180, (MERCURY_POS.x - 0.02, MERCURY_POS.y + 0.02, MERCURY_POS.z + 0.22), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
+        (194, (VENUS_POS.x - 0.04, VENUS_POS.y + 0.03, VENUS_POS.z + 0.36), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
+        (208, (EARTH_POS.x - 0.08, EARTH_POS.y + 0.04, EARTH_POS.z + 0.52), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 

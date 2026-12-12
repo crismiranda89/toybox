@@ -8,13 +8,15 @@ const COUNT = 210;
 const LAST = COUNT - 1;
 const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp`;
 
-// Six cosmic epochs matched frame-by-frame to f000..f209
+// Eight cosmic & planet epochs matched frame-by-frame to f000..f209
 const EPOCHS = [
   { max: 54, name: { pt: 'Big Bang', en: 'Big Bang' } },
   { max: 84, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
   { max: 104, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
   { max: 139, name: { pt: 'Via Láctea', en: 'Milky Way' } },
-  { max: 174, name: { pt: 'Sol', en: 'The Sun' } },
+  { max: 170, name: { pt: 'Sol', en: 'The Sun' } },
+  { max: 181, name: { pt: 'Mercúrio', en: 'Mercury' } },
+  { max: 194, name: { pt: 'Vénus', en: 'Venus' } },
   { max: 209, name: { pt: 'Terra', en: 'Earth' } },
 ];
 const WORDS = {
