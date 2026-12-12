@@ -41,6 +41,17 @@ function clean(data) {
 
 const photoUrl = id => (family.base || '') + '/api/atlas/photo/' + encodeURIComponent(id);
 
+// #1215 versions of the pictures: 'real' (Jarvis), 'raptor' and 'neanderthal' (Nano Banana results, only from the local
+// server tools/atlas-local.mjs on the Mac; the public site never has them). A place with no picture in a version keeps
+// its real photos.
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+family.mode = 'real';
+family.variants = null;   // label -> { raptor: [url], neanderthal: [url] }
+family.photosFor = p => {
+  const v = family.mode !== 'real' && family.variants?.[norm(p.label)]?.[family.mode];
+  return v && v.length ? v.map(u => family.base + u) : p.photos.map(photoUrl);
+};
+
 family.photoUrl = photoUrl;
 family.forCountry = cc => family.places.filter(p => p.cc === cc);
 // #1215 gallery: one big photo at a time (up to 12), previous/next buttons, dots, Magic Remote left/right; a slow
@@ -48,11 +59,11 @@ family.forCountry = cc => family.places.filter(p => p.cc === cc);
 const ARROW = d => `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${d < 0 ? 'M30 10 L16 24 L30 38' : 'M18 10 L32 24 L18 38'}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const G = { n: 0, i: 0, timer: 0 };
 function galleryHtml(p) {
-  const many = p.photos.length > 1;
+  const urls = family.photosFor(p), many = urls.length > 1;
   return `<div class="fam-gallery${many ? ' many' : ''}">
-    ${p.photos.map((id, k) => `<img alt="" src="${photoUrl(id)}" loading="${k < 2 ? 'eager' : 'lazy'}">`).join('')}
+    ${urls.map((u, k) => `<img alt="" src="${u}" loading="${k < 2 ? 'eager' : 'lazy'}">`).join('')}
     ${many ? `<div class="fg-btn fg-prev" data-dwell="900" aria-label="Previous">${ARROW(-1)}</div><div class="fg-btn fg-next" data-dwell="900" aria-label="Next">${ARROW(1)}</div>
-    <div class="fg-dots">${p.photos.map(() => '<i></i>').join('')}</div>` : ''}</div>`;
+    <div class="fg-dots">${urls.map(() => '<i></i>').join('')}</div>` : ''}</div>`;
 }
 function showPhoto() {
   const g = document.querySelector('#card .fam-gallery'); if (!g) return;
@@ -75,7 +86,7 @@ document.addEventListener('langchange', () => setTimeout(showPhoto, 0));   // Ca
 
 family.openPlace = (p, onClose) => {
   T.beep(1046, 120);
-  stopGallery(); G.n = p.photos.length; G.i = 0;
+  stopGallery(); G.n = family.photosFor(p).length; G.i = 0; G.place = p; G.onClose = onClose;
   Card.show({
     title: { pt: p.label, en: p.label },
     kid: WORDS.been,
@@ -99,11 +110,35 @@ async function load() {
         family.places = places;
         family.base = b;
         family.onLoaded?.();
+        loadVariants(b);
         return;
       }
     } catch (e) { /* try next candidate or fallback cleanly to curated landmarks */ }
     finally { clearTimeout(timer); }
   }
 }
+
+// only from the local server on the Mac (?jarvis=http://127.0.0.1:...); never asked of Jarvis or the public site
+async function loadVariants(b) {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)) return;
+  try {
+    const d = await (await fetch(b + '/api/atlas/variants', { cache: 'no-store' })).json();
+    if (!d?.ok || !Array.isArray(d.places) || !d.places.length) return;
+    const safe = u => typeof u === 'string' && /^\/kit\/[\w%.-]+$/.test(u);
+    family.variants = {};
+    for (const p of d.places) family.variants[norm(String(p.label || ''))] = { raptor: (p.raptor || []).filter(safe), neanderthal: (p.neanderthal || []).filter(safe) };
+    document.body.classList.add('fam-variants');
+    setMode('real');
+  } catch (e) { /* no versions: the buttons stay hidden */ }
+}
+function setMode(m) {
+  family.mode = m;
+  document.querySelectorAll('#famMode .fm-seg').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  family.onMode?.();
+  if (Card.open && G.place && document.querySelector('#card .fam-gallery')) {   // reopen the open card with this version
+    const p = G.place, oc = G.onClose; family.openPlace(p, oc);
+  }
+}
+document.querySelectorAll('#famMode .fm-seg').forEach(b => b.addEventListener('choose', () => { T.beep(660 + 120 * ['real', 'raptor', 'neanderthal'].indexOf(b.dataset.mode), 80); setMode(b.dataset.mode); }));
 
 load();

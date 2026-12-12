@@ -12,7 +12,7 @@ const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, es: { lon: -3.4, lat: 4
 const OFF_X = -330;   // the country sits right of centre; its card is on the left
 
 // Family layer hook (A6): Jarvis' /api/atlas/family fills `places` at home only; the public repo holds no family data.
-export const family = { places: [], base: '', forCountry: () => [], photoUrl: () => '', openPlace: null, onLoaded: null };
+export const family = { places: [], base: '', forCountry: () => [], photoUrl: () => '', photosFor: null, openPlace: null, onLoaded: null, onMode: null };
 window.AtlasFamily = family;
 
 export function countryCard(c) {
@@ -66,7 +66,7 @@ export function attachCountry(k) {
           edge: true,
           dwell: 1300,
           data: { place: p.id },
-          html: `<div class="lm"><img alt="" src="${family.photoUrl(p.photos[0])}" style="width:100%;height:100%;object-fit:cover;display:block"></div><b></b>`,
+          html: `<div class="lm"><img alt="" src="${family.photosFor ? family.photosFor(p)[0] : family.photoUrl(p.photos[0])}" style="width:100%;height:100%;object-fit:cover;display:block"></div><b></b>`,
           onChoose: () => openTile(c, idx),
         });
         el.querySelector('b').textContent = p.label;
@@ -134,6 +134,8 @@ export function attachCountry(k) {
     }
   }
 
+  // Real life / Raptors / Neanderthals (at home on the Mac, tools/atlas-local.mjs): the tiles show the chosen version
+  family.onMode = () => tiles.forEach(t => { if (t.kind === 'family') t.el.querySelector('img').src = family.photosFor(t.p)[0]; });
   // If Jarvis family photos arrive while already viewing a country, seamlessly swap them in!
   family.onLoaded = () => {
     if (S.mode === 'country' && S.country && focusIdx < 0) makeTiles(S.country);
@@ -187,7 +189,7 @@ export function attachCountry(k) {
   level.disposeCountry = () => {
     cancel?.(); clearTiles();
     document.removeEventListener('langchange', names);
-    family.onLoaded = null;
+    family.onLoaded = null; family.onMode = null;
     camera.clearViewOffset();
   };
 }

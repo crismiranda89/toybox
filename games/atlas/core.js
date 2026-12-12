@@ -134,6 +134,7 @@ document.addEventListener('langchange', () => { Card.render(); words(); });
 export const WORDS = {
   close: { pt: 'Fechar', en: 'Close' }, again: { pt: 'Ouvir', en: 'Listen' },
   whatIf: { pt: 'E se o asteroide...', en: 'What if the asteroid...' },
+  famReal: { pt: 'Vida real', en: 'Real life' }, famRaptor: { pt: 'Raptores', en: 'Raptors' }, famNeander: { pt: 'Neandertais', en: 'Neanderthals' },
   hits: { pt: 'Acerta', en: 'Hits' }, hitsSub: { pt: 'O último dia dos dinossauros', en: "The dinosaurs' last day" },
   misses: { pt: 'Falha', en: 'Misses' }, missesSub: { pt: 'Os raptores continuam', en: 'The raptors live on' },
   credits: { pt: 'Texturas: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Mapas antigos: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)', en: 'Textures: Solar System Scope (CC BY 4.0), NASA Blue Marble, Natural Earth · Ancient maps: PALEOMAP PaleoDEMs, Scotese & Wright 2018 (CC BY 4.0)' },

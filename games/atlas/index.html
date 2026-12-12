@@ -86,6 +86,14 @@
   .dchoice b { font-size: 40px; font-weight: 800; }
   .dchoice span { font-size: 24px; font-weight: 700; opacity: .8; }
   .dchoice.tb-hover { transform: translateY(-6px) scale(1.04); background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 225, 140, 0.7); }
+  #famMode { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); z-index: 9; display: none; gap: 10px; padding: 8px;
+    border-radius: 44px; background: rgba(8, 10, 16, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.16); }
+  body.fam-variants[data-level="country"] #famMode { display: flex; }
+  .fm-seg { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 26px; border-radius: 32px; color: rgba(226, 232, 244, 0.85);
+    font-size: 24px; font-weight: 800; white-space: nowrap; transition: background .2s, color .2s; }
+  .fm-seg svg { width: 30px; height: 30px; flex: none; }
+  .fm-seg.on { background: rgba(255, 225, 140, 0.92); color: #15120a; }
+  .fm-seg.tb-hover:not(.on) { background: rgba(255, 255, 255, 0.14); }
   #chapterCard { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%) scale(.96); z-index: 7; padding: 28px 64px; border-radius: 48px;
     background: rgba(8, 10, 16, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.18); color: rgba(236, 242, 252, 0.96);
     font-size: 64px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .3s ease, transform .3s ease; }
@@ -265,6 +273,11 @@
 </div>
 
 <div id="chapterCard"></div>
+<div id="famMode" role="group" aria-label="Pictures">
+  <div class="fm-seg" data-mode="real" data-dwell="1000"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="13" width="38" height="27" rx="5" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="24" cy="26.5" r="7.5" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M16 13l3-5h10l3 5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg><span data-t="famReal"></span></div>
+  <div class="fm-seg" data-mode="raptor" data-dwell="1000"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8q6 14 2 32M22 6q6 16 2 36M32 8q6 14 2 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span data-t="famRaptor"></span></div>
+  <div class="fm-seg" data-mode="neanderthal" data-dwell="1000"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c7 9 13 14 13 23a13 13 0 1 1-26 0c0-6 4-11 7-15 0 4 2 6 4 6 1-5 1-9 2-14z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg><span data-t="famNeander"></span></div>
+</div>
 <div id="timePill"></div>
 <div id="storyCap"></div>
 <div id="dinoChoice">
@@ -280,6 +293,6 @@
 <div id="probe"></div>
 
 <script src="../../shared/remote.js"></script>
-<script type="module" src="main.js?v=14"></script>
+<script type="module" src="main.js?v=15"></script>
 </body>
 </html>
