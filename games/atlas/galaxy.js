@@ -1,6 +1,6 @@
 // Atlas cosmic journey level (Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Solar System):
 // Scroll-scrubbed 100-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
-// works forward & reverse with sub-frame cross-blend and silky inertia). Falls back to WebGL spiral if frames missing.
+// works forward & reverse with sub-frame cross-blend and silky inertia). Draws a 2D starfield fallback if frames fail.
 import { ctx, register, makeHit, place, deeper } from './core.js';
 
 const T = ctx.T;
@@ -8,12 +8,12 @@ const COUNT = 100;
 const LAST = COUNT - 1;
 const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp`;
 
-// Five cosmic epochs mapped to normalized frame indices (0..99)
+// Five cosmic epochs matched frame-by-frame to f000..f099 (100 samples of render frames 1..160)
 const EPOCHS = [
-  { max: 22, name: { pt: 'Big Bang', en: 'Big Bang' } },
-  { max: 44, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
-  { max: 64, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
-  { max: 86, name: { pt: 'Via Láctea', en: 'Milky Way' } },
+  { max: 17, name: { pt: 'Big Bang', en: 'Big Bang' } },
+  { max: 36, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
+  { max: 50, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
+  { max: 84, name: { pt: 'Via Láctea', en: 'Milky Way' } },
   { max: 99, name: { pt: 'Sistema Solar', en: 'Solar System' } },
 ];
 const WORDS = {
@@ -117,12 +117,26 @@ function makeGalaxy(ctx, opts) {
   updateLabels();
   document.addEventListener('langchange', updateLabels);
 
+  function drawFallback() {
+    g2d.fillStyle = '#000';
+    g2d.fillRect(0, 0, 1920, 1080);
+    let s = 777;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 600; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.7) * 420;
+      const x = 960 + Math.cos(a + r * 0.012) * r * 1.4, y = 540 + Math.sin(a + r * 0.012) * r * 0.7;
+      g2d.fillStyle = `rgba(210,225,255,${(0.25 + rnd() * 0.75).toFixed(2)})`;
+      g2d.fillRect(x, y, 2, 2);
+    }
+    return true;
+  }
+
   function drawFrame(pos, tx, ty) {
     const i0 = Math.max(0, Math.min(LAST, Math.floor(pos)));
     const i1 = Math.min(LAST, i0 + 1);
     const frac = pos - i0;
     const img0 = loaded[i0] === 1 ? cache[i0] : nearestLoaded(i0);
-    if (!img0) return false;
+    if (!img0) return loaded[0] === 2 ? drawFallback() : false;
 
     // Subtle pointer parallax with 3% overscan so edges stay full-bleed
     const scale = 1.03;

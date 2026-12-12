@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Atlas v2 — Movie-Quality Cosmic Journey Renderer (Blender 5.2+ Cycles Metal) — v5 Look-Dev
-Continuous 160-frame 3D flythrough:
-  Act 1 (f1..36):   The Big Bang (Blackbody Singularity -> Fiery Turbulent Volumetric Plasma)
-  Act 2 (f37..82):  OLED-Void Cosmic Web Filaments & Deep-Field Galaxy Supercluster
-  Act 3 (f83..132): Hero Milky Way (Feathery Barred Spiral + Dark Dust Lanes + Ruby H-II Nebulae)
-  Act 4 (f133..160): Orion Arm Dive -> Blazing Textured NASA-SDO Sun (Solar System handoff)
+Atlas v2 — Movie-Quality Cosmic Journey Renderer (Blender 5.2+ Cycles Metal)
+Continuous 160-frame 3D flythrough (sampled to 100 WebP frames f000..f099 in Atlas):
+  Act 1 (render f1..28  -> WebP f000..f017): The Big Bang (Singularity -> Fiery Turbulent Plasma)
+  Act 2 (render f29..59 -> WebP f018..f036): Cosmic Web Filaments & Emerging Galaxies
+  Act 3 (render f60..81 -> WebP f037..f050): Galaxy Cluster approaching our Milky Way
+  Act 4 (render f82..136-> WebP f051..f084): Hero Milky Way (Barred Spiral + Dark Dust Lanes)
+  Act 5 (render f137..160->WebP f085..f099): Orion Arm Dive -> Blazing Textured Sun (Solar handoff)
 """
 
 import argparse
