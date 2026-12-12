@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../../shared/toybox.css">
 <style>
-/* Kepler TV door (#1185): the code 18, then Kepler TV in Jarvis (/tv, #1186). Kepler brand colours and eye. Inter (OFL). */
+/* Kepler TV door (#1185): the question «what is the meaning of the universe?» (answer 42), then Kepler TV in Jarvis (/tv, #1186). Kepler brand colours and eye. Inter (OFL). */
 @font-face { font-family: "Inter TV"; src: url("Inter.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 :root { --bg: #05070d; --card: #12131a; --card2: #1a1c26; --line: #ffffff14; --txt: #f2f3f7; --dim: #9aa0b4;
   --gold: #818cf8; --gold2: #38bdf8; --accent: #7dd3fc; }
@@ -79,12 +79,12 @@ body { min-height: 1080px; width: 1920px; overflow-x: hidden;
     $('title').innerHTML = '<em>Kepler</em> TV';
     $('where').textContent = T.t({ pt: 'Abre a Kepler TV · ', en: 'Opens Kepler TV · ' }) + JARVIS.replace(/^https?:\/\//, '') + '/tv';
     $('hint').textContent = T.t({ pt: 'Voltar sai', en: 'Back leaves' });
-    $('gateT').textContent = T.t({ pt: 'Só para adultos', en: 'Adults only' });
-    $('gateP').textContent = T.t({ pt: 'Escreve 1 8 com os números do comando', en: 'Type 1 8 with the remote number keys' });
+    $('gateT').textContent = T.t({ pt: 'Qual é o sentido do universo?', en: 'What is the meaning of the universe?' });
+    $('gateP').textContent = T.t({ pt: 'Responde com os números do comando', en: 'Answer with the remote number keys' });
   }
 
-  // ---- the gate: code 18, by the remote's number keys or a real click on the pad (never by hovering) ----
-  const CODE = '18', KEEP_MS = 30 * 60 * 1000;
+  // ---- the gate: answer 42 (the owner, 2026-12-12), by the remote's number keys or a real click on the pad (never by hovering) ----
+  const CODE = '42', KEEP_MS = 30 * 60 * 1000;
   let typed = '';
   const dots = [...document.querySelectorAll('.dots u')];
   $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('');
