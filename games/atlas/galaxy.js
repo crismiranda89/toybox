@@ -11,7 +11,7 @@ const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direc
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 9;
+const COSMOS_VER = 10;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
@@ -58,6 +58,10 @@ const EPOCHS_BY_STORY = {
 
 const WORDS = {
   hint: { pt: 'Roda para viajar', en: 'Scroll to travel' },
+  scaleNote: {
+    pt: 'Tamanhos reais (Sol 109× a Terra) · Aproximámos as distâncias para caber no ecrã',
+    en: 'True sizes (Sun 109× Earth) · Distances brought closer to fit on screen',
+  },
 };
 
 // Shared frame pools across level transitions so returning from Solar/Earth/Dino is instant
@@ -130,6 +134,7 @@ function makeGalaxy(ctx, opts) {
   const canvas = document.getElementById('cosmos');
   const g2d = canvas.getContext('2d', { alpha: false });
   const epochEl = document.getElementById('epoch');
+  const scaleNoteEl = document.getElementById('scaleNote');
   const epNameEl = epochEl.querySelector('.ep-name');
   const epHintEl = epochEl.querySelector('.ep-hint');
   const epDotsWrap = epochEl.querySelector('.ep-dots');
@@ -167,6 +172,7 @@ function makeGalaxy(ctx, opts) {
 
   function updateLabels() {
     epHintEl.textContent = T.t(WORDS.hint);
+    if (scaleNoteEl) scaleNoteEl.textContent = T.t(WORDS.scaleNote);
     const ei = epochIndex(EPOCHS, S.pos);
     epNameEl.textContent = T.t(EPOCHS[ei].name);
     epDots.forEach((d, i) => d.classList.toggle('on', i === ei));
@@ -314,6 +320,11 @@ function makeGalaxy(ctx, opts) {
       S.tiltX += (tx - S.tiltX) * Math.min(1, dt * 3);
       S.tiltY += (ty - S.tiltY) * Math.min(1, dt * 3);
 
+      if (scaleNoteEl) {
+        const showNote = S.pos >= 164 && S.pos <= 206 && (story === 'world' || S.pos < BRANCH);
+        scaleNoteEl.classList.toggle('on', showNote);
+      }
+
       const ei = epochIndex(EPOCHS, S.pos);
       if (ei !== S.lastEpoch) {
         epNameEl.textContent = T.t(EPOCHS[ei].name);
@@ -349,6 +360,7 @@ function makeGalaxy(ctx, opts) {
       document.removeEventListener('langchange', updateLabels);
       canvas.classList.remove('on');
       epochEl.classList.remove('on');
+      scaleNoteEl?.classList.remove('on');
     },
   };
 

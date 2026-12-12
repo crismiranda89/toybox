@@ -967,72 +967,80 @@ def build_hero_sun():
     nt.nodes.clear()
     tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
 
-    # Ultra-high-resolution NASA SDO 3-octave solar granulation (Scale=1550 micro-cells + Scale=420 plasma + sunspots!)
-    vor = add_node(nt, "ShaderNodeTexVoronoi", (-940, 260))
-    vor.inputs["Scale"].default_value = 1550.0
+    # NASA SDO 304A EUV high-contrast fiery boiling plasma shader (deep crimson valleys -> molten orange -> white-gold active flares!)
+    # 1. Macro magnetic active regions & dark coronal holes (Scale=18)
+    n_mac = add_node(nt, "ShaderNodeTexNoise", (-1000, 300))
+    n_mac.inputs["Scale"].default_value = 18.0; n_mac.inputs["Detail"].default_value = 8.0
+    n_mac.inputs["Roughness"].default_value = 0.68; n_mac.inputs["Distortion"].default_value = 1.4
+    nt.links.new(tc.outputs["Object"], n_mac.inputs["Vector"])
+    mac_r = add_node(nt, "ShaderNodeMapRange", (-760, 300))
+    mac_r.inputs["From Min"].default_value = 0.28; mac_r.inputs["From Max"].default_value = 0.72
+    mac_r.inputs["To Min"].default_value = 0.12; mac_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_mac.outputs["Fac"], mac_r.inputs["Value"])
+
+    # 2. Medium turbulent boiling plasma filaments (Scale=75, high distortion)
+    n_med = add_node(nt, "ShaderNodeTexNoise", (-1000, 40))
+    n_med.inputs["Scale"].default_value = 75.0; n_med.inputs["Detail"].default_value = 14.0
+    n_med.inputs["Roughness"].default_value = 0.82; n_med.inputs["Distortion"].default_value = 2.0
+    nt.links.new(tc.outputs["Object"], n_med.inputs["Vector"])
+    med_r = add_node(nt, "ShaderNodeMapRange", (-760, 40))
+    med_r.inputs["From Min"].default_value = 0.24; med_r.inputs["From Max"].default_value = 0.76
+    med_r.inputs["To Min"].default_value = 0.0; med_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_med.outputs["Fac"], med_r.inputs["Value"])
+
+    # 3. Ultra-fine boiling cellular micro-granulation (Voronoi Scale=340)
+    vor = add_node(nt, "ShaderNodeTexVoronoi", (-1000, -200))
+    vor.inputs["Scale"].default_value = 340.0
     nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
-    gran = add_node(nt, "ShaderNodeMapRange", (-720, 260))
-    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.74
-    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.30
+    gran = add_node(nt, "ShaderNodeMapRange", (-760, -200))
+    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.82
+    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.15
     nt.links.new(vor.outputs["Distance"], gran.inputs["Value"])
 
-    ns = add_node(nt, "ShaderNodeTexNoise", (-940, 20))
-    ns.inputs["Scale"].default_value = 460.0; ns.inputs["Detail"].default_value = 15.0; ns.inputs["Roughness"].default_value = 0.82
-    ns.inputs["Distortion"].default_value = 1.6
-    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
-    ns_c = add_node(nt, "ShaderNodeMapRange", (-720, 20))
-    ns_c.inputs["From Min"].default_value = 0.25; ns_c.inputs["From Max"].default_value = 0.75
-    ns_c.inputs["To Min"].default_value = 0.16; ns_c.inputs["To Max"].default_value = 1.0
-    nt.links.new(ns.outputs["Fac"], ns_c.inputs["Value"])
+    # Combine macro + medium + micro into rich high-contrast plasma intensity (0..1)
+    m0 = add_node(nt, "ShaderNodeMath", (-540, 140)); m0.operation = "MULTIPLY"
+    nt.links.new(mac_r.outputs["Result"], m0.inputs[0]); nt.links.new(med_r.outputs["Result"], m0.inputs[1])
+    m1 = add_node(nt, "ShaderNodeMath", (-360, 80)); m1.operation = "MULTIPLY"
+    nt.links.new(m0.outputs["Value"], m1.inputs[0]); nt.links.new(gran.outputs["Result"], m1.inputs[1])
 
-    # Crisp dark sunspot groups with bright magnetic faculae rings
-    sp_n = add_node(nt, "ShaderNodeTexNoise", (-940, -140))
-    sp_n.inputs["Scale"].default_value = 14.0; sp_n.inputs["Detail"].default_value = 7.0
-    nt.links.new(tc.outputs["Object"], sp_n.inputs["Vector"])
-    sp_m = add_node(nt, "ShaderNodeMapRange", (-720, -140))
-    sp_m.inputs["From Min"].default_value = 0.19; sp_m.inputs["From Max"].default_value = 0.25
-    sp_m.inputs["To Min"].default_value = 0.08; sp_m.inputs["To Max"].default_value = 1.0
-    nt.links.new(sp_n.outputs["Fac"], sp_m.inputs["Value"])
+    # Subtle NASA SDO chromospheric limb glow (bright fiery orange rim right at the horizon!)
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-760, -400)); lw.inputs["Blend"].default_value = 0.35
+    limb_p = add_node(nt, "ShaderNodeMath", (-540, -400)); limb_p.operation = "POWER"; limb_p.inputs[1].default_value = 2.6
+    nt.links.new(lw.outputs["Facing"], limb_p.inputs[0])
+    limb_s = add_node(nt, "ShaderNodeMath", (-360, -400)); limb_s.operation = "MULTIPLY"; limb_s.inputs[1].default_value = 0.36
+    nt.links.new(limb_p.outputs["Value"], limb_s.inputs[0])
 
-    tex_m0 = add_node(nt, "ShaderNodeMath", (-560, 140)); tex_m0.operation = "MULTIPLY"
-    nt.links.new(gran.outputs["Result"], tex_m0.inputs[0]); nt.links.new(ns_c.outputs["Result"], tex_m0.inputs[1])
-    tex_mix = add_node(nt, "ShaderNodeMath", (-440, 100)); tex_mix.operation = "MULTIPLY"
-    nt.links.new(tex_m0.outputs["Value"], tex_mix.inputs[0]); nt.links.new(sp_m.outputs["Result"], tex_mix.inputs[1])
+    # Normalize & boost contrast so active regions sparkle white-gold while valleys stay deep crimson!
+    t_raw = add_node(nt, "ShaderNodeMapRange", (-180, 80))
+    t_raw.inputs["From Min"].default_value = 0.04; t_raw.inputs["From Max"].default_value = 0.56
+    t_raw.inputs["To Min"].default_value = 0.0; t_raw.inputs["To Max"].default_value = 1.0
+    nt.links.new(m1.outputs["Value"], t_raw.inputs["Value"])
 
-    # Strong physical limb darkening: Facing^0.85 (searing white-gold center -> deep molten crimson-orange limb!)
-    lw = add_node(nt, "ShaderNodeLayerWeight", (-940, -280)); lw.inputs["Blend"].default_value = 0.5
-    inv_f = add_node(nt, "ShaderNodeMath", (-720, -280)); inv_f.operation = "SUBTRACT"; inv_f.inputs[0].default_value = 1.0
-    nt.links.new(lw.outputs["Facing"], inv_f.inputs[1])
-    limb = add_node(nt, "ShaderNodeMath", (-500, -280)); limb.operation = "POWER"; limb.inputs[1].default_value = 0.85
-    nt.links.new(inv_f.outputs["Value"], limb.inputs[0])
+    t_fac = add_node(nt, "ShaderNodeMath", (-20, 40)); t_fac.operation = "ADD"; t_fac.use_clamp = True
+    nt.links.new(t_raw.outputs["Result"], t_fac.inputs[0]); nt.links.new(limb_s.outputs["Value"], t_fac.inputs[1])
 
-    t_fac = add_node(nt, "ShaderNodeMath", (-300, 0)); t_fac.operation = "MULTIPLY"
-    nt.links.new(limb.outputs["Value"], t_fac.inputs[0])
-    gran_b = add_node(nt, "ShaderNodeMapRange", (-300, 180))
-    gran_b.inputs["From Min"].default_value = 0.06; gran_b.inputs["From Max"].default_value = 0.82
-    gran_b.inputs["To Min"].default_value = 0.22; gran_b.inputs["To Max"].default_value = 1.08
-    nt.links.new(tex_mix.outputs["Value"], gran_b.inputs["Value"])
-    nt.links.new(gran_b.outputs["Result"], t_fac.inputs[1])
+    # Exact NASA SDO 304A fiery color ramp: obsidian-crimson -> blood-red -> molten lava-orange -> white-gold hotspots!
+    col_r = add_node(nt, "ShaderNodeValToRGB", (140, 180))
+    cr = col_r.color_ramp
+    cr.elements[0].position = 0.00; cr.elements[0].color = (0.06, 0.003, 0.0005, 1.0)
+    c1 = cr.elements.new(0.28); c1.color = (0.42, 0.028, 0.001, 1.0)
+    c2 = cr.elements.new(0.58); c2.color = (0.96, 0.20, 0.008, 1.0)
+    c3 = cr.elements.new(0.82); c3.color = (1.0, 0.58, 0.06, 1.0)
+    cr.elements[-1].position = 0.96; cr.elements[-1].color = (1.0, 0.94, 0.62, 1.0)
+    nt.links.new(t_fac.outputs["Value"], col_r.inputs["Fac"])
 
-    # Rich golden-amber NASA SDO photosphere calibrated for bright OLED TVs (vivid boiling granulation, ZERO flat-white clipping!)
-    temp_map = add_node(nt, "ShaderNodeMapRange", (-100, 100))
-    temp_map.inputs["From Min"].default_value = 0.08; temp_map.inputs["From Max"].default_value = 0.95
-    temp_map.inputs["To Min"].default_value = 2400.0; temp_map.inputs["To Max"].default_value = 4600.0
-    nt.links.new(t_fac.outputs["Value"], temp_map.inputs["Value"])
+    # High-contrast HDR emission: dark crimson valleys (0.35) -> blazing white-gold flare ridges (5.2)!
+    em_p = add_node(nt, "ShaderNodeMath", (140, -100)); em_p.operation = "POWER"; em_p.inputs[1].default_value = 2.1
+    nt.links.new(t_fac.outputs["Value"], em_p.inputs[0])
+    em_str = add_node(nt, "ShaderNodeMapRange", (300, -100))
+    em_str.inputs["From Min"].default_value = 0.0; em_str.inputs["From Max"].default_value = 1.0
+    em_str.inputs["To Min"].default_value = 0.35; em_str.inputs["To Max"].default_value = 5.2
+    nt.links.new(em_p.outputs["Value"], em_str.inputs["Value"])
 
-    bb = add_node(nt, "ShaderNodeBlackbody", (120, 120))
-    nt.links.new(temp_map.outputs["Result"], bb.inputs["Temperature"])
-
-    # Calibrated emission (0.45..1.85) so OLED TVs show crisp golden-orange convection cells & dark sunspots instead of blowing out to white!
-    em_str = add_node(nt, "ShaderNodeMapRange", (120, -100))
-    em_str.inputs["From Min"].default_value = 0.08; em_str.inputs["From Max"].default_value = 0.95
-    em_str.inputs["To Min"].default_value = 0.45; em_str.inputs["To Max"].default_value = 1.85
-    nt.links.new(t_fac.outputs["Value"], em_str.inputs["Value"])
-
-    em = add_node(nt, "ShaderNodeEmission", (340, 60))
-    nt.links.new(bb.outputs["Color"], em.inputs["Color"])
+    em = add_node(nt, "ShaderNodeEmission", (480, 60))
+    nt.links.new(col_r.outputs["Color"], em.inputs["Color"])
     nt.links.new(em_str.outputs["Result"], em.inputs["Strength"])
-    out = add_node(nt, "ShaderNodeOutputMaterial", (560, 60))
+    out = add_node(nt, "ShaderNodeOutputMaterial", (680, 60))
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
     sun.data.materials.append(mat)
     key_visibility(sun, 126, TOTAL_FRAMES)

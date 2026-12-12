@@ -24,6 +24,13 @@
     background: rgba(8, 10, 16, 0.52); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1.5px solid rgba(255, 255, 255, 0.14);
     font-size: 24px; font-weight: 800; letter-spacing: .03em; color: rgba(208, 214, 226, 0.88); pointer-events: none; transition: opacity .35s; white-space: nowrap; }
+  #scaleNote { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); z-index: 6;
+    display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 26px; border-radius: 27px;
+    background: rgba(8, 10, 16, 0.54); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    font-size: 21px; font-weight: 700; letter-spacing: .02em; color: rgba(208, 214, 226, 0.88);
+    pointer-events: none; opacity: 0; transition: opacity .45s ease; white-space: nowrap; }
+  body[data-level="galaxy"] #scaleNote.on { opacity: 1; }
   body[data-level="galaxy"] #epoch.on { display: flex; }
   body[data-level="solar"] #scaleBar.on { display: flex; }
   #scaleBar .sc-stats { display: flex; gap: 14px; align-items: center; font-size: 20px; font-weight: 700; color: rgba(168, 178, 198, 0.78);
@@ -156,6 +163,7 @@
 <canvas id="view"></canvas>
 <div id="dinoScene" aria-hidden="true"></div>
 <canvas id="cosmos" width="1920" height="1080"></canvas>
+<div id="scaleNote"></div>
 <div id="epoch"><span class="ep-name"></span><span class="ep-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="ep-hint"></span></div>
 <div id="scaleBar"><span class="sc-msg"></span><span class="sc-stats"></span></div>
 <div id="still"></div>
