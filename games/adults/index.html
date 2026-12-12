@@ -74,7 +74,7 @@ body { min-height: 1080px; width: 1920px; overflow-x: hidden;
   const LAN = /^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|127\.0\.0\.1|localhost|[\w-]+\.local)(:\d{1,5})?$/;
   if (q && LAN.test(q)) store.set('adults.jarvis', q);
   const saved = store.get('adults.jarvis');
-  const JARVIS = saved && LAN.test(saved) ? saved : 'https://192.168.68.200:8444';
+  const JARVIS = saved && LAN.test(saved) ? saved : 'http://192.168.68.200:8450';   // #1197: plain HTTP, TV only (the TV refuses the self-signed certificate on :8444)
   function render() {
     $('title').innerHTML = '<em>Kepler</em> TV';
     $('where').textContent = T.t({ pt: 'Abre a Kepler TV · ', en: 'Opens Kepler TV · ' }) + JARVIS.replace(/^https?:\/\//, '') + '/tv';
