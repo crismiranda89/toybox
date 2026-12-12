@@ -9,9 +9,15 @@ const QKEY = 'atlas.q';
 
 export const ctx = {
   THREE, T, Q, renderer: null, level: null, name: '', quality: 1, gl: true,
+  story: Q.get('story') === 'dino' ? 'dino' : 'world',
   pointer: { x: -1, y: -1, down: false },
   lastInput: performance.now(), gliding: false,
 };
+document.body.dataset.story = ctx.story;
+export function setStory(s) {
+  ctx.story = s === 'dino' ? 'dino' : 'world';
+  document.body.dataset.story = ctx.story;
+}
 const LEVELS = {};
 export function register(name, factory) { LEVELS[name] = factory; }
 
@@ -180,12 +186,12 @@ export function go(name, opts = {}) {
     return true;
   }
   Card.hide();
-  // Seamless crossfade between the final pixel-matched Blender Earth frame (#cosmos) and live WebGL Earth (#view)!
+  // Seamless crossfade between the final pixel-matched Blender frame (#cosmos) and live Earth (#view) or Dino Explorer (#dinoScene)!
   const cosmosEl = document.getElementById('cosmos');
-  if (opts.seamless && fromName === 'galaxy' && name === 'earth' && cosmosEl) {
+  if (opts.seamless && fromName === 'galaxy' && (name === 'earth' || name === 'dino') && cosmosEl) {
     teardown();
-    build('earth', { ...opts, from: 1, seamless: true });
-    // Keep the final rendered Earth frame on top while WebGL Earth paints underneath, then dissolve smoothly!
+    build(name, { ...opts, from: 1, seamless: true });
+    // Keep the final rendered frame on top while the interactive scene paints underneath, then dissolve smoothly!
     cosmosEl.style.display = 'block';
     cosmosEl.style.transition = 'none';
     cosmosEl.style.opacity = '1';
@@ -207,6 +213,7 @@ export function go(name, opts = {}) {
 }
 export function out(toHub = false) {   // one level out; at the top only Back/Home leave for the hub
   if (ctx.name === 'solar') return go('galaxy', { from: -1 });
+  if (ctx.name === 'dino') return go('galaxy', { from: -1, seamless: true });
   const i = ORDER.indexOf(ctx.name);
   for (let j = i - 1; j >= 0; j--) if (LEVELS[ORDER[j]]) return go(ORDER[j], { c: ctx.level?.country, seamless: ctx.name === 'earth' && ORDER[j] === 'galaxy' });
   if (toHub) home();
@@ -214,6 +221,7 @@ export function out(toHub = false) {   // one level out; at the top only Back/Ho
 }
 export function deeper(opts) {
   if (ctx.name === 'solar') return go('earth', { ...opts });
+  if (ctx.name === 'galaxy' && ctx.story === 'dino' && LEVELS.dino) return go('dino', { ...opts, seamless: true });
   const i = ORDER.indexOf(ctx.name);
   for (let j = i + 1; j < ORDER.length; j++) if (LEVELS[ORDER[j]] && ORDER[j] !== 'country') {
     return go(ORDER[j], { ...opts, seamless: ctx.name === 'galaxy' && ORDER[j] === 'earth' });
@@ -229,6 +237,17 @@ if (solarToggle) {
     T.beep(880, 90);
     if (ctx.name === 'solar') go('galaxy', { from: -1 });
     else go('solar', { from: 1 });
+  });
+}
+const storyToggle = document.getElementById('storyToggle');
+if (storyToggle) {
+  storyToggle.addEventListener('choose', () => {
+    if (ctx.gliding) return;
+    T.beep(740, 90);
+    const next = ctx.story === 'dino' ? 'world' : 'dino';
+    setStory(next);
+    // Jump right to the Venus -> Comet/Earth branch point (frame 195) so the kid immediately sees the chosen storyline!
+    go('galaxy', { frame: 195 });
   });
 }
 document.addEventListener('back', () => { if (Card.open) { Card.hide(); return; } if (!ctx.gliding) out(true); });

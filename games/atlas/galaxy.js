@@ -1,16 +1,22 @@
-// Atlas cosmic journey level (Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Sun -> Planet Earth):
-// Scroll-scrubbed 210-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
-// 55 dense frames for Big Bang + 50 Sun-to-Earth frames pixel-matched to earth.js for a seamless dissolve!).
+// Atlas cosmic journey level — multi-storyline scroll-scrubbed 1920x1080 Blender Cycles sequence on a 2D canvas:
+// Shared cosmic opening (f000..f194: Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Sun -> Mercury -> Venus)
+// branches at frame 195 into two storylines:
+//   'world': f195..f209 -> pixel-matched Earth -> seamless dissolve into interactive WebGL earth.js (countries & family photos)
+//   'dino':  d000..d059 -> glowing Comet -> blazing Meteor -> Chicxulub Impact -> Cretaceous Valley -> seamless dissolve into dino.js
 import { ctx, register, deeper } from './core.js';
 
 const T = ctx.T;
-const COUNT = 210;
-const LAST = COUNT - 1;
-const FRAME_VER = 4;
-const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${FRAME_VER}`;
+const BRANCH = 195;        // shared frames: 0..194 (Big Bang -> Venus)
+const WORLD_COUNT = 210;   // f000..f209
+const DINO_TAIL = 60;      // d000..d059
+const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-// Eight cosmic & planet epochs matched frame-by-frame to f000..f209
-const EPOCHS = [
+const COSMOS_VER = 4;
+const DINO_VER = 1;
+const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
+const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
+
+const SHARED_EPOCHS = [
   { max: 54, name: { pt: 'Big Bang', en: 'Big Bang' } },
   { max: 84, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
   { max: 104, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
@@ -18,28 +24,42 @@ const EPOCHS = [
   { max: 170, name: { pt: 'Sol', en: 'The Sun' } },
   { max: 181, name: { pt: 'Mercúrio', en: 'Mercury' } },
   { max: 194, name: { pt: 'Vénus', en: 'Venus' } },
-  { max: 209, name: { pt: 'Terra', en: 'Earth' } },
 ];
+
+const EPOCHS_BY_STORY = {
+  world: [
+    ...SHARED_EPOCHS,
+    { max: 209, name: { pt: 'Terra', en: 'Earth' } },
+  ],
+  dino: [
+    ...SHARED_EPOCHS,
+    { max: 210, name: { pt: 'Cometa', en: 'The Comet' } },
+    { max: 226, name: { pt: 'Meteoro', en: 'Meteor Entry' } },
+    { max: 239, name: { pt: 'Impacto', en: 'The Impact' } },
+    { max: 254, name: { pt: 'Dinossauros', en: 'Dinosaurs' } },
+  ],
+};
+
 const WORDS = {
   hint: { pt: 'Roda para viajar', en: 'Scroll to travel' },
 };
 
-// Shared frame cache across level transitions so returning from Solar System is instant
-const cache = new Array(COUNT).fill(null);
-const loaded = new Uint8Array(COUNT);
-let loadStarted = false;
+// Shared frame pools across level transitions so returning from Solar/Earth/Dino is instant
+const pools = {
+  cosmos: { count: WORLD_COUNT, cache: new Array(WORLD_COUNT).fill(null), loaded: new Uint8Array(WORLD_COUNT), started: false, url: COSMOS_URL },
+  dino:   { count: DINO_TAIL,   cache: new Array(DINO_TAIL).fill(null),   loaded: new Uint8Array(DINO_TAIL),   started: false, url: DINO_URL },
+};
 
-function startPreload(priorityIndex = 0) {
-  if (loadStarted) return;
-  loadStarted = true;
-  // Build prioritized queue: current frame -> every 4th keyframe -> all remaining frames
+function preloadPool(pool, priorityIndex = 0) {
+  if (pool.started) return;
+  pool.started = true;
   const order = [];
   const seen = new Set();
-  const push = i => { if (i >= 0 && i < COUNT && !seen.has(i)) { seen.add(i); order.push(i); } };
+  const push = i => { if (i >= 0 && i < pool.count && !seen.has(i)) { seen.add(i); order.push(i); } };
   push(priorityIndex);
-  for (let i = 0; i < COUNT; i += 4) push(i);
-  push(LAST);
-  for (let i = 0; i < COUNT; i++) push(i);
+  for (let i = 0; i < pool.count; i += 4) push(i);
+  push(pool.count - 1);
+  for (let i = 0; i < pool.count; i++) push(i);
 
   let cursor = 0, active = 0;
   const MAX_CONC = 6;
@@ -49,48 +69,76 @@ function startPreload(priorityIndex = 0) {
       active++;
       const img = new Image();
       img.decoding = 'async';
-      img.onload = () => { cache[idx] = img; loaded[idx] = 1; active--; pump(); };
-      img.onerror = () => { loaded[idx] = 2; active--; pump(); };
-      img.src = FRAME_URL(idx);
+      img.onload = () => { pool.cache[idx] = img; pool.loaded[idx] = 1; active--; pump(); };
+      img.onerror = () => { pool.loaded[idx] = 2; active--; pump(); };
+      img.src = pool.url(idx);
     }
   }
   pump();
 }
 
-function nearestLoaded(idx) {
-  const c = Math.max(0, Math.min(LAST, Math.round(idx)));
-  if (loaded[c] === 1) return cache[c];
-  for (let d = 1; d < COUNT; d++) {
-    if (c - d >= 0 && loaded[c - d] === 1) return cache[c - d];
-    if (c + d <= LAST && loaded[c + d] === 1) return cache[c + d];
+function getFrameSlot(story, idx) {
+  if (story === 'dino' && idx >= BRANCH) {
+    return { pool: pools.dino, i: Math.min(DINO_TAIL - 1, idx - BRANCH) };
+  }
+  return { pool: pools.cosmos, i: Math.max(0, Math.min(WORLD_COUNT - 1, idx)) };
+}
+
+function getLoadedImg(story, idx) {
+  const { pool, i } = getFrameSlot(story, idx);
+  return pool.loaded[i] === 1 ? pool.cache[i] : null;
+}
+
+function nearestLoaded(story, idx, last) {
+  const c = Math.max(0, Math.min(last, Math.round(idx)));
+  const exact = getLoadedImg(story, c);
+  if (exact) return exact;
+  for (let d = 1; d <= last; d++) {
+    if (c - d >= 0) { const img = getLoadedImg(story, c - d); if (img) return img; }
+    if (c + d <= last) { const img = getLoadedImg(story, c + d); if (img) return img; }
   }
   return null;
 }
 
-function epochIndex(pos) {
-  for (let i = 0; i < EPOCHS.length; i++) if (pos <= EPOCHS[i].max) return i;
-  return EPOCHS.length - 1;
+function epochIndex(epochs, pos) {
+  for (let i = 0; i < epochs.length; i++) if (pos <= epochs[i].max) return i;
+  return epochs.length - 1;
 }
 
 function makeGalaxy(ctx, opts) {
+  const story = ctx.story === 'dino' ? 'dino' : 'world';
+  const COUNT = story === 'dino' ? DINO_COUNT : WORLD_COUNT;
+  const LAST = COUNT - 1;
+  const EPOCHS = EPOCHS_BY_STORY[story];
+
   const canvas = document.getElementById('cosmos');
   const g2d = canvas.getContext('2d', { alpha: false });
   const epochEl = document.getElementById('epoch');
   const epNameEl = epochEl.querySelector('.ep-name');
   const epHintEl = epochEl.querySelector('.ep-hint');
-  const epDots = [...epochEl.querySelectorAll('.ep-dots i')];
+  const epDotsWrap = epochEl.querySelector('.ep-dots');
+  epDotsWrap.innerHTML = EPOCHS.map(() => '<i></i>').join('');
+  const epDots = [...epDotsWrap.querySelectorAll('i')];
 
   canvas.classList.add('on');
   epochEl.classList.add('on');
 
-  // Optional ?frame=N for testing or jumping directly to an epoch
-  const qFrame = ctx.Q.has('frame') ? Math.max(0, Math.min(LAST, Number(ctx.Q.get('frame')) || 0)) : null;
-  const startPos = qFrame !== null ? qFrame : (opts.from === -1 ? LAST - 3 : 0);
-  startPreload(Math.round(startPos));
+  // Support explicit opts.frame (from #storyToggle), ?frame=N URL param, or returning from Earth/Dino (from === -1)
+  const optFrame = typeof opts.frame === 'number' ? Math.max(0, Math.min(LAST, opts.frame)) : null;
+  const qFrame = optFrame === null && ctx.Q.has('frame') ? Math.max(0, Math.min(LAST, Number(ctx.Q.get('frame')) || 0)) : null;
+  const initial = optFrame !== null ? optFrame : (qFrame !== null ? qFrame : (opts.from === -1 ? LAST - 3 : 0));
+
+  if (story === 'dino') {
+    preloadPool(pools.dino, Math.max(0, Math.round(initial - BRANCH)));
+    preloadPool(pools.cosmos, Math.min(BRANCH - 1, Math.round(initial)));
+  } else {
+    preloadPool(pools.cosmos, Math.round(initial));
+  }
 
   const S = {
-    pos: startPos,
-    target: qFrame !== null ? qFrame : (opts.from === -1 ? LAST - 8 : 0),
+    story,
+    pos: initial,
+    target: optFrame !== null ? optFrame : (qFrame !== null ? qFrame : (opts.from === -1 ? LAST - 8 : 0)),
     tiltX: 0,
     tiltY: 0,
     lastEpoch: -1,
@@ -103,7 +151,7 @@ function makeGalaxy(ctx, opts) {
 
   function updateLabels() {
     epHintEl.textContent = T.t(WORDS.hint);
-    const ei = epochIndex(S.pos);
+    const ei = epochIndex(EPOCHS, S.pos);
     epNameEl.textContent = T.t(EPOCHS[ei].name);
     epDots.forEach((d, i) => d.classList.toggle('on', i === ei));
     S.lastEpoch = ei;
@@ -129,10 +177,10 @@ function makeGalaxy(ctx, opts) {
     const i0 = Math.max(0, Math.min(LAST, Math.floor(pos)));
     const i1 = Math.min(LAST, i0 + 1);
     const frac = pos - i0;
-    const img0 = loaded[i0] === 1 ? cache[i0] : nearestLoaded(i0);
-    if (!img0) return loaded[0] === 2 ? drawFallback() : false;
+    const img0 = getLoadedImg(story, i0) || nearestLoaded(story, i0, LAST);
+    if (!img0) return pools.cosmos.loaded[0] === 2 ? drawFallback() : false;
 
-    // Subtle pointer parallax fades smoothly to 0 near the final Earth frame (f198..209) so handoff to earth.js is pixel-exact!
+    // Smoothly fade pointer parallax to 0 near the final frame so dissolve into earth.js or dino.js is pixel-exact!
     const parFade = pos > LAST - 14 ? Math.max(0, (LAST - pos) / 14) : 1;
     const scale = 1 + 0.03 * parFade;
     const w = 1920 * scale, h = 1080 * scale;
@@ -141,9 +189,10 @@ function makeGalaxy(ctx, opts) {
 
     g2d.globalAlpha = 1;
     g2d.drawImage(img0, ox, oy, w, h);
-    if (frac > 0.02 && i1 !== i0 && loaded[i1] === 1) {
+    const img1 = i1 !== i0 ? getLoadedImg(story, i1) : null;
+    if (frac > 0.02 && img1) {
       g2d.globalAlpha = frac;
-      g2d.drawImage(cache[i1], ox, oy, w, h);
+      g2d.drawImage(img1, ox, oy, w, h);
       g2d.globalAlpha = 1;
     }
     return true;
@@ -155,7 +204,6 @@ function makeGalaxy(ctx, opts) {
     S,
     scroll(dy) {
       if (S.fly) return null;
-      // Gentle, silky frame steps (finer during Big Bang expansion so zero harsh jumps)
       const scale = S.target < 55 ? 28 : 22;
       const step = Math.sign(dy) * Math.min(6.5, Math.max(1.0, Math.abs(dy) / scale));
       if (step > 0 && S.target >= LAST - 0.1) {
@@ -191,17 +239,18 @@ function makeGalaxy(ctx, opts) {
       S.tiltX += (tx - S.tiltX) * Math.min(1, dt * 3);
       S.tiltY += (ty - S.tiltY) * Math.min(1, dt * 3);
 
-      const ei = epochIndex(S.pos);
+      const ei = epochIndex(EPOCHS, S.pos);
       if (ei !== S.lastEpoch) {
         epNameEl.textContent = T.t(EPOCHS[ei].name);
         epDots.forEach((d, i) => d.classList.toggle('on', i === ei));
         S.lastEpoch = ei;
       }
 
+      const curLoaded = !!getLoadedImg(story, Math.round(S.pos));
       const moved = Math.abs(S.pos - S.lastDrawnPos) > 0.005 ||
         Math.abs(S.tiltX - S.lastDrawnTx) > 0.002 ||
         Math.abs(S.tiltY - S.lastDrawnTy) > 0.002 ||
-        loaded[Math.round(S.pos)] === 1 && S.lastDrawnPos < 0;
+        (curLoaded && S.lastDrawnPos < 0);
 
       if (moved || S.lastDrawnPos < 0) {
         if (drawFrame(S.pos, S.tiltX, S.tiltY)) {
@@ -211,7 +260,7 @@ function makeGalaxy(ctx, opts) {
         }
       }
 
-      return !!(S.fly || Math.abs(S.pos - S.target) > 0.02 || Math.abs(S.tiltX - tx) + Math.abs(S.tiltY - ty) > 0.004 || loaded[Math.round(S.pos)] !== 1);
+      return !!(S.fly || Math.abs(S.pos - S.target) > 0.02 || Math.abs(S.tiltX - tx) + Math.abs(S.tiltY - ty) > 0.004 || !curLoaded);
     },
     leave() {
       const p0 = S.pos, t0 = performance.now();
