@@ -6,7 +6,8 @@ import { ctx, register, deeper } from './core.js';
 const T = ctx.T;
 const COUNT = 210;
 const LAST = COUNT - 1;
-const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp`;
+const FRAME_VER = 4;
+const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${FRAME_VER}`;
 
 // Eight cosmic & planet epochs matched frame-by-frame to f000..f209
 const EPOCHS = [
