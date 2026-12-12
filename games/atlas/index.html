@@ -13,7 +13,17 @@
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff; user-select: none; -webkit-user-select: none;
     font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; }
-  #view { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+  #view, #cosmos { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+  #cosmos { z-index: 2; display: none; pointer-events: none; background: #000; }
+  body[data-level="galaxy"] #cosmos.on { display: block; }
+  #epoch { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 6; display: none;
+    align-items: center; gap: 18px; padding: 12px 30px; border-radius: 40px; background: #000b; border: 2px solid #ffffff30;
+    font-size: 32px; font-weight: 800; letter-spacing: .04em; color: #f3f6ff; pointer-events: none; transition: opacity .35s; }
+  body[data-level="galaxy"] #epoch.on { display: flex; }
+  #epoch .ep-dots { display: flex; gap: 10px; align-items: center; }
+  #epoch .ep-dots i { width: 10px; height: 10px; border-radius: 50%; background: #ffffff38; transition: transform .25s, background .25s; }
+  #epoch .ep-dots i.on { background: #ffe14d; transform: scale(1.45); }
+  #epoch .ep-hint { font-size: 22px; font-weight: 700; color: #9aa7c4; border-left: 2px solid #ffffff28; padding-left: 16px; }
   .tb-bar { position: absolute; left: 24px; right: 24px; top: 20px; z-index: 20; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
   .tb-bar > * { pointer-events: auto; }
   #hits { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
@@ -95,6 +105,8 @@
 </head>
 <body>
 <canvas id="view"></canvas>
+<canvas id="cosmos" width="1920" height="1080"></canvas>
+<div id="epoch"><span class="ep-name"></span><span class="ep-dots"><i></i><i></i><i></i><i></i><i></i></span><span class="ep-hint"></span></div>
 <div id="still"></div>
 <div id="hits"></div>
 

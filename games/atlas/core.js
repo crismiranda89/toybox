@@ -209,7 +209,16 @@ addEventListener('wheel', e => {
   e.preventDefault();
   const now = performance.now(); ctx.lastInput = now;
   if (ctx.gliding || now < lockUntil) { wheelAcc = 0; return; }
-  wheelAcc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+  const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+  // Levels that opt into continuous scroll scrubbing (e.g. cinema cosmos) get raw deltas directly
+  if (ctx.level?.scroll) {
+    if (Card.open && ctx.level?.cardOnWheel !== false) Card.hide();
+    const r = ctx.level.scroll(dy);
+    if (r === 'in' && deeper()) lockUntil = now + 1500;
+    else if (r === 'out' && out() !== false) lockUntil = now + 1500;
+    return;
+  }
+  wheelAcc += dy;
   if (Math.abs(wheelAcc) < 30 && now - lastStep < 400) return;   // trackpads: gather small deltas into one notch
   if (now - lastStep < 140) return;                               // never two steps from one click of the wheel
   const dir = wheelAcc > 0 ? 1 : -1; wheelAcc = 0; lastStep = now;

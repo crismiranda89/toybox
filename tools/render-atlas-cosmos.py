@@ -1,0 +1,1185 @@
+#!/usr/bin/env python3
+"""
+Atlas v2 — Movie-Quality Cosmic Journey Renderer (Blender 5.2+ Cycles Metal) — v5 Look-Dev
+Continuous 160-frame 3D flythrough:
+  Act 1 (f1..36):   The Big Bang (Blackbody Singularity -> Fiery Turbulent Volumetric Plasma)
+  Act 2 (f37..82):  OLED-Void Cosmic Web Filaments & Deep-Field Galaxy Supercluster
+  Act 3 (f83..132): Hero Milky Way (Feathery Barred Spiral + Dark Dust Lanes + Ruby H-II Nebulae)
+  Act 4 (f133..160): Orion Arm Dive -> Blazing Textured NASA-SDO Sun (Solar System handoff)
+"""
+
+import argparse
+import math
+import os
+import random
+import sys
+import bpy
+from mathutils import Vector, Euler
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+parser = argparse.ArgumentParser()
+parser.add_argument("--mode", choices=["lookdev", "full", "frames"], default="lookdev")
+parser.add_argument("--frames", default="")
+parser.add_argument("--out", default="/tmp/atlas-lookdev-v5")
+parser.add_argument("--width", type=int, default=1920)
+parser.add_argument("--height", type=int, default=1080)
+parser.add_argument("--samples", type=int, default=24)
+parser.add_argument("--start", type=int, default=1)
+parser.add_argument("--end", type=int, default=160)
+parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
+args = parser.parse_args(argv)
+
+os.makedirs(args.out, exist_ok=True)
+TOTAL_FRAMES = 160
+
+# ---------------------------------------------------------------------------
+# Reset & Fast High-Quality Cycles Metal GPU setup
+# ---------------------------------------------------------------------------
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.frame_start = 1
+scene.frame_end = TOTAL_FRAMES
+scene.render.engine = "CYCLES"
+scene.cycles.device = "GPU"
+scene.cycles.samples = args.samples
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = 0.02
+scene.cycles.use_denoising = True
+scene.cycles.denoiser = "OPENIMAGEDENOISE"
+scene.cycles.volume_step_rate = 2.8
+scene.cycles.volume_preview_step_rate = 2.8
+scene.cycles.volume_max_steps = 56
+scene.cycles.max_bounces = 2
+scene.cycles.diffuse_bounces = 0
+scene.cycles.glossy_bounces = 0
+scene.cycles.transmission_bounces = 0
+scene.cycles.volume_bounces = 0
+scene.cycles.transparent_max_bounces = 10
+scene.cycles.sample_clamp_direct = 80.0   # Allow true HDR peaks (Singularity & Sun) to trigger high-threshold glare!
+scene.cycles.sample_clamp_indirect = 3.0
+
+prefs = bpy.context.preferences.addons["cycles"].preferences
+prefs.compute_device_type = "METAL"
+prefs.refresh_devices()
+for d in prefs.devices:
+    d.use = (d.type == "METAL")
+    if d.use:
+        print(f"[Cosmos] Enabled GPU: {d.name}")
+
+scene.render.resolution_x = args.width
+scene.render.resolution_y = args.height
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.color_mode = "RGB"
+scene.render.image_settings.color_depth = "8"
+
+scene.view_settings.view_transform = "AgX"
+try:
+    scene.view_settings.look = "AgX - Medium High Contrast"
+except Exception:
+    pass
+scene.view_settings.exposure = 0.0
+scene.view_settings.gamma = 1.0
+
+world = bpy.data.worlds.new("CosmosWorld")
+scene.world = world
+world.use_nodes = True
+wn = world.node_tree.nodes
+wn.clear()
+w_bg = wn.new("ShaderNodeBackground")
+w_bg.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+w_bg.inputs["Strength"].default_value = 0.0
+w_out = wn.new("ShaderNodeOutputWorld")
+world.node_tree.links.new(w_bg.outputs["Background"], w_out.inputs["Surface"])
+
+
+def add_node(nt, ntype, loc=(0, 0)):
+    n = nt.nodes.new(ntype)
+    n.location = loc
+    return n
+
+
+def make_smooth_fcurves(id_data):
+    ad = getattr(id_data, "animation_data", None)
+    if not ad or not ad.action:
+        return
+    fcurves = []
+    if hasattr(ad.action, "fcurves"):
+        fcurves = list(ad.action.fcurves)
+    elif hasattr(ad.action, "layers"):
+        for layer in ad.action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    fcurves.extend(bag.fcurves)
+    for fc in fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "BEZIER"
+            kp.handle_left_type = "AUTO_CLAMPED"
+            kp.handle_right_type = "AUTO_CLAMPED"
+
+
+def key_visibility(obj, show_start, show_end):
+    for f, hidden in [(1, show_start > 1), (max(1, show_start - 1), show_start > 1),
+                      (show_start, False), (show_end, False),
+                      (min(TOTAL_FRAMES, show_end + 1), show_end < TOTAL_FRAMES)]:
+        obj.hide_render = hidden
+        obj.keyframe_insert("hide_render", frame=f)
+
+
+def make_star_pointcloud(name, coords, radii, colors, mat):
+    mesh = bpy.data.meshes.new(name + "Mesh")
+    mesh.from_pydata(coords, [], [])
+    r_attr = mesh.attributes.new("star_rad", "FLOAT", "POINT")
+    r_attr.data.foreach_set("value", radii)
+    c_attr = mesh.attributes.new("Col", "FLOAT_COLOR", "POINT")
+    c_attr.data.foreach_set("color", colors)
+
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+
+    mod = obj.modifiers.new("ToPoints", "NODES")
+    ng = bpy.data.node_groups.new(name + "GN", "GeometryNodeTree")
+    mod.node_group = ng
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    gi = ng.nodes.new("NodeGroupInput")
+    go = ng.nodes.new("NodeGroupOutput")
+    m2p = ng.nodes.new("GeometryNodeMeshToPoints")
+    na = ng.nodes.new("GeometryNodeInputNamedAttribute")
+    na.data_type = "FLOAT"
+    na.inputs["Name"].default_value = "star_rad"
+    sm = ng.nodes.new("GeometryNodeSetMaterial")
+    sm.inputs["Material"].default_value = mat
+    ng.links.new(gi.outputs["Geometry"], m2p.inputs["Mesh"])
+    ng.links.new(na.outputs["Attribute"], m2p.inputs["Radius"])
+    ng.links.new(m2p.outputs["Points"], sm.inputs["Geometry"])
+    ng.links.new(sm.outputs["Geometry"], go.inputs["Geometry"])
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# 1. Deep-Field Background Starfield (9,000 razor-sharp sub-pixel pinpoints)
+# ---------------------------------------------------------------------------
+def build_background_stars():
+    rng = random.Random(42)
+    palette = [
+        (0.64, 0.80, 1.0),
+        (0.88, 0.93, 1.0),
+        (1.0, 0.96, 0.88),
+        (1.0, 0.80, 0.54),
+        (1.0, 0.62, 0.36),
+    ]
+    weights = [0.24, 0.30, 0.24, 0.14, 0.08]
+    coords, radii, colors = [], [], []
+    for _ in range(9000):
+        u = rng.uniform(-1.0, 1.0)
+        theta = rng.uniform(0.0, math.tau)
+        s = math.sqrt(max(0.0, 1.0 - u * u))
+        r = rng.uniform(410.0, 520.0)
+        coords.append((r * s * math.cos(theta), r * u, r * s * math.sin(theta) + 80.0))
+        # Power-law tiny pinpoints (90% crisp 1px stars, never giant bokeh balls)
+        p = rng.random() ** 4.5
+        radii.append(0.11 + p * 0.36)
+        bright = 0.45 + (rng.random() ** 3.2) * 5.0
+        base = rng.choices(palette, weights=weights, k=1)[0]
+        colors.extend((base[0] * bright, base[1] * bright, base[2] * bright, 1.0))
+
+    mat = bpy.data.materials.new("BGStarsMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    attr = add_node(nt, "ShaderNodeAttribute", (-380, 0)); attr.attribute_name = "Col"
+    em = add_node(nt, "ShaderNodeEmission", (-120, 0))
+    out = add_node(nt, "ShaderNodeOutputMaterial", (160, 0))
+    nt.links.new(attr.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+
+    for f, st in [(1, 0.0), (18, 0.0), (36, 1.0), (160, 1.1)]:
+        em.inputs["Strength"].default_value = st
+        em.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    make_smooth_fcurves(mat.node_tree)
+
+    obj = make_star_pointcloud("BGStars", coords, radii, colors, mat)
+    key_visibility(obj, 18, TOTAL_FRAMES)
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# 2. ACT 1 — THE BIG BANG (z = 265, active frames 1..46)
+#    v5: True Blackbody HDR Singularity (18000K, Emission=95 -> razor anamorphic streak)
+#        + Asymmetric turbulent Blackbody volumetric plasma shockwave (NO hard sphere, NO pastel!)
+# ---------------------------------------------------------------------------
+def build_big_bang():
+    bb_center = Vector((0.0, 0.0, 265.0))
+
+    # 2a. Feathered HDR Singularity Core (fades away by f10 so zero hard sphere during plasma!)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1.0, location=bb_center)
+    core = bpy.context.active_object
+    core.name = "BigBangCore"
+
+    mat_core = bpy.data.materials.new("BigBangCoreMat")
+    mat_core.use_nodes = True
+    nt = mat_core.node_tree
+    nt.nodes.clear()
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-520, 80)); lw.inputs["Blend"].default_value = 0.5
+    sub = add_node(nt, "ShaderNodeMath", (-320, -100)); sub.operation = "SUBTRACT"; sub.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs["Facing"], sub.inputs[1])
+    pw = add_node(nt, "ShaderNodeMath", (-140, -100)); pw.operation = "POWER"; pw.inputs[1].default_value = 4.5
+    nt.links.new(sub.outputs["Value"], pw.inputs[0])
+
+    bb = add_node(nt, "ShaderNodeBlackbody", (-240, 140))
+    bb.inputs["Temperature"].default_value = 16000.0
+    em = add_node(nt, "ShaderNodeEmission", (40, 120))
+    nt.links.new(bb.outputs["Color"], em.inputs["Color"])
+    tr = add_node(nt, "ShaderNodeBsdfTransparent", (40, -80))
+    mix = add_node(nt, "ShaderNodeMixShader", (280, 20))
+    out = add_node(nt, "ShaderNodeOutputMaterial", (500, 20))
+    nt.links.new(pw.outputs["Value"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs["BSDF"], mix.inputs[1])
+    nt.links.new(em.outputs["Emission"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    core.data.materials.append(mat_core)
+
+    # Pinpoint ultra-HDR ignition on f1 (4px pinpoint -> razor-thin anamorphic glint!), melts away by f10
+    for f, sc, st in [(1, 0.055, 160.0), (4, 0.28, 70.0), (9, 0.6, 4.0), (12, 0.8, 0.0)]:
+        core.scale = (sc, sc, sc); core.keyframe_insert("scale", frame=f)
+        em.inputs["Strength"].default_value = st; em.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    key_visibility(core, 1, 12)
+
+    # 2b. Volumetric Primordial Plasma Shockwave (Blackbody 14000K -> 4500K -> 2200K -> 1400K)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, radius=1.0, location=bb_center)
+    plasma = bpy.context.active_object
+    plasma.name = "BigBangPlasma"
+
+    mat_p = bpy.data.materials.new("BigBangPlasmaMat")
+    mat_p.use_nodes = True
+    nt = mat_p.node_tree
+    nt.nodes.clear()
+
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1400, 0))
+    vlen = add_node(nt, "ShaderNodeVectorMath", (-1160, 280)); vlen.operation = "LENGTH"
+    nt.links.new(tc.outputs["Object"], vlen.inputs[0])
+
+    # Break 360-degree radial symmetry with 3D turbulent domain warp (NOT a flat 2D radial blur!)
+    n_asym = add_node(nt, "ShaderNodeTexNoise", (-1160, -160))
+    n_asym.inputs["Scale"].default_value = 2.4
+    n_asym.inputs["Detail"].default_value = 5.0
+    n_asym.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tc.outputs["Object"], n_asym.inputs["Vector"])
+
+    # Distort radius heavily so billowing plasma plumes burst asymmetrically into black space
+    r_jit = add_node(nt, "ShaderNodeMapRange", (-900, 120))
+    r_jit.inputs["To Min"].default_value = -0.38
+    r_jit.inputs["To Max"].default_value = 0.38
+    nt.links.new(n_asym.outputs["Fac"], r_jit.inputs["Value"])
+
+    r_org = add_node(nt, "ShaderNodeMath", (-680, 240)); r_org.operation = "ADD"
+    nt.links.new(vlen.outputs["Value"], r_org.inputs[0]); nt.links.new(r_jit.outputs["Result"], r_org.inputs[1])
+
+    # Turbulent 3D billowy plasma filaments (no uniform spoke symmetry!)
+    v_warp = add_node(nt, "ShaderNodeMix", (-900, -180)); v_warp.data_type = "VECTOR"; v_warp.inputs["Factor"].default_value = 0.55
+    nt.links.new(tc.outputs["Object"], v_warp.inputs["A"]); nt.links.new(n_asym.outputs["Color"], v_warp.inputs["B"])
+
+    n_turb = add_node(nt, "ShaderNodeTexNoise", (-680, -180))
+    n_turb.inputs["Scale"].default_value = 4.2
+    n_turb.inputs["Detail"].default_value = 5.5
+    n_turb.inputs["Roughness"].default_value = 0.72
+    n_turb.inputs["Distortion"].default_value = 1.1
+    nt.links.new(v_warp.outputs["Result"], n_turb.inputs["Vector"])
+
+    # Razor-sharp plasma filaments separated by deep dark voids (POWER 2.6 = zero beige smoke!)
+    fil_s = add_node(nt, "ShaderNodeMath", (-460, -240)); fil_s.operation = "SUBTRACT"; fil_s.inputs[1].default_value = 0.5
+    nt.links.new(n_turb.outputs["Fac"], fil_s.inputs[0])
+    fil_a = add_node(nt, "ShaderNodeMath", (-280, -240)); fil_a.operation = "ABSOLUTE"
+    nt.links.new(fil_s.outputs["Value"], fil_a.inputs[0])
+    fil_r0 = add_node(nt, "ShaderNodeMapRange", (-120, -240))
+    fil_r0.interpolation_type = "SMOOTHSTEP"
+    fil_r0.inputs["From Min"].default_value = 0.0
+    fil_r0.inputs["From Max"].default_value = 0.065
+    fil_r0.inputs["To Min"].default_value = 1.0
+    fil_r0.inputs["To Max"].default_value = 0.0
+    nt.links.new(fil_a.outputs["Value"], fil_r0.inputs["Value"])
+    fil_ridge = add_node(nt, "ShaderNodeMath", (20, -240)); fil_ridge.operation = "POWER"; fil_ridge.inputs[1].default_value = 2.8
+    nt.links.new(fil_r0.outputs["Result"], fil_ridge.inputs[0])
+
+    # Un-jittered hard safety envelope so clouds reach 0.0 WELL BEFORE the sphere boundary (zero domain clipping!)
+    safe_env = add_node(nt, "ShaderNodeMapRange", (-400, 440))
+    safe_env.interpolation_type = "SMOOTHSTEP"
+    safe_env.inputs["From Min"].default_value = 0.48; safe_env.inputs["From Max"].default_value = 0.86
+    safe_env.inputs["To Min"].default_value = 1.0; safe_env.inputs["To Max"].default_value = 0.0
+    nt.links.new(vlen.outputs["Value"], safe_env.inputs["Value"])
+
+    # Organic turbulent shockwave envelope + searing hot focal core (feathered, never a hard circle!)
+    shell = add_node(nt, "ShaderNodeValToRGB", (-400, 240))
+    cr = shell.color_ramp
+    cr.interpolation = "B_SPLINE"
+    cr.elements[0].position = 0.0; cr.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+    e1 = cr.elements.new(0.28); e1.color = (0.45, 0.45, 0.45, 1.0)
+    e2 = cr.elements.new(0.56); e2.color = (0.85, 0.85, 0.85, 1.0)
+    cr.elements[-1].position = 0.84; cr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(r_org.outputs["Value"], shell.inputs["Fac"])
+
+    em_fil0 = add_node(nt, "ShaderNodeMath", (160, 40)); em_fil0.operation = "MULTIPLY"
+    nt.links.new(shell.outputs["Color"], em_fil0.inputs[0]); nt.links.new(fil_ridge.outputs["Value"], em_fil0.inputs[1])
+
+    em_fil = add_node(nt, "ShaderNodeMath", (300, 40)); em_fil.operation = "MULTIPLY"
+    nt.links.new(em_fil0.outputs["Value"], em_fil.inputs[0]); nt.links.new(safe_env.outputs["Result"], em_fil.inputs[1])
+
+    # Tight hot 14000K core (inner 20%) -> fiery molten gold -> deep crimson-amber shock tendrils!
+    temp_map = add_node(nt, "ShaderNodeMapRange", (-100, 420))
+    temp_map.inputs["From Min"].default_value = 0.04
+    temp_map.inputs["From Max"].default_value = 0.44
+    temp_map.inputs["To Min"].default_value = 14000.0
+    temp_map.inputs["To Max"].default_value = 1600.0
+    nt.links.new(r_org.outputs["Value"], temp_map.inputs["Value"])
+
+    bb_col = add_node(nt, "ShaderNodeBlackbody", (160, 420))
+    nt.links.new(temp_map.outputs["Result"], bb_col.inputs["Temperature"])
+
+    em_gain = add_node(nt, "ShaderNodeValue", (280, -120))
+    em_final = add_node(nt, "ShaderNodeMath", (480, 40)); em_final.operation = "MULTIPLY"
+    nt.links.new(em_fil.outputs["Value"], em_final.inputs[0]); nt.links.new(em_gain.outputs["Value"], em_final.inputs[1])
+
+    # Dramatic dark self-shadowing plasma billows so filaments pop against #000!
+    dens_gain = add_node(nt, "ShaderNodeMath", (480, -160)); dens_gain.operation = "MULTIPLY"; dens_gain.inputs[1].default_value = 0.55
+    nt.links.new(em_fil.outputs["Value"], dens_gain.inputs[0])
+
+    pv = add_node(nt, "ShaderNodeVolumePrincipled", (720, 80))
+    pv.inputs["Color"].default_value = (0.03, 0.01, 0.008, 1.0)
+    nt.links.new(dens_gain.outputs["Value"], pv.inputs["Density"])
+    nt.links.new(bb_col.outputs["Color"], pv.inputs["Emission Color"])
+    nt.links.new(em_final.outputs["Value"], pv.inputs["Emission Strength"])
+
+    out = add_node(nt, "ShaderNodeOutputMaterial", (980, 80))
+    nt.links.new(pv.outputs["Volume"], out.inputs["Volume"])
+    plasma.data.materials.append(mat_p)
+
+    # Frame 1: whisper-thin corona; Frame 14: 13.5 radius fits cleanly inside 1080p top & bottom with fiery contrast!
+    for f, sc, gain in [(1, 0.55, 0.08), (5, 4.8, 0.72), (14, 13.5, 0.45), (26, 26.0, 0.18), (38, 42.0, 0.04), (46, 54.0, 0.0)]:
+        plasma.scale = (sc, sc, sc); plasma.keyframe_insert("scale", frame=f)
+        em_gain.outputs[0].default_value = gain; em_gain.outputs[0].keyframe_insert("default_value", frame=f)
+
+    plasma.rotation_euler = (0.0, 0.0, 0.0); plasma.keyframe_insert("rotation_euler", frame=1)
+    plasma.rotation_euler = (0.22, 0.48, 0.30); plasma.keyframe_insert("rotation_euler", frame=46)
+    key_visibility(plasma, 1, 46)
+
+    make_smooth_fcurves(core); make_smooth_fcurves(plasma)
+    make_smooth_fcurves(mat_core.node_tree); make_smooth_fcurves(mat_p.node_tree)
+    return core, plasma
+
+
+# ---------------------------------------------------------------------------
+# 3. ACT 2 — COSMIC WEB FILAMENTS (75% true #000 OLED voids!) + JWST SUPERCLUSTER
+# ---------------------------------------------------------------------------
+def build_cosmic_web():
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=1.0, location=(0.0, 4.0, 170.0))
+    web = bpy.context.active_object
+    web.name = "CosmicWeb"
+    web.scale = (110.0, 78.0, 92.0)
+
+    mat = bpy.data.materials.new("CosmicWebMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
+    vlen = add_node(nt, "ShaderNodeVectorMath", (-960, 240)); vlen.operation = "LENGTH"
+    nt.links.new(tc.outputs["Object"], vlen.inputs[0])
+
+    env = add_node(nt, "ShaderNodeMapRange", (-740, 240))
+    env.interpolation_type = "SMOOTHSTEP"
+    env.inputs["From Min"].default_value = 0.28; env.inputs["From Max"].default_value = 0.94
+    env.inputs["To Min"].default_value = 1.0; env.inputs["To Max"].default_value = 0.0
+    nt.links.new(vlen.outputs["Value"], env.inputs["Value"])
+
+    # Tight 1D filaments surrounded by vast pure-black #000000 cosmic voids!
+    n1 = add_node(nt, "ShaderNodeTexNoise", (-960, -80))
+    n1.inputs["Scale"].default_value = 3.8; n1.inputs["Detail"].default_value = 4.0; n1.inputs["Roughness"].default_value = 0.58
+    nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+    s1 = add_node(nt, "ShaderNodeMath", (-760, -80)); s1.operation = "SUBTRACT"; s1.inputs[1].default_value = 0.5
+    nt.links.new(n1.outputs["Fac"], s1.inputs[0])
+    a1 = add_node(nt, "ShaderNodeMath", (-600, -80)); a1.operation = "ABSOLUTE"
+    nt.links.new(s1.outputs["Value"], a1.inputs[0])
+    f1 = add_node(nt, "ShaderNodeMapRange", (-420, -80)); f1.interpolation_type = "SMOOTHSTEP"
+    f1.inputs["From Min"].default_value = 0.0; f1.inputs["From Max"].default_value = 0.026
+    f1.inputs["To Min"].default_value = 1.0; f1.inputs["To Max"].default_value = 0.0
+    nt.links.new(a1.outputs["Value"], f1.inputs["Value"])
+
+    v_off = add_node(nt, "ShaderNodeVectorMath", (-1140, -320)); v_off.operation = "ADD"; v_off.inputs[1].default_value = (13.7, 29.1, 41.3)
+    nt.links.new(tc.outputs["Object"], v_off.inputs[0])
+    n2 = add_node(nt, "ShaderNodeTexNoise", (-960, -320))
+    n2.inputs["Scale"].default_value = 4.6; n2.inputs["Detail"].default_value = 4.0; n2.inputs["Roughness"].default_value = 0.58
+    nt.links.new(v_off.outputs["Vector"], n2.inputs["Vector"])
+    s2 = add_node(nt, "ShaderNodeMath", (-760, -320)); s2.operation = "SUBTRACT"; s2.inputs[1].default_value = 0.5
+    nt.links.new(n2.outputs["Fac"], s2.inputs[0])
+    a2 = add_node(nt, "ShaderNodeMath", (-600, -320)); a2.operation = "ABSOLUTE"
+    nt.links.new(s2.outputs["Value"], a2.inputs[0])
+    f2 = add_node(nt, "ShaderNodeMapRange", (-420, -320)); f2.interpolation_type = "SMOOTHSTEP"
+    f2.inputs["From Min"].default_value = 0.0; f2.inputs["From Max"].default_value = 0.026
+    f2.inputs["To Min"].default_value = 1.0; f2.inputs["To Max"].default_value = 0.0
+    nt.links.new(a2.outputs["Value"], f2.inputs["Value"])
+
+    strand = add_node(nt, "ShaderNodeMath", (-180, -160)); strand.operation = "MULTIPLY"
+    nt.links.new(f1.outputs["Result"], strand.inputs[0]); nt.links.new(f2.outputs["Result"], strand.inputs[1])
+    # Steep power curve so faint fog is crushed to pure #000 and only crisp filament spines glow!
+    strand_p = add_node(nt, "ShaderNodeMath", (-10, -160)); strand_p.operation = "POWER"; strand_p.inputs[1].default_value = 1.6
+    nt.links.new(strand.outputs["Value"], strand_p.inputs[0])
+
+    mask = add_node(nt, "ShaderNodeMath", (160, 20)); mask.operation = "MULTIPLY"
+    nt.links.new(strand_p.outputs["Value"], mask.inputs[0]); nt.links.new(env.outputs["Result"], mask.inputs[1])
+
+    # Deep midnight-indigo filaments -> electric cyan-blue -> warm golden supercluster nodes
+    cr = add_node(nt, "ShaderNodeValToRGB", (140, 260))
+    cr.color_ramp.elements[0].position = 0.0; cr.color_ramp.elements[0].color = (0.04, 0.08, 0.34, 1.0)
+    e1 = cr.color_ramp.elements.new(0.45); e1.color = (0.14, 0.36, 0.85, 1.0)
+    cr.color_ramp.elements[-1].position = 0.88; cr.color_ramp.elements[-1].color = (1.0, 0.72, 0.28, 1.0)
+    nt.links.new(strand_p.outputs["Value"], cr.inputs["Fac"])
+
+    gain = add_node(nt, "ShaderNodeValue", (140, -160))
+    em_str = add_node(nt, "ShaderNodeMath", (340, 0)); em_str.operation = "MULTIPLY"
+    nt.links.new(mask.outputs["Value"], em_str.inputs[0]); nt.links.new(gain.outputs["Value"], em_str.inputs[1])
+
+    em = add_node(nt, "ShaderNodeEmission", (540, 60))
+    nt.links.new(cr.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em_str.outputs["Value"], em.inputs["Strength"])
+
+    out = add_node(nt, "ShaderNodeOutputMaterial", (780, 60))
+    nt.links.new(em.outputs["Emission"], out.inputs["Volume"])
+    web.data.materials.append(mat)
+
+    # 85% dimmer than v4 -> 75% true #000000 OLED voids with luminous Illustris-style filaments!
+    for f, g in [(20, 0.0), (38, 0.042), (62, 0.022), (80, 0.005), (90, 0.0)]:
+        gain.outputs[0].default_value = g
+        gain.outputs[0].keyframe_insert("default_value", frame=f)
+    key_visibility(web, 22, 90)
+    make_smooth_fcurves(mat.node_tree)
+    return web
+
+
+def make_cluster_galaxy_material(name, style="spiral_blue", seed=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1500, 0))
+    sep = add_node(nt, "ShaderNodeSeparateXYZ", (-1300, 120))
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+
+    x2 = add_node(nt, "ShaderNodeMath", (-1100, 260)); x2.operation = "MULTIPLY"
+    nt.links.new(sep.outputs["X"], x2.inputs[0]); nt.links.new(sep.outputs["X"], x2.inputs[1])
+    y2 = add_node(nt, "ShaderNodeMath", (-1100, 120)); y2.operation = "MULTIPLY"
+    nt.links.new(sep.outputs["Y"], y2.inputs[0]); nt.links.new(sep.outputs["Y"], y2.inputs[1])
+    r2 = add_node(nt, "ShaderNodeMath", (-920, 200)); r2.operation = "ADD"
+    nt.links.new(x2.outputs["Value"], r2.inputs[0]); nt.links.new(y2.outputs["Value"], r2.inputs[1])
+    r = add_node(nt, "ShaderNodeMath", (-740, 200)); r.operation = "SQRT"
+    nt.links.new(r2.outputs["Value"], r.inputs[0])
+
+    renv = add_node(nt, "ShaderNodeMapRange", (-520, 240))
+    renv.interpolation_type = "SMOOTHSTEP"
+    renv.inputs["From Min"].default_value = 0.0; renv.inputs["From Max"].default_value = 0.90
+    renv.inputs["To Min"].default_value = 1.0; renv.inputs["To Max"].default_value = 0.0
+    nt.links.new(r.outputs["Value"], renv.inputs["Value"])
+    renv_p = add_node(nt, "ShaderNodeMath", (-320, 240)); renv_p.operation = "POWER"; renv_p.inputs[1].default_value = 2.2
+    nt.links.new(renv.outputs["Result"], renv_p.inputs[0])
+
+    bulge = add_node(nt, "ShaderNodeMapRange", (-520, 40))
+    bulge.interpolation_type = "SMOOTHSTEP"
+    bulge.inputs["From Min"].default_value = 0.0; bulge.inputs["From Max"].default_value = 0.34
+    bulge.inputs["To Min"].default_value = 1.0; bulge.inputs["To Max"].default_value = 0.0
+    nt.links.new(r.outputs["Value"], bulge.inputs["Value"])
+    bulge_p = add_node(nt, "ShaderNodeMath", (-320, 40)); bulge_p.operation = "POWER"; bulge_p.inputs[1].default_value = 3.4
+    nt.links.new(bulge.outputs["Result"], bulge_p.inputs[0])
+
+    emerge = add_node(nt, "ShaderNodeValue", (860, -240))
+    for f, v in [(1, 0.0), (24, 0.0), (42, 1.0), (160, 1.0)]:
+        emerge.outputs[0].default_value = v
+        emerge.outputs[0].keyframe_insert("default_value", frame=f)
+
+    if style == "elliptical":
+        # Tight crisp de Vaucouleurs profile (POWER 5.8 = sharp distant elliptical jewel, never a blurry smudge!)
+        ell = add_node(nt, "ShaderNodeMath", (-100, 240)); ell.operation = "POWER"; ell.inputs[1].default_value = 5.8
+        nt.links.new(renv.outputs["Result"], ell.inputs[0])
+        col_r = add_node(nt, "ShaderNodeValToRGB", (140, 240))
+        col_r.color_ramp.elements[0].position = 0.0; col_r.color_ramp.elements[0].color = (0.72, 0.44, 0.18, 1.0)
+        col_r.color_ramp.elements[1].position = 0.78; col_r.color_ramp.elements[1].color = (1.0, 0.90, 0.68, 1.0)
+        nt.links.new(ell.outputs["Value"], col_r.inputs["Fac"])
+
+        st0 = add_node(nt, "ShaderNodeMath", (160, 40)); st0.operation = "MULTIPLY"; st0.inputs[1].default_value = 3.6
+        nt.links.new(ell.outputs["Value"], st0.inputs[0])
+        st = add_node(nt, "ShaderNodeMath", (380, 40)); st.operation = "MULTIPLY"
+        nt.links.new(st0.outputs["Value"], st.inputs[0]); nt.links.new(emerge.outputs[0], st.inputs[1])
+
+        em = add_node(nt, "ShaderNodeEmission", (580, 140))
+        nt.links.new(col_r.outputs["Color"], em.inputs["Color"]); nt.links.new(st.outputs["Value"], em.inputs["Strength"])
+        tr = add_node(nt, "ShaderNodeBsdfTransparent", (580, -40))
+        add_s = add_node(nt, "ShaderNodeAddShader", (800, 60))
+        nt.links.new(tr.outputs["BSDF"], add_s.inputs[0]); nt.links.new(em.outputs["Emission"], add_s.inputs[1])
+        out = add_node(nt, "ShaderNodeOutputMaterial", (1020, 60))
+        nt.links.new(add_s.outputs["Shader"], out.inputs["Surface"])
+        make_smooth_fcurves(mat.node_tree)
+        return mat
+
+    ang = add_node(nt, "ShaderNodeMath", (-1100, -100)); ang.operation = "ARCTAN2"
+    nt.links.new(sep.outputs["Y"], ang.inputs[0]); nt.links.new(sep.outputs["X"], ang.inputs[1])
+
+    n_warp = add_node(nt, "ShaderNodeTexNoise", (-920, -340))
+    n_warp.inputs["Scale"].default_value = 4.6 + (seed % 2.5); n_warp.inputs["Detail"].default_value = 7.0; n_warp.inputs["Roughness"].default_value = 0.72
+    nt.links.new(tc.outputs["Object"], n_warp.inputs["Vector"])
+    w_off = add_node(nt, "ShaderNodeMapRange", (-720, -340)); w_off.inputs["To Min"].default_value = -1.4; w_off.inputs["To Max"].default_value = 1.4
+    nt.links.new(n_warp.outputs["Fac"], w_off.inputs["Value"])
+
+    r_off = add_node(nt, "ShaderNodeMath", (-740, -160)); r_off.operation = "ADD"; r_off.inputs[1].default_value = 0.08
+    nt.links.new(r.outputs["Value"], r_off.inputs[0])
+    r_log = add_node(nt, "ShaderNodeMath", (-560, -160)); r_log.operation = "LOGARITHM"; r_log.inputs[1].default_value = 2.71828
+    nt.links.new(r_off.outputs["Value"], r_log.inputs[0])
+    twist = add_node(nt, "ShaderNodeMath", (-380, -160)); twist.operation = "MULTIPLY"; twist.inputs[1].default_value = 3.5
+    nt.links.new(r_log.outputs["Value"], twist.inputs[0])
+
+    ph0 = add_node(nt, "ShaderNodeMath", (-200, -120)); ph0.operation = "ADD"
+    nt.links.new(ang.outputs["Value"], ph0.inputs[0]); nt.links.new(twist.outputs["Value"], ph0.inputs[1])
+    ph = add_node(nt, "ShaderNodeMath", (-20, -120)); ph.operation = "ADD"
+    nt.links.new(ph0.outputs["Value"], ph.inputs[0]); nt.links.new(w_off.outputs["Result"], ph.inputs[1])
+
+    two = add_node(nt, "ShaderNodeMath", (140, -120)); two.operation = "MULTIPLY"; two.inputs[1].default_value = 2.0
+    nt.links.new(ph.outputs["Value"], two.inputs[0])
+    sw = add_node(nt, "ShaderNodeMath", (300, -120)); sw.operation = "COSINE"
+    nt.links.new(two.outputs["Value"], sw.inputs[0])
+
+    n_cl = add_node(nt, "ShaderNodeTexNoise", (-200, -400))
+    n_cl.inputs["Scale"].default_value = 12.0 + (seed % 4.0); n_cl.inputs["Detail"].default_value = 8.0; n_cl.inputs["Roughness"].default_value = 0.76
+    nt.links.new(tc.outputs["Object"], n_cl.inputs["Vector"])
+    cl_m = add_node(nt, "ShaderNodeMapRange", (80, -400))
+    cl_m.inputs["From Min"].default_value = 0.36; cl_m.inputs["From Max"].default_value = 0.80
+    cl_m.inputs["To Min"].default_value = 0.04; cl_m.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_cl.outputs["Fac"], cl_m.inputs["Value"])
+
+    arm_v = add_node(nt, "ShaderNodeMapRange", (460, -120))
+    arm_v.inputs["From Min"].default_value = -0.12; arm_v.inputs["From Max"].default_value = 1.0
+    arm_v.inputs["To Min"].default_value = 0.04; arm_v.inputs["To Max"].default_value = 1.0
+    nt.links.new(sw.outputs["Value"], arm_v.inputs["Value"])
+
+    arm_n = add_node(nt, "ShaderNodeMath", (640, -180)); arm_n.operation = "MULTIPLY"
+    nt.links.new(arm_v.outputs["Result"], arm_n.inputs[0]); nt.links.new(cl_m.outputs["Result"], arm_n.inputs[1])
+    arm_e = add_node(nt, "ShaderNodeMath", (800, -40)); arm_e.operation = "MULTIPLY"
+    nt.links.new(arm_n.outputs["Value"], arm_e.inputs[0]); nt.links.new(renv_p.outputs["Value"], arm_e.inputs[1])
+
+    b_sc = add_node(nt, "ShaderNodeMath", (640, 120)); b_sc.operation = "MULTIPLY"; b_sc.inputs[1].default_value = 2.2
+    nt.links.new(bulge_p.outputs["Value"], b_sc.inputs[0])
+    tot = add_node(nt, "ShaderNodeMath", (960, 40)); tot.operation = "ADD"
+    nt.links.new(arm_e.outputs["Value"], tot.inputs[0]); nt.links.new(b_sc.outputs["Value"], tot.inputs[1])
+
+    mix_col = add_node(nt, "ShaderNodeMix", (960, 260)); mix_col.data_type = "RGBA"
+    if style == "spiral_blue":
+        mix_col.inputs["A"].default_value = (0.36, 0.62, 1.0, 1.0)
+        mix_col.inputs["B"].default_value = (1.0, 0.82, 0.52, 1.0)
+    else:
+        mix_col.inputs["A"].default_value = (0.86, 0.56, 0.36, 1.0)
+        mix_col.inputs["B"].default_value = (1.0, 0.88, 0.64, 1.0)
+    nt.links.new(bulge_p.outputs["Value"], mix_col.inputs["Factor"])
+
+    st0 = add_node(nt, "ShaderNodeMath", (1120, -40)); st0.operation = "MULTIPLY"; st0.inputs[1].default_value = 3.8
+    nt.links.new(tot.outputs["Value"], st0.inputs[0])
+    st = add_node(nt, "ShaderNodeMath", (1280, -40)); st.operation = "MULTIPLY"
+    nt.links.new(st0.outputs["Value"], st.inputs[0]); nt.links.new(emerge.outputs[0], st.inputs[1])
+
+    em = add_node(nt, "ShaderNodeEmission", (1440, 140))
+    nt.links.new(mix_col.outputs["Result"], em.inputs["Color"]); nt.links.new(st.outputs["Value"], em.inputs["Strength"])
+    tr = add_node(nt, "ShaderNodeBsdfTransparent", (1440, -60))
+    add_s = add_node(nt, "ShaderNodeAddShader", (1660, 40))
+    nt.links.new(tr.outputs["BSDF"], add_s.inputs[0]); nt.links.new(em.outputs["Emission"], add_s.inputs[1])
+    out = add_node(nt, "ShaderNodeOutputMaterial", (1860, 40))
+    nt.links.new(add_s.outputs["Shader"], out.inputs["Surface"])
+    make_smooth_fcurves(mat.node_tree)
+    return mat
+
+
+def build_galaxy_cluster():
+    """Poisson-spaced JWST deep-field galaxies: zero overlapping clones, clear camera flythrough corridor."""
+    rng = random.Random(311)
+    mats = [
+        make_cluster_galaxy_material("ClusterSpiralBlue1", "spiral_blue", 1.1),
+        make_cluster_galaxy_material("ClusterSpiralBlue2", "spiral_blue", 2.9),
+        make_cluster_galaxy_material("ClusterSpiralGold", "spiral_gold", 4.7),
+        make_cluster_galaxy_material("ClusterElliptical", "elliptical", 6.3),
+    ]
+    weights = [0.46, 0.36, 0.18, 0.0]  # Crisp tilted spirals only (eliminates blurry tan foreground smudges!)
+
+    bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.0, fill_type="NGON")
+    base_mesh = bpy.context.active_object.data
+    bpy.data.objects.remove(bpy.context.active_object, do_unlink=True)
+
+    cluster_col = bpy.data.collections.new("GalaxyCluster")
+    scene.collection.children.link(cluster_col)
+
+    placed = []
+    attempts = 0
+    while len(placed) < 120 and attempts < 2000:
+        attempts += 1
+        z = rng.uniform(62.0, 222.0)
+        spread_x = 26.0 + (z - 55.0) * 0.45
+        spread_y = 16.0 + (z - 55.0) * 0.30
+        x = rng.uniform(-spread_x, spread_x)
+        y = rng.uniform(-spread_y, spread_y) + (z - 55.0) * 0.08
+        pos = Vector((x, y, z))
+
+        # Keep wide 22-unit clear corridor around camera spline so NO razor edge-on needle or blurry foreground blob appears!
+        if math.hypot(x, y - 10.0) < 22.0:
+            continue
+        if z < 130.0 and math.hypot(x, y - 18.0) < 26.0:
+            continue
+        # Enforce Poisson-like minimum separation so galaxies never clip/overlap each other
+        if any((pos - p).length < 13.0 for p in placed):
+            continue
+        placed.append(pos)
+
+        sc = (0.85 + (rng.random() ** 2.6) * 2.8) * (0.65 + 0.38 * (z / 200.0))
+        obj = bpy.data.objects.new(f"ClusterGal_{len(placed):03d}", base_mesh.copy())
+        obj.location = pos
+        obj.scale = (sc, sc * rng.uniform(0.72, 1.0), 1.0)
+        # Natural 3/4 inclinations only (no pure face-on decals, no razor edge-on toothpicks!)
+        obj.rotation_euler = Euler((rng.uniform(0.55, 1.15), rng.uniform(-0.75, 0.75), rng.uniform(0.0, math.tau)), "XYZ")
+        obj.data.materials.append(rng.choices(mats, weights=weights, k=1)[0])
+        cluster_col.objects.link(obj)
+        key_visibility(obj, 24, TOTAL_FRAMES)
+
+
+# ---------------------------------------------------------------------------
+# 4. ACT 3 & 4 — HERO MILKY WAY (Origin (0,0,0), radius 28)
+# ---------------------------------------------------------------------------
+MILKY_RADIUS = 28.0
+ORION_R = 14.2
+ORION_ANGLE = math.radians(38.0)
+SUN_POS = Vector((math.cos(ORION_ANGLE) * ORION_R, 0.25, math.sin(ORION_ANGLE) * ORION_R))
+
+
+def build_milky_way_volume():
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.0, location=(0.0, 0.0, 0.0))
+    mw = bpy.context.active_object
+    mw.name = "MilkyWayVolume"
+    mw.scale = (MILKY_RADIUS, 3.6, MILKY_RADIUS)
+
+    mat = bpy.data.materials.new("MilkyWayVolumeMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1800, 0))
+    sep = add_node(nt, "ShaderNodeSeparateXYZ", (-1600, 100))
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+
+    x2 = add_node(nt, "ShaderNodeMath", (-1400, 260)); x2.operation = "MULTIPLY"
+    nt.links.new(sep.outputs["X"], x2.inputs[0]); nt.links.new(sep.outputs["X"], x2.inputs[1])
+    z2 = add_node(nt, "ShaderNodeMath", (-1400, 120)); z2.operation = "MULTIPLY"
+    nt.links.new(sep.outputs["Z"], z2.inputs[0]); nt.links.new(sep.outputs["Z"], z2.inputs[1])
+    r2 = add_node(nt, "ShaderNodeMath", (-1220, 200)); r2.operation = "ADD"
+    nt.links.new(x2.outputs["Value"], r2.inputs[0]); nt.links.new(z2.outputs["Value"], r2.inputs[1])
+    r = add_node(nt, "ShaderNodeMath", (-1040, 200)); r.operation = "SQRT"
+    nt.links.new(r2.outputs["Value"], r.inputs[0])
+
+    theta = add_node(nt, "ShaderNodeMath", (-1400, -40)); theta.operation = "ARCTAN2"
+    nt.links.new(sep.outputs["Z"], theta.inputs[0]); nt.links.new(sep.outputs["X"], theta.inputs[1])
+
+    abs_y = add_node(nt, "ShaderNodeMath", (-1400, -240)); abs_y.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["Y"], abs_y.inputs[0])
+
+    # Wide soft Gaussian Z falloff (reaches 0 well before sphere edge so edge-on Act 4 NEVER has a sharp cutoff!)
+    disc_z = add_node(nt, "ShaderNodeMapRange", (-1040, -240))
+    disc_z.interpolation_type = "SMOOTHSTEP"
+    disc_z.inputs["From Min"].default_value = 0.0; disc_z.inputs["From Max"].default_value = 0.58
+    disc_z.inputs["To Min"].default_value = 1.0; disc_z.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_y.outputs["Value"], disc_z.inputs["Value"])
+    disc_zp = add_node(nt, "ShaderNodeMath", (-840, -240)); disc_zp.operation = "POWER"; disc_zp.inputs[1].default_value = 2.8
+    nt.links.new(disc_z.outputs["Result"], disc_zp.inputs[0])
+
+    # Central barred bulge (warm 4600K amber-gold, never clipped solid white)
+    y2_b = add_node(nt, "ShaderNodeMath", (-1220, 420)); y2_b.operation = "MULTIPLY"
+    nt.links.new(sep.outputs["Y"], y2_b.inputs[0]); nt.links.new(sep.outputs["Y"], y2_b.inputs[1])
+    bx2 = add_node(nt, "ShaderNodeMath", (-1220, 560)); bx2.operation = "MULTIPLY"; bx2.inputs[1].default_value = 0.55
+    nt.links.new(x2.outputs["Value"], bx2.inputs[0])
+    bz2 = add_node(nt, "ShaderNodeMath", (-1220, 680)); bz2.operation = "MULTIPLY"; bz2.inputs[1].default_value = 1.45
+    nt.links.new(z2.outputs["Value"], bz2.inputs[0])
+    by2 = add_node(nt, "ShaderNodeMath", (-1040, 420)); by2.operation = "MULTIPLY"; by2.inputs[1].default_value = 0.24
+    nt.links.new(y2_b.outputs["Value"], by2.inputs[0])
+    bs1 = add_node(nt, "ShaderNodeMath", (-1040, 600)); bs1.operation = "ADD"
+    nt.links.new(bx2.outputs["Value"], bs1.inputs[0]); nt.links.new(bz2.outputs["Value"], bs1.inputs[1])
+    bs2 = add_node(nt, "ShaderNodeMath", (-860, 520)); bs2.operation = "ADD"
+    nt.links.new(bs1.outputs["Value"], bs2.inputs[0]); nt.links.new(by2.outputs["Value"], bs2.inputs[1])
+    b_dist = add_node(nt, "ShaderNodeMath", (-680, 520)); b_dist.operation = "SQRT"
+    nt.links.new(bs2.outputs["Value"], b_dist.inputs[0])
+
+    bulge_env = add_node(nt, "ShaderNodeMapRange", (-480, 520))
+    bulge_env.interpolation_type = "SMOOTHSTEP"
+    bulge_env.inputs["From Min"].default_value = 0.0; bulge_env.inputs["From Max"].default_value = 0.36
+    bulge_env.inputs["To Min"].default_value = 1.0; bulge_env.inputs["To Max"].default_value = 0.0
+    nt.links.new(b_dist.outputs["Value"], bulge_env.inputs["Value"])
+    bulge_pow = add_node(nt, "ShaderNodeMath", (-280, 520)); bulge_pow.operation = "POWER"; bulge_pow.inputs[1].default_value = 3.2
+    nt.links.new(bulge_env.outputs["Result"], bulge_pow.inputs[0])
+
+    n_warp = add_node(nt, "ShaderNodeTexNoise", (-1220, -440))
+    n_warp.inputs["Scale"].default_value = 4.6; n_warp.inputs["Detail"].default_value = 5.0; n_warp.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tc.outputs["Object"], n_warp.inputs["Vector"])
+    warp_s = add_node(nt, "ShaderNodeMapRange", (-1020, -440)); warp_s.inputs["To Min"].default_value = -1.15; warp_s.inputs["To Max"].default_value = 1.15
+    nt.links.new(n_warp.outputs["Fac"], warp_s.inputs["Value"])
+
+    r_plus = add_node(nt, "ShaderNodeMath", (-860, 120)); r_plus.operation = "ADD"; r_plus.inputs[1].default_value = 0.12
+    nt.links.new(r.outputs["Value"], r_plus.inputs[0])
+    ln_r = add_node(nt, "ShaderNodeMath", (-680, 120)); ln_r.operation = "LOGARITHM"; ln_r.inputs[1].default_value = 2.71828
+    nt.links.new(r_plus.outputs["Value"], ln_r.inputs[0])
+    wind = add_node(nt, "ShaderNodeMath", (-500, 120)); wind.operation = "MULTIPLY"; wind.inputs[1].default_value = 3.7
+    nt.links.new(ln_r.outputs["Value"], wind.inputs[0])
+
+    phi0 = add_node(nt, "ShaderNodeMath", (-340, 20)); phi0.operation = "SUBTRACT"
+    nt.links.new(theta.outputs["Value"], phi0.inputs[0]); nt.links.new(wind.outputs["Value"], phi0.inputs[1])
+    phi = add_node(nt, "ShaderNodeMath", (-180, 20)); phi.operation = "ADD"
+    nt.links.new(phi0.outputs["Value"], phi.inputs[0]); nt.links.new(warp_s.outputs["Result"], phi.inputs[1])
+
+    phi2 = add_node(nt, "ShaderNodeMath", (-20, 120)); phi2.operation = "MULTIPLY"; phi2.inputs[1].default_value = 2.0
+    nt.links.new(phi.outputs["Value"], phi2.inputs[0])
+    arm2 = add_node(nt, "ShaderNodeMath", (140, 120)); arm2.operation = "COSINE"
+    nt.links.new(phi2.outputs["Value"], arm2.inputs[0])
+    arm2_m = add_node(nt, "ShaderNodeMapRange", (300, 120))
+    arm2_m.inputs["From Min"].default_value = -0.18; arm2_m.inputs["From Max"].default_value = 1.0
+    arm2_m.inputs["To Min"].default_value = 0.0; arm2_m.inputs["To Max"].default_value = 1.0
+    nt.links.new(arm2.outputs["Value"], arm2_m.inputs["Value"])
+
+    phi4 = add_node(nt, "ShaderNodeMath", (-20, -60)); phi4.operation = "MULTIPLY"; phi4.inputs[1].default_value = 4.0
+    nt.links.new(phi.outputs["Value"], phi4.inputs[0])
+    arm4 = add_node(nt, "ShaderNodeMath", (140, -60)); arm4.operation = "COSINE"
+    nt.links.new(phi4.outputs["Value"], arm4.inputs[0])
+    arm4_m = add_node(nt, "ShaderNodeMapRange", (300, -60))
+    arm4_m.inputs["From Min"].default_value = 0.20; arm4_m.inputs["From Max"].default_value = 1.0
+    arm4_m.inputs["To Min"].default_value = 0.0; arm4_m.inputs["To Max"].default_value = 0.48
+    nt.links.new(arm4.outputs["Value"], arm4_m.inputs["Value"])
+
+    arms_raw = add_node(nt, "ShaderNodeMath", (480, 40)); arms_raw.operation = "MAXIMUM"
+    nt.links.new(arm2_m.outputs["Result"], arms_raw.inputs[0]); nt.links.new(arm4_m.outputs["Result"], arms_raw.inputs[1])
+
+    n_wisp = add_node(nt, "ShaderNodeTexNoise", (-20, -340))
+    n_wisp.inputs["Scale"].default_value = 10.5; n_wisp.inputs["Detail"].default_value = 5.5
+    n_wisp.inputs["Roughness"].default_value = 0.72; n_wisp.inputs["Distortion"].default_value = 0.45
+    nt.links.new(tc.outputs["Object"], n_wisp.inputs["Vector"])
+
+    wisp_r = add_node(nt, "ShaderNodeMapRange", (200, -340))
+    wisp_r.inputs["From Min"].default_value = 0.34; wisp_r.inputs["From Max"].default_value = 0.78
+    wisp_r.inputs["To Min"].default_value = 0.04; wisp_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_wisp.outputs["Fac"], wisp_r.inputs["Value"])
+
+    rad_env = add_node(nt, "ShaderNodeMapRange", (-480, 320))
+    rad_env.interpolation_type = "SMOOTHSTEP"
+    rad_env.inputs["From Min"].default_value = 0.10; rad_env.inputs["From Max"].default_value = 0.96
+    rad_env.inputs["To Min"].default_value = 1.0; rad_env.inputs["To Max"].default_value = 0.0
+    nt.links.new(r.outputs["Value"], rad_env.inputs["Value"])
+
+    a1 = add_node(nt, "ShaderNodeMath", (660, 0)); a1.operation = "MULTIPLY"
+    nt.links.new(arms_raw.outputs["Value"], a1.inputs[0]); nt.links.new(wisp_r.outputs["Result"], a1.inputs[1])
+    a2 = add_node(nt, "ShaderNodeMath", (820, 40)); a2.operation = "MULTIPLY"
+    nt.links.new(a1.outputs["Value"], a2.inputs[0]); nt.links.new(rad_env.outputs["Result"], a2.inputs[1])
+    arm_light = add_node(nt, "ShaderNodeMath", (980, 40)); arm_light.operation = "MULTIPLY"
+    nt.links.new(a2.outputs["Value"], arm_light.inputs[0]); nt.links.new(disc_zp.outputs["Value"], arm_light.inputs[1])
+
+    # Vibrant H-alpha ruby-magenta star-forming knots along spiral ridges
+    n_hii = add_node(nt, "ShaderNodeTexVoronoi", (200, -560))
+    n_hii.inputs["Scale"].default_value = 16.0
+    nt.links.new(tc.outputs["Object"], n_hii.inputs["Vector"])
+    hii_dot = add_node(nt, "ShaderNodeMapRange", (420, -560))
+    hii_dot.inputs["From Min"].default_value = 0.0; hii_dot.inputs["From Max"].default_value = 0.28
+    hii_dot.inputs["To Min"].default_value = 1.0; hii_dot.inputs["To Max"].default_value = 0.0
+    nt.links.new(n_hii.outputs["Distance"], hii_dot.inputs["Value"])
+    hii_mask = add_node(nt, "ShaderNodeMath", (980, -240)); hii_mask.operation = "MULTIPLY"
+    nt.links.new(hii_dot.outputs["Result"], hii_mask.inputs[0]); nt.links.new(arm_light.outputs["Value"], hii_mask.inputs[1])
+
+    # Strong dark absorbing dust lanes carving across the inner spiral arms & bar
+    phi_dust = add_node(nt, "ShaderNodeMath", (-20, -560)); phi_dust.operation = "SUBTRACT"; phi_dust.inputs[1].default_value = 0.62
+    nt.links.new(phi2.outputs["Value"], phi_dust.inputs[0])
+    dust_wave = add_node(nt, "ShaderNodeMath", (140, -740)); dust_wave.operation = "COSINE"
+    nt.links.new(phi_dust.outputs["Value"], dust_wave.inputs[0])
+    dust_m = add_node(nt, "ShaderNodeMapRange", (340, -740))
+    dust_m.inputs["From Min"].default_value = 0.16; dust_m.inputs["From Max"].default_value = 1.0
+    dust_m.inputs["To Min"].default_value = 0.0; dust_m.inputs["To Max"].default_value = 1.0
+    nt.links.new(dust_wave.outputs["Value"], dust_m.inputs["Value"])
+
+    dust_z = add_node(nt, "ShaderNodeMapRange", (340, -940))
+    dust_z.interpolation_type = "SMOOTHSTEP"
+    dust_z.inputs["From Min"].default_value = 0.0; dust_z.inputs["From Max"].default_value = 0.16
+    dust_z.inputs["To Min"].default_value = 1.0; dust_z.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_y.outputs["Value"], dust_z.inputs["Value"])
+
+    d1 = add_node(nt, "ShaderNodeMath", (560, -740)); d1.operation = "MULTIPLY"
+    nt.links.new(dust_m.outputs["Result"], d1.inputs[0]); nt.links.new(wisp_r.outputs["Result"], d1.inputs[1])
+    d2 = add_node(nt, "ShaderNodeMath", (740, -740)); d2.operation = "MULTIPLY"
+    nt.links.new(d1.outputs["Value"], d2.inputs[0]); nt.links.new(dust_z.outputs["Result"], d2.inputs[1])
+    d3 = add_node(nt, "ShaderNodeMath", (920, -740)); d3.operation = "MULTIPLY"
+    nt.links.new(d2.outputs["Value"], d3.inputs[0]); nt.links.new(rad_env.outputs["Result"], d3.inputs[1])
+    dust_density = add_node(nt, "ShaderNodeMath", (1100, -740)); dust_density.operation = "MULTIPLY"; dust_density.inputs[1].default_value = 3.2
+    nt.links.new(d3.outputs["Value"], dust_density.inputs[0])
+
+    # Color ramp: rich golden-amber core -> cream -> luminous sapphire outer arms
+    arm_col = add_node(nt, "ShaderNodeValToRGB", (660, 340))
+    ac = arm_col.color_ramp
+    ac.elements[0].position = 0.0; ac.elements[0].color = (1.0, 0.74, 0.36, 1.0)
+    ac1 = ac.elements.new(0.28); ac1.color = (0.98, 0.68, 0.42, 1.0)
+    ac2 = ac.elements.new(0.54); ac2.color = (0.36, 0.66, 1.0, 1.0)
+    ac.elements[-1].position = 0.90; ac.elements[-1].color = (0.16, 0.38, 0.94, 1.0)
+    nt.links.new(r.outputs["Value"], arm_col.inputs["Fac"])
+
+    col_with_hii = add_node(nt, "ShaderNodeMix", (1180, 260)); col_with_hii.data_type = "RGBA"
+    col_with_hii.inputs["B"].default_value = (1.0, 0.14, 0.42, 1.0)
+    hii_fac = add_node(nt, "ShaderNodeMath", (1020, 180)); hii_fac.operation = "MULTIPLY"; hii_fac.inputs[1].default_value = 2.4
+    nt.links.new(hii_mask.outputs["Value"], hii_fac.inputs[0])
+    nt.links.new(hii_fac.outputs["Value"], col_with_hii.inputs["Factor"])
+    nt.links.new(arm_col.outputs["Color"], col_with_hii.inputs["A"])
+
+    final_col = add_node(nt, "ShaderNodeMix", (1380, 260)); final_col.data_type = "RGBA"
+    final_col.inputs["B"].default_value = (1.0, 0.76, 0.42, 1.0)
+    nt.links.new(bulge_pow.outputs["Value"], final_col.inputs["Factor"])
+    nt.links.new(col_with_hii.outputs["Result"], final_col.inputs["A"])
+
+    e_arm = add_node(nt, "ShaderNodeMath", (1180, 40)); e_arm.operation = "MULTIPLY"; e_arm.inputs[1].default_value = 1.75
+    nt.links.new(arm_light.outputs["Value"], e_arm.inputs[0])
+    e_hii = add_node(nt, "ShaderNodeMath", (1180, -140)); e_hii.operation = "MULTIPLY"; e_hii.inputs[1].default_value = 13.5
+    nt.links.new(hii_mask.outputs["Value"], e_hii.inputs[0])
+    e_bulge = add_node(nt, "ShaderNodeMath", (1180, 460)); e_bulge.operation = "MULTIPLY"; e_bulge.inputs[1].default_value = 1.85
+    nt.links.new(bulge_pow.outputs["Value"], e_bulge.inputs[0])
+
+    es1 = add_node(nt, "ShaderNodeMath", (1360, 0)); es1.operation = "ADD"
+    nt.links.new(e_arm.outputs["Value"], es1.inputs[0]); nt.links.new(e_hii.outputs["Value"], es1.inputs[1])
+    etot0 = add_node(nt, "ShaderNodeMath", (1520, 80)); etot0.operation = "ADD"
+    nt.links.new(es1.outputs["Value"], etot0.inputs[0]); nt.links.new(e_bulge.outputs["Value"], etot0.inputs[1])
+
+    # Milky Way emerges smoothly AFTER f52 and fades cleanly to pure #000 OLED sky behind the blazing Sun!
+    mw_gain = add_node(nt, "ShaderNodeValue", (1520, -120))
+    for f, g in [(50, 0.0), (66, 1.0), (126, 1.0), (142, 0.08), (156, 0.004), (160, 0.002)]:
+        mw_gain.outputs[0].default_value = g
+        mw_gain.outputs[0].keyframe_insert("default_value", frame=f)
+
+    etot = add_node(nt, "ShaderNodeMath", (1660, 80)); etot.operation = "MULTIPLY"
+    nt.links.new(etot0.outputs["Value"], etot.inputs[0]); nt.links.new(mw_gain.outputs[0], etot.inputs[1])
+
+    pv = add_node(nt, "ShaderNodeVolumePrincipled", (1840, 80))
+    pv.inputs["Color"].default_value = (0.035, 0.014, 0.010, 1.0)
+    nt.links.new(dust_density.outputs["Value"], pv.inputs["Density"])
+    nt.links.new(final_col.outputs["Result"], pv.inputs["Emission Color"])
+    nt.links.new(etot.outputs["Value"], pv.inputs["Emission Strength"])
+
+    out = add_node(nt, "ShaderNodeOutputMaterial", (2120, 80))
+    nt.links.new(pv.outputs["Volume"], out.inputs["Volume"])
+    mw.data.materials.append(mat)
+    key_visibility(mw, 50, TOTAL_FRAMES)
+    make_smooth_fcurves(mat.node_tree)
+    return mw
+
+
+def build_milky_way_stars():
+    """42,000 ultra-fine round pinpoint stars (65% smaller than v4 -> zero confetti, zero giant bokeh!)."""
+    rng = random.Random(777)
+    coords, radii, colors = [], [], []
+
+    for i in range(42000):
+        u = rng.random()
+        if u < 0.22:
+            r = (rng.random() ** 1.8) * 7.5
+            ang = rng.uniform(0.0, math.tau)
+            x = math.cos(ang) * r * 1.35
+            z = math.sin(ang) * r * 0.72
+            y = rng.gauss(0.0, 0.80 / (1.0 + r * 0.25))
+            base = (1.0, rng.uniform(0.74, 0.90), rng.uniform(0.46, 0.68))
+            rad = 0.005 + (rng.random() ** 4.0) * 0.015
+            bright = 0.8 + (rng.random() ** 2.8) * 5.0
+        elif u < 0.92:
+            arm = i % 4
+            rn = 0.10 + (rng.random() ** 0.78) * 0.86
+            r = rn * MILKY_RADIUS
+            base_ang = 3.7 * math.log(rn + 0.12) + (arm * math.pi if arm < 2 else (arm - 2) * math.pi + math.pi * 0.5)
+            spread = (0.38 if arm < 2 else 0.55) / (0.35 + rn)
+            ang = base_ang + rng.gauss(0.0, spread * 0.42)
+            x = math.cos(ang) * r + rng.gauss(0.0, 0.55)
+            z = math.sin(ang) * r + rng.gauss(0.0, 0.55)
+            y = rng.gauss(0.0, 0.36 / (1.0 + rn * 1.4))
+            # Keep 4.5-unit clear bubble around SUN_POS & camera dive path so zero polka-dot bokeh circles!
+            if (Vector((x, y, z)) - SUN_POS).length < 4.5:
+                continue
+            t = rng.random()
+            if t < 0.14:
+                base = (0.48, 0.78, 1.0)
+                bright = 1.6 + (rng.random() ** 2.4) * 5.5
+                rad = 0.004 + (rng.random() ** 3.8) * 0.011
+            elif t < 0.20:
+                base = (1.0, 0.24, 0.44)
+                bright = 1.8 + rng.random() * 4.5
+                rad = 0.0045 + rng.random() * 0.009
+            else:
+                warm = max(0.0, 1.0 - rn * 1.4)
+                base = (0.72 + 0.28 * warm, 0.80 + 0.12 * warm, 1.0 - 0.38 * warm)
+                bright = 0.50 + (rng.random() ** 3.0) * 4.0
+                rad = 0.003 + (rng.random() ** 4.0) * 0.008
+        else:
+            x = SUN_POS.x + rng.gauss(0.0, 7.5)
+            y = SUN_POS.y + rng.gauss(0.0, 2.6)
+            z = SUN_POS.z + rng.gauss(0.0, 7.5)
+            if (Vector((x, y, z)) - SUN_POS).length < 4.8:
+                continue
+            base = rng.choice([(0.65, 0.84, 1.0), (1.0, 0.96, 0.88), (1.0, 0.80, 0.55)])
+            rad = 0.0012 + (rng.random() ** 4.4) * 0.0030
+            bright = 0.65 + (rng.random() ** 2.6) * 4.5
+
+        coords.append((x, y, z))
+        radii.append(rad)
+        colors.extend((base[0] * bright, base[1] * bright, base[2] * bright, 1.0))
+
+    mat = bpy.data.materials.new("MilkyWayStarsMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    attr = add_node(nt, "ShaderNodeAttribute", (-360, 0)); attr.attribute_name = "Col"
+    em = add_node(nt, "ShaderNodeEmission", (-120, 0))
+    out = add_node(nt, "ShaderNodeOutputMaterial", (140, 0))
+    nt.links.new(attr.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+
+    # Milky Way stars emerge with the galaxy at f50, dim gently during Act 4 Sun close-up
+    for f, st in [(50, 0.0), (66, 1.4), (126, 1.4), (146, 0.45), (160, 0.30)]:
+        em.inputs["Strength"].default_value = st
+        em.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    make_smooth_fcurves(mat.node_tree)
+
+    obj = make_star_pointcloud("MilkyWayStars", coords, radii, colors, mat)
+    key_visibility(obj, 50, TOTAL_FRAMES)
+    return obj
+
+
+def build_hero_sun():
+    """Blazing HDR NASA-SDO Sun: Voronoi granulation + limb darkening (7200K -> 3200K) + volumetric corona!"""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.42, location=SUN_POS)
+    sun = bpy.context.active_object
+    sun.name = "HeroSun"
+
+    mat = bpy.data.materials.new("HeroSunMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
+
+    # Micro-scale NASA SDO solar granulation (Scale=210 Voronoi + Scale=65 turbulent plasma + sunspot clusters!)
+    vor = add_node(nt, "ShaderNodeTexVoronoi", (-940, 260))
+    vor.inputs["Scale"].default_value = 210.0
+    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+    gran = add_node(nt, "ShaderNodeMapRange", (-720, 260))
+    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.80
+    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.25
+    nt.links.new(vor.outputs["Distance"], gran.inputs["Value"])
+
+    ns = add_node(nt, "ShaderNodeTexNoise", (-940, 20))
+    ns.inputs["Scale"].default_value = 65.0; ns.inputs["Detail"].default_value = 10.0; ns.inputs["Roughness"].default_value = 0.78
+    ns.inputs["Distortion"].default_value = 1.2
+    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+    ns_c = add_node(nt, "ShaderNodeMapRange", (-720, 20))
+    ns_c.inputs["From Min"].default_value = 0.28; ns_c.inputs["From Max"].default_value = 0.72
+    ns_c.inputs["To Min"].default_value = 0.12; ns_c.inputs["To Max"].default_value = 1.0
+    nt.links.new(ns.outputs["Fac"], ns_c.inputs["Value"])
+
+    # Subtle dark sunspot clusters via low-frequency Noise
+    sp_n = add_node(nt, "ShaderNodeTexNoise", (-940, -140))
+    sp_n.inputs["Scale"].default_value = 5.5; sp_n.inputs["Detail"].default_value = 5.0
+    nt.links.new(tc.outputs["Object"], sp_n.inputs["Vector"])
+    sp_m = add_node(nt, "ShaderNodeMapRange", (-720, -140))
+    sp_m.inputs["From Min"].default_value = 0.22; sp_m.inputs["From Max"].default_value = 0.30
+    sp_m.inputs["To Min"].default_value = 0.20; sp_m.inputs["To Max"].default_value = 1.0
+    nt.links.new(sp_n.outputs["Fac"], sp_m.inputs["Value"])
+
+    tex_m0 = add_node(nt, "ShaderNodeMath", (-560, 140)); tex_m0.operation = "MULTIPLY"
+    nt.links.new(gran.outputs["Result"], tex_m0.inputs[0]); nt.links.new(ns_c.outputs["Result"], tex_m0.inputs[1])
+    tex_mix = add_node(nt, "ShaderNodeMath", (-440, 100)); tex_mix.operation = "MULTIPLY"
+    nt.links.new(tex_m0.outputs["Value"], tex_mix.inputs[0]); nt.links.new(sp_m.outputs["Result"], tex_mix.inputs[1])
+
+    # Strong physical limb darkening: Facing^0.85 (searing white-gold center -> deep molten crimson-orange limb!)
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-940, -280)); lw.inputs["Blend"].default_value = 0.5
+    inv_f = add_node(nt, "ShaderNodeMath", (-720, -280)); inv_f.operation = "SUBTRACT"; inv_f.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs["Facing"], inv_f.inputs[1])
+    limb = add_node(nt, "ShaderNodeMath", (-500, -280)); limb.operation = "POWER"; limb.inputs[1].default_value = 0.85
+    nt.links.new(inv_f.outputs["Value"], limb.inputs[0])
+
+    t_fac = add_node(nt, "ShaderNodeMath", (-300, 0)); t_fac.operation = "MULTIPLY"
+    nt.links.new(limb.outputs["Value"], t_fac.inputs[0])
+    gran_b = add_node(nt, "ShaderNodeMapRange", (-300, 180))
+    gran_b.inputs["From Min"].default_value = 0.06; gran_b.inputs["From Max"].default_value = 0.82
+    gran_b.inputs["To Min"].default_value = 0.22; gran_b.inputs["To Max"].default_value = 1.08
+    nt.links.new(tex_mix.outputs["Value"], gran_b.inputs["Value"])
+    nt.links.new(gran_b.outputs["Result"], t_fac.inputs[1])
+
+    temp_map = add_node(nt, "ShaderNodeMapRange", (-100, 100))
+    temp_map.inputs["From Min"].default_value = 0.08; temp_map.inputs["From Max"].default_value = 0.95
+    temp_map.inputs["To Min"].default_value = 2000.0; temp_map.inputs["To Max"].default_value = 6300.0
+    nt.links.new(t_fac.outputs["Value"], temp_map.inputs["Value"])
+
+    bb = add_node(nt, "ShaderNodeBlackbody", (120, 120))
+    nt.links.new(temp_map.outputs["Result"], bb.inputs["Temperature"])
+
+    # Photosphere emission 0.55..6.2: searing white-gold center + rich orange-red textured limb under AgX!
+    em_str = add_node(nt, "ShaderNodeMapRange", (120, -100))
+    em_str.inputs["From Min"].default_value = 0.08; em_str.inputs["From Max"].default_value = 0.95
+    em_str.inputs["To Min"].default_value = 0.55; em_str.inputs["To Max"].default_value = 6.2
+    nt.links.new(t_fac.outputs["Value"], em_str.inputs["Value"])
+
+    em = add_node(nt, "ShaderNodeEmission", (340, 60))
+    nt.links.new(bb.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em_str.outputs["Result"], em.inputs["Strength"])
+    out = add_node(nt, "ShaderNodeOutputMaterial", (560, 60))
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    sun.data.materials.append(mat)
+    key_visibility(sun, 126, TOTAL_FRAMES)
+    for f, sc in [(126, 0.08), (144, 0.85), (160, 1.0)]:
+        sun.scale = (sc, sc, sc); sun.keyframe_insert("scale", frame=f)
+    make_smooth_fcurves(sun)
+
+    # Blazing Volumetric Solar Corona (dissolves the hard sphere boundary into searing optical bloom!)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=2.1, location=SUN_POS)
+    cor = bpy.context.active_object
+    cor.name = "HeroSunCorona"
+    mat_c = bpy.data.materials.new("HeroSunCoronaMat")
+    mat_c.use_nodes = True
+    nt = mat_c.node_tree
+    nt.nodes.clear()
+    tc = add_node(nt, "ShaderNodeTexCoord", (-900, 0))
+    vl = add_node(nt, "ShaderNodeVectorMath", (-680, 120)); vl.operation = "LENGTH"
+    nt.links.new(tc.outputs["Object"], vl.inputs[0])
+    vn = add_node(nt, "ShaderNodeVectorMath", (-680, -120)); vn.operation = "NORMALIZE"
+    nt.links.new(tc.outputs["Object"], vn.inputs[0])
+    plume = add_node(nt, "ShaderNodeTexNoise", (-460, -120))
+    plume.inputs["Scale"].default_value = 4.5; plume.inputs["Detail"].default_value = 4.0
+    nt.links.new(vn.outputs["Vector"], plume.inputs["Vector"])
+    pl_m = add_node(nt, "ShaderNodeMapRange", (-240, -120))
+    pl_m.inputs["From Min"].default_value = 0.25; pl_m.inputs["From Max"].default_value = 0.85
+    pl_m.inputs["To Min"].default_value = 0.55; pl_m.inputs["To Max"].default_value = 1.45
+    nt.links.new(plume.outputs["Fac"], pl_m.inputs["Value"])
+
+    mr = add_node(nt, "ShaderNodeMapRange", (-460, 120)); mr.interpolation_type = "SMOOTHSTEP"
+    mr.inputs["From Min"].default_value = 0.18; mr.inputs["From Max"].default_value = 0.96
+    mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.0
+    nt.links.new(vl.outputs["Value"], mr.inputs["Value"])
+    pw = add_node(nt, "ShaderNodeMath", (-240, 120)); pw.operation = "POWER"; pw.inputs[1].default_value = 4.2
+    nt.links.new(mr.outputs["Result"], pw.inputs[0])
+    comb = add_node(nt, "ShaderNodeMath", (-40, 40)); comb.operation = "MULTIPLY"
+    nt.links.new(pw.outputs["Value"], comb.inputs[0]); nt.links.new(pl_m.outputs["Result"], comb.inputs[1])
+    st = add_node(nt, "ShaderNodeMath", (140, 40)); st.operation = "MULTIPLY"; st.inputs[1].default_value = 5.2
+    nt.links.new(comb.outputs["Value"], st.inputs[0])
+    em_c = add_node(nt, "ShaderNodeEmission", (340, 40))
+    em_c.inputs["Color"].default_value = (1.0, 0.48, 0.08, 1.0)
+    nt.links.new(st.outputs["Value"], em_c.inputs["Strength"])
+    out_c = add_node(nt, "ShaderNodeOutputMaterial", (560, 40))
+    nt.links.new(em_c.outputs["Emission"], out_c.inputs["Volume"])
+    cor.data.materials.append(mat_c)
+    key_visibility(cor, 130, TOTAL_FRAMES)
+    return sun, cor
+
+
+# ---------------------------------------------------------------------------
+# 5. CAMERA CHOREOGRAPHY (Frames 1..160 — generous unclipped Milky Way framing!)
+# ---------------------------------------------------------------------------
+def build_camera():
+    cam_data = bpy.data.cameras.new("CosmosCam")
+    cam_data.lens = 34.0
+    cam_data.clip_start = 0.1
+    cam_data.clip_end = 1200.0
+    cam = bpy.data.objects.new("CosmosCam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+
+    tgt = bpy.data.objects.new("CamTarget", None)
+    scene.collection.objects.link(tgt)
+    track = cam.constraints.new("TRACK_TO")
+    track.target = tgt
+    track.track_axis = "TRACK_NEGATIVE_Z"
+    track.up_axis = "UP_Y"
+
+    cam_keys = [
+        (1,   (0.0,  0.0,  281.0), (0.0, 0.0, 265.0), 36.0),
+        (14,  (0.0,  1.2,  302.0), (0.0, 0.0, 265.0), 28.0),
+        (28,  (2.5,  4.0,  270.0), (0.0, 2.0, 200.0), 26.0),
+        (45,  (-4.0, 8.5,  212.0), (1.0, 4.0, 145.0), 28.0),
+        (68,  (5.5,  14.0, 142.0), (0.0, 3.0,  60.0), 30.0),
+        (92,  (2.0,  32.0,  98.0), (0.0, 0.0,   0.0), 33.0),
+        (114, (-6.0, 38.0,  70.0), (0.0, 0.0,   0.0), 34.0),   # Unclipped majestic 3/4 view!
+        (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
+        (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
+        (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 46.0),
+    ]
+
+    for f, cpos, tpos, lens in cam_keys:
+        cam.location = cpos; cam.keyframe_insert("location", frame=f)
+        tgt.location = tpos; tgt.keyframe_insert("location", frame=f)
+        cam_data.lens = lens; cam_data.keyframe_insert("lens", frame=f)
+
+    make_smooth_fcurves(cam); make_smooth_fcurves(tgt); make_smooth_fcurves(cam_data)
+    return cam, tgt
+
+
+# ---------------------------------------------------------------------------
+# 6. COMPOSITOR (High-Threshold Anamorphic Streaks >= 14.0 -> ZERO star scanlines!)
+# ---------------------------------------------------------------------------
+def build_compositor():
+    ng = bpy.data.node_groups.new("CosmosComp", "CompositorNodeTree")
+    scene.compositing_node_group = ng
+    ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+
+    rl = add_node(ng, "CompositorNodeRLayers", (-500, 0))
+
+    glow = add_node(ng, "CompositorNodeGlare", (-200, 80))
+    glow.inputs["Type"].default_value = "Fog Glow"
+    glow.inputs["Quality"].default_value = "High"
+    glow.inputs["Threshold"].default_value = 1.8
+    glow.inputs["Strength"].default_value = 0.24
+    glow.inputs["Size"].default_value = 0.72
+
+    # High threshold (14.0) + Iterations=5: ONLY Singularity casts a long, graceful tapered anamorphic glint!
+    streak = add_node(ng, "CompositorNodeGlare", (80, 80))
+    streak.inputs["Type"].default_value = "Streaks"
+    streak.inputs["Quality"].default_value = "High"
+    streak.inputs["Threshold"].default_value = 14.0
+    streak.inputs["Strength"].default_value = 0.42
+    streak.inputs["Streaks"].default_value = 2
+    streak.inputs["Streaks Angle"].default_value = 0.0
+    streak.inputs["Iterations"].default_value = 5
+    streak.inputs["Fade"].default_value = 0.96
+
+    out = add_node(ng, "NodeGroupOutput", (360, 80))
+    ng.links.new(rl.outputs["Image"], glow.inputs["Image"])
+    ng.links.new(glow.outputs["Image"], streak.inputs["Image"])
+    ng.links.new(streak.outputs["Image"], out.inputs["Image"])
+
+
+print("[Cosmos] Building scene (v5)...")
+build_background_stars()
+build_big_bang()
+build_cosmic_web()
+build_galaxy_cluster()
+build_milky_way_volume()
+build_milky_way_stars()
+build_hero_sun()
+build_camera()
+build_compositor()
+print("[Cosmos] Scene ready!")
+
+if args.mode == "lookdev":
+    jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156]]
+elif args.mode == "frames":
+    jobs = [(int(x.strip()), 0.0, f"frame_{int(x.strip()):04d}.png") for x in args.frames.split(",") if x.strip()]
+elif args.count > 0:
+    jobs = []
+    for i in range(args.count):
+        t = args.start + (args.end - args.start) * (i / max(1, args.count - 1))
+        fi = int(math.floor(t))
+        sub = t - fi
+        jobs.append((fi, sub, f"frame_{i:03d}.png"))
+else:
+    jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in range(args.start, args.end + 1)]
+
+for fi, sub, fname in jobs:
+    scene.frame_set(fi, subframe=sub)
+    out_path = os.path.join(args.out, fname)
+    scene.render.filepath = out_path
+    print(f"[Cosmos] Rendering {fname} (t={fi + sub:.2f}) -> {out_path}")
+    bpy.ops.render.render(write_still=True)
+
+print(f"[Cosmos] Done! Rendered {len(jobs)} frames to {args.out}")
