@@ -26,13 +26,14 @@ parser.add_argument("--width", type=int, default=1920)
 parser.add_argument("--height", type=int, default=1080)
 parser.add_argument("--samples", type=int, default=24)
 parser.add_argument("--start", type=int, default=1)
-parser.add_argument("--end", type=int, default=160)
+parser.add_argument("--end", type=int, default=220)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
-parser.add_argument("--schedule", choices=["", "smooth160"], default="", help="Non-linear dense schedule (e.g. smooth160 gives 55 frames to Big Bang)")
+parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50"], default="", help="Non-linear dense schedule (earth50 appends f160..f209 Sun->Earth)")
 args = parser.parse_args(argv)
 
 os.makedirs(args.out, exist_ok=True)
-TOTAL_FRAMES = 160
+TOTAL_FRAMES = 220
+ASSETS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "games", "atlas", "assets"))
 
 # ---------------------------------------------------------------------------
 # Reset & Fast High-Quality Cycles Metal GPU setup
@@ -1077,7 +1078,189 @@ def build_hero_sun():
 
 
 # ---------------------------------------------------------------------------
-# 5. CAMERA CHOREOGRAPHY (Frames 1..160 — generous unclipped Milky Way framing!)
+# 4b. ACT 5 — SOLAR SYSTEM FLYBY -> PLANET EARTH (pixel-matched to earth.js!)
+#     Earth sits to the front-left of SUN_POS so sunlight hits its front-right
+#     at earth.js's exact (0.9, 0.35, 0.75) direction. Uses the exact same
+#     NASA Blue Marble day, night, and cloud textures + Fresnel blue atmosphere!
+# ---------------------------------------------------------------------------
+EARTH_R = 0.32
+EARTH_POS = SUN_POS + Vector((-3.2, -0.35, 1.35))
+
+
+def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
+    img_path = os.path.join(ASSETS_DIR, filename)
+    img = bpy.data.images.load(img_path, check_existing=True)
+    try:
+        img.colorspace_settings.name = colorspace
+    except Exception:
+        pass
+    node = add_node(nt, "ShaderNodeTexImage", loc)
+    node.image = img
+    return node
+
+
+def build_earth_and_planets():
+    # Match earth.js sun direction (0.9, 0.35, 0.75) relative to camera looking down -Z at EARTH_POS
+    sun_dir = Vector((0.9, 0.35, 0.75)).normalized()
+
+    # Directional Sun light for Act 5 Earth & Moon (hidden until f160 so it never affects galaxies)
+    ld = bpy.data.lights.new("EarthSunLight", type="SUN")
+    ld.energy = 3.8
+    ld.color = (1.0, 0.96, 0.90)
+    lobj = bpy.data.objects.new("EarthSunLight", ld)
+    scene.collection.objects.link(lobj)
+    # Point -Z of Sun light toward -sun_dir
+    lobj.rotation_euler = (-sun_dir).to_track_quat("-Z", "Y").to_euler()
+    key_visibility(lobj, 155, TOTAL_FRAMES)
+
+    # Two-level rig matching Three.js globe.rotation.set(pitch=0.5, yaw=yawFor(-6), 0):
+    # Outer pitch tilts North (+Y) toward camera (+Z) by +28.6 deg; inner yaw spins around Earth's polar axis;
+    # UV spheres have poles on +Z/-Z, so rotating mesh X by -90 deg puts North Pole at +Y!
+    eg_pitch = bpy.data.objects.new("EarthPitch", None)
+    eg_pitch.location = EARTH_POS
+    eg_pitch.rotation_euler = Euler((0.5, 0.0, 0.0), "XYZ")   # exact earth.js pitch = 0.5 rad
+    scene.collection.objects.link(eg_pitch)
+
+    eg = bpy.data.objects.new("EarthGroup", None)
+    eg.parent = eg_pitch
+    # Blender UV sphere has lon=0 at -Y (which after X=-90 becomes +Z? or -X? -> -84 deg puts lon=-6 dead front!)
+    eg.rotation_euler = Euler((0.0, math.radians(-84.0), 0.0), "XYZ")
+    scene.collection.objects.link(eg)
+
+    # 1. Earth surface (day + night lights blended along terminator)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=EARTH_R, location=(0, 0, 0))
+    earth = bpy.context.active_object
+    earth.name = "HeroEarth"
+    earth.parent = eg
+    earth.rotation_euler = Euler((math.radians(-90.0), 0.0, 0.0), "XYZ")
+    for poly in earth.data.polygons:
+        poly.use_smooth = True
+
+    mat_e = bpy.data.materials.new("HeroEarthMat")
+    mat_e.use_nodes = True
+    nt = mat_e.node_tree
+    nt.nodes.clear()
+
+    tex_day = load_tex(nt, "earth_day.jpg", "sRGB", (-950, 260))
+    tex_night = load_tex(nt, "earth_night.jpg", "sRGB", (-950, -60))
+
+    # Terminator blend using world-space Normal dot sun_dir
+    geom = add_node(nt, "ShaderNodeNewGeometry", (-950, -340))
+    v_sun = add_node(nt, "ShaderNodeCombineXYZ", (-950, -520))
+    v_sun.inputs["X"].default_value = sun_dir.x
+    v_sun.inputs["Y"].default_value = sun_dir.y
+    v_sun.inputs["Z"].default_value = sun_dir.z
+    vdot = add_node(nt, "ShaderNodeVectorMath", (-700, -380)); vdot.operation = "DOT_PRODUCT"
+    nt.links.new(geom.outputs["Normal"], vdot.inputs[0]); nt.links.new(v_sun.outputs["Vector"], vdot.inputs[1])
+
+    # Day factor k = smoothstep(-0.12, 0.28, l)
+    day_k = add_node(nt, "ShaderNodeMapRange", (-480, -380)); day_k.interpolation_type = "SMOOTHSTEP"
+    day_k.inputs["From Min"].default_value = -0.12; day_k.inputs["From Max"].default_value = 0.28
+    day_k.inputs["To Min"].default_value = 0.0; day_k.inputs["To Max"].default_value = 1.0
+    nt.links.new(vdot.outputs["Value"], day_k.inputs["Value"])
+
+    # Night mask = 1 - day_k
+    night_k = add_node(nt, "ShaderNodeMath", (-260, -380)); night_k.operation = "SUBTRACT"; night_k.inputs[0].default_value = 1.0
+    nt.links.new(day_k.outputs["Result"], night_k.inputs[1])
+
+    # Day shading: Principled BSDF (subtle ocean sheen, crisp NASA Blue Marble)
+    bsdf = add_node(nt, "ShaderNodeBsdfPrincipled", (-220, 220))
+    bsdf.inputs["Roughness"].default_value = 0.62
+    bsdf.inputs["Specular IOR Level"].default_value = 0.35
+    nt.links.new(tex_day.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Night lights emission on dark side
+    em_n = add_node(nt, "ShaderNodeEmission", (-220, -100))
+    nt.links.new(tex_night.outputs["Color"], em_n.inputs["Color"])
+    n_str = add_node(nt, "ShaderNodeMath", (-40, -320)); n_str.operation = "MULTIPLY"; n_str.inputs[1].default_value = 1.6
+    nt.links.new(night_k.outputs["Value"], n_str.inputs[0])
+    nt.links.new(n_str.outputs["Value"], em_n.inputs["Strength"])
+
+    add_s = add_node(nt, "ShaderNodeAddShader", (160, 80))
+    nt.links.new(bsdf.outputs["BSDF"], add_s.inputs[0]); nt.links.new(em_n.outputs["Emission"], add_s.inputs[1])
+    out_e = add_node(nt, "ShaderNodeOutputMaterial", (400, 80))
+    nt.links.new(add_s.outputs["Shader"], out_e.inputs["Surface"])
+    earth.data.materials.append(mat_e)
+    key_visibility(earth, 152, TOTAL_FRAMES)
+
+    # 2. Cloud layer (r = 1.008 * EARTH_R, alpha from earth_clouds.jpg)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=EARTH_R * 1.009, location=(0, 0, 0))
+    clouds = bpy.context.active_object
+    clouds.name = "HeroEarthClouds"
+    clouds.parent = eg
+    clouds.rotation_euler = Euler((math.radians(-90.0), 0.0, 0.0), "XYZ")
+    for poly in clouds.data.polygons:
+        poly.use_smooth = True
+
+    mat_c = bpy.data.materials.new("HeroEarthCloudsMat")
+    mat_c.use_nodes = True
+    nt = mat_c.node_tree
+    nt.nodes.clear()
+    tex_cl = load_tex(nt, "earth_clouds.jpg", "Non-Color", (-760, 100))
+    cl_a = add_node(nt, "ShaderNodeMapRange", (-460, 100)); cl_a.interpolation_type = "SMOOTHSTEP"
+    cl_a.inputs["From Min"].default_value = 0.16; cl_a.inputs["From Max"].default_value = 0.90
+    cl_a.inputs["To Min"].default_value = 0.0; cl_a.inputs["To Max"].default_value = 0.86
+    nt.links.new(tex_cl.outputs["Color"], cl_a.inputs["Value"])
+    bsdf_c = add_node(nt, "ShaderNodeBsdfPrincipled", (-180, 180))
+    bsdf_c.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    bsdf_c.inputs["Roughness"].default_value = 0.92
+    tr_c = add_node(nt, "ShaderNodeBsdfTransparent", (-180, -80))
+    mix_c = add_node(nt, "ShaderNodeMixShader", (120, 60))
+    nt.links.new(cl_a.outputs["Result"], mix_c.inputs["Fac"])
+    nt.links.new(tr_c.outputs["BSDF"], mix_c.inputs[1]); nt.links.new(bsdf_c.outputs["BSDF"], mix_c.inputs[2])
+    out_c = add_node(nt, "ShaderNodeOutputMaterial", (340, 60))
+    nt.links.new(mix_c.outputs["Shader"], out_c.inputs["Surface"])
+    clouds.data.materials.append(mat_c)
+    key_visibility(clouds, 152, TOTAL_FRAMES)
+
+    # 3. Rayleigh Fresnel Blue Atmosphere Rim (r = 1.045 * EARTH_R, additive glowing edge!)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=48, radius=EARTH_R * 1.045, location=(0, 0, 0))
+    atmo = bpy.context.active_object
+    atmo.name = "HeroEarthAtmo"
+    atmo.parent = eg
+    for poly in atmo.data.polygons:
+        poly.use_smooth = True
+
+    mat_a = bpy.data.materials.new("HeroEarthAtmoMat")
+    mat_a.use_nodes = True
+    nt = mat_a.node_tree
+    nt.nodes.clear()
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-600, 100)); lw.inputs["Blend"].default_value = 0.35
+    pw = add_node(nt, "ShaderNodeMath", (-360, 100)); pw.operation = "POWER"; pw.inputs[1].default_value = 3.6
+    nt.links.new(lw.outputs["Facing"], pw.inputs[0])
+    st = add_node(nt, "ShaderNodeMath", (-160, 100)); st.operation = "MULTIPLY"; st.inputs[1].default_value = 1.6
+    nt.links.new(pw.outputs["Value"], st.inputs[0])
+    em_a = add_node(nt, "ShaderNodeEmission", (40, 120))
+    em_a.inputs["Color"].default_value = (0.24, 0.56, 1.0, 1.0)
+    nt.links.new(st.outputs["Value"], em_a.inputs["Strength"])
+    tr_a = add_node(nt, "ShaderNodeBsdfTransparent", (40, -80))
+    add_a = add_node(nt, "ShaderNodeAddShader", (260, 20))
+    nt.links.new(tr_a.outputs["BSDF"], add_a.inputs[0]); nt.links.new(em_a.outputs["Emission"], add_a.inputs[1])
+    out_a = add_node(nt, "ShaderNodeOutputMaterial", (480, 20))
+    nt.links.new(add_a.outputs["Shader"], out_a.inputs["Surface"])
+    atmo.data.materials.append(mat_a)
+    key_visibility(atmo, 152, TOTAL_FRAMES)
+
+    # 4. Distant Moon positioned to drift past during the approach (f170..202) and clear frame 220 for seamless earth.js handoff
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, radius=EARTH_R * 0.24, location=EARTH_POS + Vector((-1.15, 0.35, 0.85)))
+    moon = bpy.context.active_object
+    moon.name = "HeroMoon"
+    for poly in moon.data.polygons:
+        poly.use_smooth = True
+    mat_m = bpy.data.materials.new("HeroMoonMat")
+    mat_m.use_nodes = True
+    nt = mat_m.node_tree; nt.nodes.clear()
+    tm = load_tex(nt, "moon.jpg", "sRGB", (-500, 0))
+    bm = add_node(nt, "ShaderNodeBsdfPrincipled", (-180, 0)); bm.inputs["Roughness"].default_value = 0.95
+    nt.links.new(tm.outputs["Color"], bm.inputs["Base Color"])
+    om = add_node(nt, "ShaderNodeOutputMaterial", (120, 0)); nt.links.new(bm.outputs["BSDF"], om.inputs["Surface"])
+    moon.data.materials.append(mat_m)
+    key_visibility(moon, 152, TOTAL_FRAMES)
+    return eg, earth, clouds, atmo, moon
+
+
+# ---------------------------------------------------------------------------
+# 5. CAMERA CHOREOGRAPHY (Frames 1..220: Big Bang -> Milky Way -> Sun -> Earth!)
 # ---------------------------------------------------------------------------
 def build_camera():
     cam_data = bpy.data.cameras.new("CosmosCam")
@@ -1105,7 +1288,12 @@ def build_camera():
         (114, (-6.0, 38.0,  70.0), (0.0, 0.0,   0.0), 34.0),   # Unclipped majestic 3/4 view!
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
-        (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 46.0),
+        (160, (SUN_POS.x + 0.5, 0.6, SUN_POS.z + 2.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
+        # Act 5 (f161..220): Sweep gracefully past the blazing Sun -> glide right up to Planet Earth!
+        # Final frame 220 matches earth.js EXACTLY: dist = 4.2 * EARTH_R = 1.344, lens = 32.11 mm (35 deg vFOV)!
+        (178, (SUN_POS.x - 1.8, 0.25, SUN_POS.z + 4.4), (EARTH_POS.x + 0.7, EARTH_POS.y, EARTH_POS.z), 36.0),
+        (198, (EARTH_POS.x - 0.15, EARTH_POS.y + 0.12, EARTH_POS.z + 3.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
+        (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
     ]
 
     for f, cpos, tpos, lens in cam_keys:
@@ -1151,7 +1339,7 @@ def build_compositor():
     ng.links.new(streak.outputs["Image"], out.inputs["Image"])
 
 
-print("[Cosmos] Building scene (v5)...")
+print("[Cosmos] Building scene (v9: Big Bang -> Earth)...")
 build_background_stars()
 build_big_bang()
 build_cosmic_web()
@@ -1159,14 +1347,34 @@ build_galaxy_cluster()
 build_milky_way_volume()
 build_milky_way_stars()
 build_hero_sun()
+build_earth_and_planets()
 build_camera()
 build_compositor()
 print("[Cosmos] Scene ready!")
 
 if args.mode == "lookdev":
-    jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156]]
+    jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in [1, 14, 45, 72, 114, 156, 178, 220]]
 elif args.mode == "frames":
     jobs = [(int(x.strip()), 0.0, f"frame_{int(x.strip()):04d}.png") for x in args.frames.split(",") if x.strip()]
+elif args.schedule == "earth50":
+    # Append 50 smooth frames (f160..f209) from t=161.2 (giant Sun) -> t=220.0 (pixel-matched Earth!)
+    jobs = []
+    for k in range(50):
+        t = 161.2 + (220.0 - 161.2) * (k / 49.0)
+        fi = int(math.floor(t))
+        jobs.append((fi, t - fi, f"frame_{160 + k:03d}.png"))
+elif args.schedule == "smooth200":
+    # 200 frames total: 55 Big Bang (t=1..28), 28 Cosmic Web (28.5..59), 18 Cluster (60..81),
+    # 34 Milky Way (82..136), 25 Sun flyby (137..168), 40 Solar->Earth arrival (169..220)
+    segs = [(55, 1.0, 28.0), (28, 28.5, 59.0), (18, 60.0, 81.0), (34, 82.0, 136.0), (25, 137.0, 168.0), (40, 169.0, 220.0)]
+    jobs = []
+    idx = 0
+    for n, t0, t1 in segs:
+        for k in range(n):
+            t = t0 + (t1 - t0) * (k / max(1, n - 1))
+            fi = int(math.floor(t))
+            jobs.append((fi, t - fi, f"frame_{idx:03d}.png"))
+            idx += 1
 elif args.schedule == "smooth160":
     # Piecewise dense sampling (160 frames total): 55 silky frames for Big Bang (t=1..28),
     # 30 for Cosmic Web (28.5..59), 20 for Galaxy Cluster (60..81), 35 for Milky Way (82..136), 20 for Sun dive (137..160)

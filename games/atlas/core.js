@@ -4,7 +4,7 @@ import * as THREE from './vendor/three.module.min.js';
 
 const T = window.Toybox;
 const Q = new URLSearchParams(location.search);
-const ORDER = ['galaxy', 'solar', 'earth', 'country'];   // out → in
+const ORDER = ['galaxy', 'earth', 'country'];   // main continuous scroll path: Big Bang -> Earth -> Country ('solar' is an optional glass toggle!)
 const QKEY = 'atlas.q';
 
 export const ctx = {
@@ -167,10 +167,11 @@ function teardown() {
   ctx.level.dispose?.(); disposeScene(ctx.level.scene); ctx.level = null;
   hits.innerHTML = '';
 }
-// go to another level with a glide (~1.2 s): the old level flies (0.55 s) while a black veil comes, the new one flies in
+// go to another level: supports direct pixel-matched seamless dissolve (galaxy <-> earth) or smooth black veil glide
 export function go(name, opts = {}) {
   if (ctx.gliding || !LEVELS[name]) return false;
-  const dir = ORDER.indexOf(name) > ORDER.indexOf(ctx.name) ? 1 : -1;
+  const fromName = ctx.name;
+  const dir = ORDER.indexOf(name) > ORDER.indexOf(fromName) ? 1 : -1;
   ctx.gliding = true; ctx.lastInput = performance.now();
   // levels that share a scene (earth ↔ country) switch inside the level itself
   if (ctx.level?.switchTo && ctx.level.switchTo(name, opts, () => { ctx.gliding = false; })) {
@@ -179,28 +180,57 @@ export function go(name, opts = {}) {
     return true;
   }
   Card.hide();
+  // Seamless crossfade between the final pixel-matched Blender Earth frame (#cosmos) and live WebGL Earth (#view)!
+  const cosmosEl = document.getElementById('cosmos');
+  if (opts.seamless && fromName === 'galaxy' && name === 'earth' && cosmosEl) {
+    teardown();
+    build('earth', { ...opts, from: 1, seamless: true });
+    // Keep the final rendered Earth frame on top while WebGL Earth paints underneath, then dissolve smoothly!
+    cosmosEl.style.display = 'block';
+    cosmosEl.style.transition = 'none';
+    cosmosEl.style.opacity = '1';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      cosmosEl.style.transition = 'opacity .55s ease-out';
+      cosmosEl.style.opacity = '0';
+      setTimeout(() => { cosmosEl.style.display = ''; cosmosEl.style.opacity = ''; cosmosEl.style.transition = ''; ctx.gliding = false; }, 580);
+    }));
+    return true;
+  }
   ctx.level?.leave?.(dir);
-  veil.style.transition = 'opacity .45s ease-in'; veil.style.opacity = '1';
+  veil.style.transition = 'opacity .42s ease-in'; veil.style.opacity = '1';
   setTimeout(() => {
     teardown(); build(name, { ...opts, from: dir });
-    veil.style.transition = 'opacity .6s ease-out'; veil.style.opacity = '0';
-    setTimeout(() => { ctx.gliding = false; }, 650);
-  }, 560);
+    veil.style.transition = 'opacity .55s ease-out'; veil.style.opacity = '0';
+    setTimeout(() => { ctx.gliding = false; }, 600);
+  }, 520);
   return true;
 }
 export function out(toHub = false) {   // one level out; at the top only Back/Home leave for the hub
+  if (ctx.name === 'solar') return go('galaxy', { from: -1 });
   const i = ORDER.indexOf(ctx.name);
-  for (let j = i - 1; j >= 0; j--) if (LEVELS[ORDER[j]]) return go(ORDER[j], { c: ctx.level?.country });
+  for (let j = i - 1; j >= 0; j--) if (LEVELS[ORDER[j]]) return go(ORDER[j], { c: ctx.level?.country, seamless: ctx.name === 'earth' && ORDER[j] === 'galaxy' });
   if (toHub) home();
   return false;
 }
 export function deeper(opts) {
+  if (ctx.name === 'solar') return go('earth', { ...opts });
   const i = ORDER.indexOf(ctx.name);
-  for (let j = i + 1; j < ORDER.length; j++) if (LEVELS[ORDER[j]] && ORDER[j] !== 'country') return go(ORDER[j], opts);
+  for (let j = i + 1; j < ORDER.length; j++) if (LEVELS[ORDER[j]] && ORDER[j] !== 'country') {
+    return go(ORDER[j], { ...opts, seamless: ctx.name === 'galaxy' && ORDER[j] === 'earth' });
+  }
   return false;
 }
 export function home() { T.leaveWith?.('#000'); location.href = '../../index.html'; }
 document.getElementById('home').addEventListener('choose', home);
+const solarToggle = document.getElementById('solarToggle');
+if (solarToggle) {
+  solarToggle.addEventListener('choose', () => {
+    if (ctx.gliding) return;
+    T.beep(880, 90);
+    if (ctx.name === 'solar') go('galaxy', { from: -1 });
+    else go('solar', { from: 1 });
+  });
+}
 document.addEventListener('back', () => { if (Card.open) { Card.hide(); return; } if (!ctx.gliding) out(true); });
 
 // ---------- wheel ladder: one notch = one small step; the level says when a threshold is crossed ----------

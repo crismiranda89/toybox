@@ -1,23 +1,23 @@
-// Atlas cosmic journey level (Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Solar System):
-// Scroll-scrubbed 160-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
-// 55 dense frames for silky Big Bang expansion, forward & reverse with sub-frame cross-blend and inertia).
-import { ctx, register, makeHit, place, deeper } from './core.js';
+// Atlas cosmic journey level (Big Bang -> Cosmic Web -> Galaxy Cluster -> Milky Way -> Sun -> Planet Earth):
+// Scroll-scrubbed 210-frame 1920x1080 Blender Cycles cinema sequence on a 2D canvas (60 fps on LG TV Mali-G52,
+// 55 dense frames for Big Bang + 50 Sun-to-Earth frames pixel-matched to earth.js for a seamless dissolve!).
+import { ctx, register, deeper } from './core.js';
 
 const T = ctx.T;
-const COUNT = 160;
+const COUNT = 210;
 const LAST = COUNT - 1;
 const FRAME_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp`;
 
-// Five cosmic epochs matched frame-by-frame to smooth160 (f000..f159)
+// Six cosmic epochs matched frame-by-frame to f000..f209
 const EPOCHS = [
   { max: 54, name: { pt: 'Big Bang', en: 'Big Bang' } },
   { max: 84, name: { pt: 'Teia Cósmica', en: 'Cosmic Web' } },
   { max: 104, name: { pt: 'Enxame de Galáxias', en: 'Galaxy Cluster' } },
   { max: 139, name: { pt: 'Via Láctea', en: 'Milky Way' } },
-  { max: 159, name: { pt: 'Sistema Solar', en: 'Solar System' } },
+  { max: 174, name: { pt: 'Sol', en: 'The Sun' } },
+  { max: 209, name: { pt: 'Terra', en: 'Earth' } },
 ];
 const WORDS = {
-  here: { pt: 'Estamos aqui!', en: 'We are here!' },
   hint: { pt: 'Roda para viajar', en: 'Scroll to travel' },
 };
 
@@ -98,16 +98,7 @@ function makeGalaxy(ctx, opts) {
     fly: null,
   };
 
-  // "We are here!" dwell target shown during the Milky Way & Solar approach (frames 65..99)
-  const hit = makeHit({
-    cls: 'here',
-    dwell: 1300,
-    html: `<span class="here-ring"></span><span class="tag"><b></b></span>`,
-    onChoose: () => { T.beep(988, 120); deeper(); },
-  });
-
   function updateLabels() {
-    hit.querySelector('b').textContent = T.t(WORDS.here);
     epHintEl.textContent = T.t(WORDS.hint);
     const ei = epochIndex(S.pos);
     epNameEl.textContent = T.t(EPOCHS[ei].name);
@@ -138,11 +129,12 @@ function makeGalaxy(ctx, opts) {
     const img0 = loaded[i0] === 1 ? cache[i0] : nearestLoaded(i0);
     if (!img0) return loaded[0] === 2 ? drawFallback() : false;
 
-    // Subtle pointer parallax with 3% overscan so edges stay full-bleed
-    const scale = 1.03;
+    // Subtle pointer parallax fades smoothly to 0 near the final Earth frame (f198..209) so handoff to earth.js is pixel-exact!
+    const parFade = pos > LAST - 14 ? Math.max(0, (LAST - pos) / 14) : 1;
+    const scale = 1 + 0.03 * parFade;
     const w = 1920 * scale, h = 1080 * scale;
-    const ox = (1920 - w) / 2 - tx * 24;
-    const oy = (1080 - h) / 2 - ty * 14;
+    const ox = (1920 - w) / 2 - tx * 24 * parFade;
+    const oy = (1080 - h) / 2 - ty * 14 * parFade;
 
     g2d.globalAlpha = 1;
     g2d.drawImage(img0, ox, oy, w, h);
@@ -201,17 +193,6 @@ function makeGalaxy(ctx, opts) {
         epNameEl.textContent = T.t(EPOCHS[ei].name);
         epDots.forEach((d, i) => d.classList.toggle('on', i === ei));
         S.lastEpoch = ei;
-      }
-
-      // Show "We are here!" dwell target on the Milky Way Orion Spur (frames 105..142), hide right on the giant Sun close-up
-      const showHere = !S.fly && S.pos >= 105 && S.pos <= 144;
-      if (showHere) {
-        const k = Math.max(0, Math.min(1, (S.pos - 114) / 26));
-        const hx = 1180 + (960 - 1180) * k;
-        const hy = 510 + (540 - 510) * k;
-        place(hit, hx, hy, 250, 250, true);
-      } else {
-        place(hit, 0, 0, 0, 0, false);
       }
 
       const moved = Math.abs(S.pos - S.lastDrawnPos) > 0.005 ||

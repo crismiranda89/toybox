@@ -59,7 +59,8 @@ const ATMO_FS = `varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-
 function makeEarth(ctx, opts) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 200);
   const S = {   // globe state
-    yaw: yawFor(-6), pitch: 0.5, vYaw: 0, vPitch: 0, zi: START, dist: opts.from === -1 ? 1.6 : opts.from === 1 ? 12 : DIST[START],
+    yaw: yawFor(-6), pitch: 0.5, vYaw: 0, vPitch: 0, zi: START,
+    dist: opts.seamless ? DIST[START] : (opts.from === -1 ? 1.6 : opts.from === 1 ? 12 : DIST[START]),
     drag: null, glow: { pt: 0, es: 0 }, lit: { pt: 0, es: 0 }, mode: 'globe', fly: null, country: null,
   };
   const globe = new THREE.Group(); scene.add(globe);
@@ -192,7 +193,7 @@ function makeEarth(ctx, opts) {
   // arrive: glide from far (or near) to the rest distance
   attachCountry({ level, S, camera, globe, ll, yawFor, DIST });
   if (opts.country && ctx.gl) { S.mode = 'country'; level.enterCountry(opts.country, 1400); }
-  else if (opts.from) { const d0 = S.dist, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.dist = d0 + (DIST[S.zi] - d0) * e; if (k >= 1) S.fly = null; }; }
+  else if (opts.from && !opts.seamless) { const d0 = S.dist, t0 = performance.now(); S.fly = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); S.dist = d0 + (DIST[S.zi] - d0) * e; if (k >= 1) S.fly = null; }; }
   if (!ctx.gl) fallback(level);
   if (typeof window !== 'undefined') window.atlasEarth = level;
   return level;
