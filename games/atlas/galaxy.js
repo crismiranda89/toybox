@@ -11,10 +11,21 @@ const WORLD_COUNT = 210;   // f000..f209
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 6;
+const COSMOS_VER = 7;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
+
+const PLANET_LABELS = {
+  mercury: { pt: 'Mercúrio', en: 'Mercury', dir: -1 },
+  venus:   { pt: 'Vénus',    en: 'Venus',   dir:  1 },
+  earth:   { pt: 'Terra',    en: 'Earth',   dir: -1 },
+};
+let planetTracks = null;
+fetch(`assets/cosmos/planet_tracks.json?v=${COSMOS_VER}`)
+  .then(r => (r.ok ? r.json() : null))
+  .then(d => { planetTracks = d; if (window.atlasGalaxy?.S) window.atlasGalaxy.S.lastDrawnPos = -999; })
+  .catch(() => {});
 
 const SHARED_EPOCHS = [
   { max: 54, name: { pt: 'Big Bang', en: 'Big Bang' } },
@@ -194,6 +205,60 @@ function makeGalaxy(ctx, opts) {
       g2d.globalAlpha = frac;
       g2d.drawImage(img1, ox, oy, w, h);
       g2d.globalAlpha = 1;
+    }
+
+    // Subtle gray pointer callouts locked to exact Blender-projected planet dot pixels (f160..f206)
+    if (planetTracks && i0 >= 160 && (story === 'world' ? i0 <= 207 : i0 < BRANCH)) {
+      const t0 = planetTracks[String(i0)];
+      const t1 = planetTracks[String(i1)];
+      if (t0) {
+        g2d.save();
+        g2d.font = '700 22px "Toybox Round", "Nunito", system-ui, sans-serif';
+        g2d.textBaseline = 'middle';
+        for (const [key, meta] of Object.entries(PLANET_LABELS)) {
+          const a = t0[key];
+          if (!a) continue;
+          const b = t1 && t1[key] ? t1[key] : a;
+          const px = a[0] + (b[0] - a[0]) * frac;
+          const py = a[1] + (b[1] - a[1]) * frac;
+          const rpx = a[2] + (b[2] - a[2]) * frac;
+          const sx = ox + px * scale;
+          const sy = oy + py * scale;
+          const sr = rpx * scale;
+          if (sx < 45 || sx > 1875 || sy < 45 || sy > 960 || sr > 185) continue;
+          // Fade gently near screen edges and as the planet grows large up close
+          const edgeA = Math.min(1, (sx - 45) / 80, (1875 - sx) / 80);
+          const sizeA = sr > 125 ? Math.max(0, (185 - sr) / 60) : 1;
+          const alpha = Math.max(0, Math.min(1, edgeA * sizeA));
+          if (alpha < 0.03) continue;
+
+          const ringR = Math.max(10, sr + 7);
+          const dir = meta.dir; // -1 = above, +1 = below
+          const flipX = sx > 1620 ? -1 : 1; // keep labels inside right edge of screen!
+          const x1 = sx + flipX * ringR * 0.65;
+          const y1 = sy + dir * ringR * 0.76;
+          const x2 = sx + flipX * (ringR + 28);
+          const y2 = sy + dir * (ringR + 48);
+          const x3 = x2 + flipX * 22;
+
+          g2d.strokeStyle = `rgba(188, 196, 212, ${(0.62 * alpha).toFixed(3)})`;
+          g2d.lineWidth = 1.6;
+          g2d.beginPath();
+          g2d.arc(sx, sy, ringR, 0, Math.PI * 2);
+          g2d.stroke();
+
+          g2d.beginPath();
+          g2d.moveTo(x1, y1);
+          g2d.lineTo(x2, y2);
+          g2d.lineTo(x3, y2);
+          g2d.stroke();
+
+          g2d.textAlign = flipX < 0 ? 'right' : 'left';
+          g2d.fillStyle = `rgba(210, 216, 228, ${(0.88 * alpha).toFixed(3)})`;
+          g2d.fillText(T.t(meta), x3 + flipX * 10, y2);
+        }
+        g2d.restore();
+      }
     }
     return true;
   }

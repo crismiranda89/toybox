@@ -198,7 +198,8 @@ def build_background_stars():
     nt.links.new(attr.outputs["Color"], em.inputs["Color"])
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
-    for f, st in [(1, 0.0), (18, 0.0), (36, 1.0), (160, 1.1)]:
+    # Dim background stars near the blinding Sun (f162..205) so tiny true-scale planet dots pop cleanly against dark space!
+    for f, st in [(1, 0.0), (18, 0.0), (36, 1.0), (160, 0.9), (164, 0.18), (204, 0.22), (220, 0.78)]:
         em.inputs["Strength"].default_value = st
         em.inputs["Strength"].keyframe_insert("default_value", frame=f)
     make_smooth_fcurves(mat.node_tree)
@@ -966,31 +967,31 @@ def build_hero_sun():
     nt.nodes.clear()
     tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
 
-    # Micro-scale NASA SDO solar granulation (Scale=210 Voronoi + Scale=65 turbulent plasma + sunspot clusters!)
+    # Ultra-high-resolution NASA SDO multi-scale solar granulation (Scale=820 micro-cells + Scale=240 boiling plasma + sunspots!)
     vor = add_node(nt, "ShaderNodeTexVoronoi", (-940, 260))
-    vor.inputs["Scale"].default_value = 210.0
+    vor.inputs["Scale"].default_value = 820.0
     nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
     gran = add_node(nt, "ShaderNodeMapRange", (-720, 260))
-    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.80
-    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.25
+    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.76
+    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.28
     nt.links.new(vor.outputs["Distance"], gran.inputs["Value"])
 
     ns = add_node(nt, "ShaderNodeTexNoise", (-940, 20))
-    ns.inputs["Scale"].default_value = 65.0; ns.inputs["Detail"].default_value = 10.0; ns.inputs["Roughness"].default_value = 0.78
-    ns.inputs["Distortion"].default_value = 1.2
+    ns.inputs["Scale"].default_value = 240.0; ns.inputs["Detail"].default_value = 14.0; ns.inputs["Roughness"].default_value = 0.76
+    ns.inputs["Distortion"].default_value = 1.4
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
     ns_c = add_node(nt, "ShaderNodeMapRange", (-720, 20))
-    ns_c.inputs["From Min"].default_value = 0.28; ns_c.inputs["From Max"].default_value = 0.72
-    ns_c.inputs["To Min"].default_value = 0.12; ns_c.inputs["To Max"].default_value = 1.0
+    ns_c.inputs["From Min"].default_value = 0.26; ns_c.inputs["From Max"].default_value = 0.74
+    ns_c.inputs["To Min"].default_value = 0.14; ns_c.inputs["To Max"].default_value = 1.0
     nt.links.new(ns.outputs["Fac"], ns_c.inputs["Value"])
 
-    # Subtle dark sunspot clusters via low-frequency Noise
+    # Crisp dark sunspot groups with bright magnetic faculae rings
     sp_n = add_node(nt, "ShaderNodeTexNoise", (-940, -140))
-    sp_n.inputs["Scale"].default_value = 5.5; sp_n.inputs["Detail"].default_value = 5.0
+    sp_n.inputs["Scale"].default_value = 9.5; sp_n.inputs["Detail"].default_value = 6.0
     nt.links.new(tc.outputs["Object"], sp_n.inputs["Vector"])
     sp_m = add_node(nt, "ShaderNodeMapRange", (-720, -140))
-    sp_m.inputs["From Min"].default_value = 0.22; sp_m.inputs["From Max"].default_value = 0.30
-    sp_m.inputs["To Min"].default_value = 0.20; sp_m.inputs["To Max"].default_value = 1.0
+    sp_m.inputs["From Min"].default_value = 0.20; sp_m.inputs["From Max"].default_value = 0.26
+    sp_m.inputs["To Min"].default_value = 0.12; sp_m.inputs["To Max"].default_value = 1.0
     nt.links.new(sp_n.outputs["Fac"], sp_m.inputs["Value"])
 
     tex_m0 = add_node(nt, "ShaderNodeMath", (-560, 140)); tex_m0.operation = "MULTIPLY"
@@ -1095,10 +1096,11 @@ SUN_R = 0.42
 EARTH_R = SUN_R / 109.0         # 0.003853 — TRUE 1:109 Sun-to-Earth diameter ratio!
 MERCURY_R = EARTH_R * 0.383     # 0.001476 — true Mercury diameter
 VENUS_R = EARTH_R * 0.949       # 0.003657 — true Venus diameter
-# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y)
-MERCURY_POS = SUN_POS + Vector((0.56, 0.0, 0.0))
-VENUS_POS   = SUN_POS + Vector((0.72, 0.0, 0.0))
-EARTH_POS   = SUN_POS + Vector((0.90, 0.0, 0.0))
+# All inner planets aligned strictly on the horizontal ecliptic plane (y = SUN_POS.y), spaced so that when
+# zoomed into the colossal Sun's right limb, Mercury, Venus & Earth appear as tiny true-scale dots beside it!
+MERCURY_POS = SUN_POS + Vector((0.52, 0.0, 0.0))
+VENUS_POS   = SUN_POS + Vector((0.64, 0.0, 0.0))
+EARTH_POS   = SUN_POS + Vector((0.78, 0.0, 0.0))
 
 
 def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
@@ -1114,78 +1116,94 @@ def load_tex(nt, filename, colorspace="sRGB", loc=(-900, 0)):
 
 
 def build_solar_flares():
-    """Delicate, wispy volumetric coronal prominences hugging the Sun's right (+X) limb (radius 0.50 around 0.42 photosphere)."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.50, location=SUN_POS)
-    fl = bpy.context.active_object
-    fl.name = "SolarFlaresVolume"
-
-    mat = bpy.data.materials.new("SolarFlaresVolMat")
+    """Real 3D arching magnetic solar prominence loops & wispy plasma filaments erupting off the Sun's right (+X) limb
+    into 100% pure OLED #000 black space (ZERO muddy bounding sphere or haze shell!)."""
+    mat = bpy.data.materials.new("SolarProminenceMat")
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
 
-    tc = add_node(nt, "ShaderNodeTexCoord", (-1300, 0))
-    sep = add_node(nt, "ShaderNodeSeparateXYZ", (-1080, 220))
-    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
-    vlen = add_node(nt, "ShaderNodeVectorMath", (-1080, 0)); vlen.operation = "LENGTH"
-    nt.links.new(tc.outputs["Object"], vlen.inputs[0])
-    vn = add_node(nt, "ShaderNodeVectorMath", (-1080, -220)); vn.operation = "NORMALIZE"
-    nt.links.new(tc.outputs["Object"], vn.inputs[0])
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1100, 0))
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-900, 220)); lw.inputs["Blend"].default_value = 0.42
+    # Soft feathery edge falloff so plasma arches look gaseous, never like solid wires
+    edge_soft = add_node(nt, "ShaderNodeMath", (-680, 220)); edge_soft.operation = "SUBTRACT"; edge_soft.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs["Facing"], edge_soft.inputs[1])
+    edge_pow = add_node(nt, "ShaderNodeMath", (-500, 220)); edge_pow.operation = "POWER"; edge_pow.inputs[1].default_value = 3.0
+    nt.links.new(edge_soft.outputs["Value"], edge_pow.inputs[0])
 
-    # Delicate radial shell fading completely to 0.0 by r=0.90 (well inside 0.50 sphere -> ZERO outer boundary edge!)
-    r_band = add_node(nt, "ShaderNodeValToRGB", (-800, 40))
-    cr = r_band.color_ramp
-    cr.interpolation = "B_SPLINE"
-    cr.elements[0].position = 0.83; cr.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    e1 = cr.elements.new(0.855); e1.color = (1.0, 1.0, 1.0, 1.0)
-    e2 = cr.elements.new(0.885); e2.color = (0.18, 0.18, 0.18, 1.0)
-    cr.elements[-1].position = 0.915; cr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
-    nt.links.new(vlen.outputs["Value"], r_band.inputs["Fac"])
+    # Delicate gossamer filament erosion along each prominence loop (wispy plasma, zero solid tubes!)
+    n1 = add_node(nt, "ShaderNodeTexNoise", (-900, -80))
+    n1.inputs["Scale"].default_value = 55.0; n1.inputs["Detail"].default_value = 10.0
+    n1.inputs["Roughness"].default_value = 0.78; n1.inputs["Distortion"].default_value = 3.2
+    nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+    wisp = add_node(nt, "ShaderNodeMapRange", (-660, -80)); wisp.interpolation_type = "SMOOTHSTEP"
+    wisp.inputs["From Min"].default_value = 0.44; wisp.inputs["From Max"].default_value = 0.84
+    wisp.inputs["To Min"].default_value = 0.0; wisp.inputs["To Max"].default_value = 1.0
+    nt.links.new(n1.outputs["Fac"], wisp.inputs["Value"])
 
-    # Emphasize flares along the +X (right) limb facing the camera flyby
-    limb_x = add_node(nt, "ShaderNodeMapRange", (-800, 260)); limb_x.interpolation_type = "SMOOTHSTEP"
-    limb_x.inputs["From Min"].default_value = -0.1; limb_x.inputs["From Max"].default_value = 0.55
-    limb_x.inputs["To Min"].default_value = 0.25; limb_x.inputs["To Max"].default_value = 1.0
-    nt.links.new(sep.outputs["X"], limb_x.inputs["Value"])
+    alpha = add_node(nt, "ShaderNodeMath", (-320, 60)); alpha.operation = "MULTIPLY"
+    nt.links.new(edge_pow.outputs["Value"], alpha.inputs[0]); nt.links.new(wisp.outputs["Result"], alpha.inputs[1])
 
-    # Streaky radial-warped coronal prominence wisps (high distortion = authentic magnetic plasma loops!)
-    v_sc = add_node(nt, "ShaderNodeVectorMath", (-840, -220)); v_sc.operation = "SCALE"; v_sc.inputs["Scale"].default_value = 3.8
-    nt.links.new(vn.outputs["Vector"], v_sc.inputs[0])
-    n1 = add_node(nt, "ShaderNodeTexNoise", (-620, -220))
-    n1.inputs["Scale"].default_value = 3.2; n1.inputs["Detail"].default_value = 5.0
-    n1.inputs["Roughness"].default_value = 0.72; n1.inputs["Distortion"].default_value = 2.4
-    nt.links.new(v_sc.outputs["Vector"], n1.inputs["Vector"])
+    # Fiery NASA SDO prominence color: deep crimson-orange wisps -> warm amber-gold filaments
+    col_r = add_node(nt, "ShaderNodeValToRGB", (-320, 280))
+    col_r.color_ramp.elements[0].position = 0.08; col_r.color_ramp.elements[0].color = (0.75, 0.12, 0.01, 1.0)
+    c1 = col_r.color_ramp.elements.new(0.55); c1.color = (1.0, 0.40, 0.05, 1.0)
+    col_r.color_ramp.elements[-1].position = 0.92; col_r.color_ramp.elements[-1].color = (1.0, 0.78, 0.32, 1.0)
+    nt.links.new(alpha.outputs["Value"], col_r.inputs["Fac"])
 
-    # Carve razor-sharp wispy plasma streamers out of pure black space
-    s_sub = add_node(nt, "ShaderNodeMath", (-400, -220)); s_sub.operation = "SUBTRACT"; s_sub.inputs[1].default_value = 0.5
-    nt.links.new(n1.outputs["Fac"], s_sub.inputs[0])
-    s_abs = add_node(nt, "ShaderNodeMath", (-240, -220)); s_abs.operation = "ABSOLUTE"
-    nt.links.new(s_sub.outputs["Value"], s_abs.inputs[0])
-    wisp = add_node(nt, "ShaderNodeMapRange", (-60, -220)); wisp.interpolation_type = "SMOOTHSTEP"
-    wisp.inputs["From Min"].default_value = 0.0; wisp.inputs["From Max"].default_value = 0.085
-    wisp.inputs["To Min"].default_value = 1.0; wisp.inputs["To Max"].default_value = 0.0
-    nt.links.new(s_abs.outputs["Value"], wisp.inputs["Value"])
+    st = add_node(nt, "ShaderNodeMath", (-100, 60)); st.operation = "MULTIPLY"; st.inputs[1].default_value = 2.4
+    nt.links.new(alpha.outputs["Value"], st.inputs[0])
 
-    m1 = add_node(nt, "ShaderNodeMath", (160, 40)); m1.operation = "MULTIPLY"
-    nt.links.new(r_band.outputs["Color"], m1.inputs[0]); nt.links.new(limb_x.outputs["Result"], m1.inputs[1])
-    m2 = add_node(nt, "ShaderNodeMath", (340, 0)); m2.operation = "MULTIPLY"
-    nt.links.new(m1.outputs["Value"], m2.inputs[0]); nt.links.new(wisp.outputs["Result"], m2.inputs[1])
-    st = add_node(nt, "ShaderNodeMath", (520, 0)); st.operation = "MULTIPLY"; st.inputs[1].default_value = 14.0
-    nt.links.new(m2.outputs["Value"], st.inputs[0])
+    em = add_node(nt, "ShaderNodeEmission", (100, 140))
+    nt.links.new(col_r.outputs["Color"], em.inputs["Color"])
+    nt.links.new(st.outputs["Value"], em.inputs["Strength"])
+    tr = add_node(nt, "ShaderNodeBsdfTransparent", (100, -80))
+    add_s = add_node(nt, "ShaderNodeAddShader", (320, 40))
+    nt.links.new(tr.outputs["BSDF"], add_s.inputs[0]); nt.links.new(em.outputs["Emission"], add_s.inputs[1])
+    out = add_node(nt, "ShaderNodeOutputMaterial", (540, 40))
+    nt.links.new(add_s.outputs["Shader"], out.inputs["Surface"])
 
-    # Fiery NASA SDO solar flare color: white-gold base -> blazing orange -> deep crimson outer plasma
-    col_r = add_node(nt, "ShaderNodeValToRGB", (180, 260))
-    col_r.color_ramp.elements[0].position = 0.46; col_r.color_ramp.elements[0].color = (1.0, 0.82, 0.34, 1.0)
-    c1 = col_r.color_ramp.elements.new(0.64); c1.color = (1.0, 0.36, 0.04, 1.0)
-    col_r.color_ramp.elements[-1].position = 0.88; col_r.color_ramp.elements[-1].color = (0.72, 0.06, 0.01, 1.0)
-    nt.links.new(vlen.outputs["Value"], col_r.inputs["Fac"])
-
-    em = add_node(nt, "ShaderNodeEmission", (720, 80))
-    nt.links.new(col_r.outputs["Color"], em.inputs["Color"]); nt.links.new(st.outputs["Value"], em.inputs["Strength"])
-    out = add_node(nt, "ShaderNodeOutputMaterial", (960, 80))
-    nt.links.new(em.outputs["Emission"], out.inputs["Volume"])
-    fl.data.materials.append(mat)
-    key_visibility(fl, 145, 185)
+    # Sculpt braided hair-thin magnetic prominence filaments tucked cleanly behind the Sun's right (+X) limb!
+    # (lat_deg, span_deg, arch_height, thickness, z_tilt_deg)
+    loops = [
+        (  5.5, 10.5, 0.044, 0.0028,  10.0),
+        ( -9.0,  8.0, 0.032, 0.0024, -14.0),
+        ( 16.5,  7.0, 0.028, 0.0022,  18.0),
+        (-19.0,  6.5, 0.024, 0.0020, -10.0),
+        ( 26.0,  5.5, 0.022, 0.0018, -16.0),
+        (-28.0,  5.0, 0.018, 0.0018,  14.0),
+    ]
+    rng_f = random.Random(509)
+    for idx, (lat_d, span_d, height, thick, tilt_d) in enumerate(loops):
+        for strand in range(3):
+            cd = bpy.data.curves.new(f"SolarProm_{idx}_{strand}", type="CURVE")
+            cd.dimensions = "3D"
+            cd.bevel_depth = thick * (1.0 - 0.22 * strand)
+            cd.bevel_resolution = 4
+            cd.resolution_u = 20
+            sp = cd.splines.new("POLY")
+            n_pts = 26
+            sp.points.add(n_pts - 1)
+            a0 = math.radians(lat_d - span_d * 0.5 + (strand - 1) * 0.55)
+            a1 = math.radians(lat_d + span_d * 0.5 + (strand - 1) * 0.55)
+            h_s = height * (0.84 + 0.16 * strand)
+            tilt = math.radians(tilt_d + (strand - 1) * 6.0)
+            for k in range(n_pts):
+                u = k / (n_pts - 1)
+                ang = a0 + (a1 - a0) * u
+                h = h_s * (math.sin(u * math.pi) ** 0.78)
+                # Tucked behind the limb (z = -0.014) so roots emerge cleanly from behind the curved horizon!
+                r = (SUN_R - 0.010) + h
+                jitter = (rng_f.random() - 0.5) * 0.005 * math.sin(u * math.pi)
+                px = math.cos(ang) * r
+                py = math.sin(ang) * r + jitter
+                pz = -0.014 + math.sin(u * math.pi) * math.sin(tilt) * h_s * 0.65
+                sp.points[k].co = (SUN_POS.x + px, SUN_POS.y + py, SUN_POS.z + pz, 1.0)
+                sp.points[k].radius = 0.28 + 0.85 * math.sin(u * math.pi)
+            obj = bpy.data.objects.new(f"SolarProm_{idx}_{strand}", cd)
+            scene.collection.objects.link(obj)
+            obj.data.materials.append(mat)
+            key_visibility(obj, 152, 185)
 
 
 def make_planet_mesh(name, tex_file, radius, location, roughness=0.82):
@@ -1402,13 +1420,13 @@ def build_camera():
         (132, (6.0,  18.0,  34.0), (SUN_POS.x * 0.55, 0.1, SUN_POS.z * 0.55), 36.0),
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
-        # Act 5 (f161..220): TRUE 109:1 scale! Zoom onto the far-right limb of the colossal Sun (Sun sweeps LEFT with delicate
-        # solar flares against #000 space, tiny real-scale Mercury visible right beside the giant Sun!), then zoom cleanly
-        # into Mercury -> Venus -> pixel-matched Earth!
-        (166, (SUN_POS.x + 0.44, SUN_POS.y, SUN_POS.z + 0.34), (SUN_POS.x + 0.44, SUN_POS.y, SUN_POS.z), 40.0),
-        (171, (MERCURY_POS.x - 0.02, MERCURY_POS.y, MERCURY_POS.z + 0.08), (MERCURY_POS.x - 0.02, MERCURY_POS.y, MERCURY_POS.z), 39.0),
-        (178, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.6), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
-        (186, (VENUS_POS.x - 0.04, VENUS_POS.y, VENUS_POS.z + 0.07), (VENUS_POS.x - 0.04, VENUS_POS.y, VENUS_POS.z), 37.0),
+        # Act 5 (f161..220): TRUE 109:1 scale! Zoom onto the far-right limb of the colossal Sun (Sun sweeps LEFT with crisp
+        # 3D magnetic prominence flares against pure #000 space, tiny real-scale Mercury, Venus & Earth dots lined up beside it!),
+        # then zoom cleanly into Mercury -> Venus -> pixel-matched Earth!
+        (165, (SUN_POS.x + 0.54, SUN_POS.y, SUN_POS.z + 0.56), (SUN_POS.x + 0.54, SUN_POS.y, SUN_POS.z), 40.0),
+        (171, (MERCURY_POS.x + 0.04, MERCURY_POS.y, MERCURY_POS.z + 0.24), (MERCURY_POS.x + 0.04, MERCURY_POS.y, MERCURY_POS.z), 39.0),
+        (178, (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z + MERCURY_R * 5.8), (MERCURY_POS.x, MERCURY_POS.y, MERCURY_POS.z), 38.0),
+        (186, (VENUS_POS.x - 0.02, VENUS_POS.y, VENUS_POS.z + 0.08), (VENUS_POS.x - 0.02, VENUS_POS.y, VENUS_POS.z), 37.0),
         (194, (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z + VENUS_R * 4.8), (VENUS_POS.x, VENUS_POS.y, VENUS_POS.z), 36.0),
         (206, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 12.5), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 33.5),
         (220, (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z + EARTH_R * 4.2), (EARTH_POS.x, EARTH_POS.y, EARTH_POS.z), 32.11),
@@ -1515,11 +1533,43 @@ elif args.count > 0:
 else:
     jobs = [(f, 0.0, f"frame_{f:04d}.png") for f in range(args.start, args.end + 1)]
 
+import json
+from bpy_extras.object_utils import world_to_camera_view
+
+track_data = {}
+planets_to_track = [
+    ("mercury", MERCURY_POS, MERCURY_R),
+    ("venus",   VENUS_POS,   VENUS_R),
+    ("earth",   EARTH_POS,   EARTH_R),
+]
+
 for fi, sub, fname in jobs:
     scene.frame_set(fi, subframe=sub)
+    if args.schedule == "earth50" and fname.startswith("frame_"):
+        fnum = int(fname.replace("frame_", "").replace(".png", ""))
+        entry = {}
+        cam_obj = scene.camera
+        for pname, ppos, prad in planets_to_track:
+            co = world_to_camera_view(scene, cam_obj, ppos)
+            # Also project a point offset by +Y = prad to get exact apparent pixel radius!
+            co_top = world_to_camera_view(scene, cam_obj, ppos + Vector((0.0, prad, 0.0)))
+            if co.z > 0.0 and -0.05 <= co.x <= 1.05 and -0.05 <= co.y <= 1.05:
+                px = round(co.x * 1920.0, 1)
+                py = round((1.0 - co.y) * 1080.0, 1)
+                rpx = round(abs(co_top.y - co.y) * 1080.0, 1)
+                entry[pname] = [px, py, rpx]
+        if entry:
+            track_data[str(fnum)] = entry
     out_path = os.path.join(args.out, fname)
     scene.render.filepath = out_path
     print(f"[Cosmos] Rendering {fname} (t={fi + sub:.2f}) -> {out_path}")
     bpy.ops.render.render(write_still=True)
+
+if track_data:
+    tracks_path = os.path.join(ASSETS_DIR, "cosmos", "planet_tracks.json")
+    os.makedirs(os.path.dirname(tracks_path), exist_ok=True)
+    with open(tracks_path, "w") as tf:
+        json.dump(track_data, tf, separators=(",", ":"))
+    print(f"[Cosmos] Exported planet_tracks.json ({len(track_data)} frames) -> {tracks_path}")
 
 print(f"[Cosmos] Done! Rendered {len(jobs)} frames to {args.out}")
