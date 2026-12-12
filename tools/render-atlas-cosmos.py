@@ -29,6 +29,8 @@ parser.add_argument("--start", type=int, default=1)
 parser.add_argument("--end", type=int, default=220)
 parser.add_argument("--count", type=int, default=0, help="If >0, render N evenly-spaced frames (with subframes) across start..end as frame_000.png..frame_{N-1}.png")
 parser.add_argument("--schedule", choices=["", "smooth160", "smooth200", "earth50", "earth90", "sun110"], default="", help="Non-linear dense schedule (sun110 renders unbroken f140..f249 from Milky Way exit -> Sun -> All 8 Planets -> Earth)")
+parser.add_argument("--skip-existing", action="store_true", help="#1215: skip jobs whose PNG is already in --out (resume a long run)")
+parser.add_argument("--tracks", default="", help="#1215: merge planet label positions into this JSON (keys '160', '160.5', '160.125' ...) instead of assets/cosmos/planet_tracks.json")
 parser.add_argument("--dense", default="", help="#1215 doubling: 'A:B:L' renders ONLY the new in-between frames of level L "
                     "(1 = halves _08, 2 = quarters _04/_12, 3 = eighths, 4 = sixteenths) between live WebP frames fA..fB, "
                     "at the Blender times the live frames were rendered at (frame_A_08.png ...). Existing frames are never re-rendered.")
@@ -1677,11 +1679,20 @@ planets_to_track = [
     ("neptune", "HeroNeptune", NEPTUNE_R),
 ]
 
+if args.skip_existing:
+    jobs = [j for j in jobs if not os.path.exists(os.path.join(args.out, j[2]))]
 for fi, sub, fname in jobs:
     scene.frame_set(fi, subframe=sub)
     bpy.context.view_layer.update()
+    track_key = None
     if args.schedule in ("earth50", "earth90", "sun110") and fname.startswith("frame_"):
         fnum = int(fname.replace("frame_", "").replace(".png", ""))
+        track_key = str(fnum)
+    elif args.dense:
+        i_s, k_s = fname[len("frame_"):-len(".png")].split("_")
+        fnum = int(i_s) + int(k_s) / 16.0          # live-frame units, e.g. 160.5 for frame_160_08
+        track_key = f"{fnum:g}"
+    if track_key is not None:
         if fnum >= 160:
             entry = {}
             cam_obj = scene.camera
@@ -1698,15 +1709,18 @@ for fi, sub, fname in jobs:
                     rpx = round(abs(co_top.y - co.y) * 1080.0, 1)
                     entry[pname] = [px, py, rpx]
             if entry:
-                track_data[str(fnum)] = entry
+                track_data[track_key] = entry
     out_path = os.path.join(args.out, fname)
     scene.render.filepath = out_path
     print(f"[Cosmos] Rendering {fname} (t={fi + sub:.2f}) -> {out_path}")
     bpy.ops.render.render(write_still=True)
 
-if track_data:
-    tracks_path = os.path.join(ASSETS_DIR, "cosmos", "planet_tracks.json")
+if track_data and (args.tracks or not args.dense):   # dense runs never touch the live tracks file
+    tracks_path = args.tracks or os.path.join(ASSETS_DIR, "cosmos", "planet_tracks.json")
     os.makedirs(os.path.dirname(tracks_path), exist_ok=True)
+    if args.tracks and os.path.exists(tracks_path):
+        with open(tracks_path) as tf:
+            track_data = {**json.load(tf), **track_data}
     with open(tracks_path, "w") as tf:
         json.dump(track_data, tf, separators=(",", ":"))
     print(f"[Cosmos] Exported planet_tracks.json ({len(track_data)} frames) -> {tracks_path}")
