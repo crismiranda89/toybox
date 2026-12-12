@@ -81,12 +81,13 @@ function makeEarth(ctx, opts) {
     blending: THREE.AdditiveBlending, depthWrite: false, vertexShader: ATMO_VS, fragmentShader: ATMO_FS }));
   scene.add(atmo, stars(1400, 80));
 
-  // Portugal / Spain: outline lines (one draw call each) + hit boxes with a flag tag
+  // Portugal / Spain / Mexico: outline lines (one draw call each) + hit boxes with a flag tag
   const lines = {}, boxes = {};
   bordersReady.then(b => {
     if (!b || !ctx.level || ctx.level.scene !== scene) return;
     mat.uniforms.mask.value = maskTexture();
-    for (const k of ['pt', 'es']) {
+    for (const k of ['pt', 'es', 'mx']) {   // Mexico: outline only (the glow/dim mask covers Iberia)
+      if (!b[k]) continue;
       const pts = [];
       for (const ring of b[k].rings) for (let i = 0; i < ring.length - 1; i++) pts.push(ll(...ring[i], 1.0025), ll(...ring[i + 1], 1.0025));
       const g = new THREE.BufferGeometry().setFromPoints(pts);
@@ -94,7 +95,7 @@ function makeEarth(ctx, opts) {
       globe.add(lines[k]);
     }
   });
-  for (const k of ['pt', 'es', 'mx']) {   // Mexico: a name tag only (no outline or glow mask)
+  for (const k of ['pt', 'es', 'mx']) {   // hit boxes with a flag tag
     boxes[k] = makeHit({ cls: 'country', data: { c: k }, html: `<span class="tag">${FLAGS[k]}<b></b></span>`,
       onChoose: () => level.pick(k) });
   }
