@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Atlas scrub probe</title>
+<link rel="icon" href="data:,">
+<!-- #1215: how many 1920x1080 WebP frames can the TV decode, keep and scrub, and at what fps?
+     Same loading/drawing as games/atlas/galaxy.js (new Image + async decode, one 2D canvas, 1:1 1920x1080 drawImage).
+     Params: ?from=140&to=159 (cosmos frame range)  &level=0..4 (0 = existing frames only; 1 adds the _08 midpoints,
+     2 adds _04/_12, ... 4 = 16x)  &dir=<folder with the frames, relative to this page>  &auto=1 (run tests 1-3 on load).
+     Grown-up use on the TV: open it, press 1 (load), 2 (scrub), then roll the wheel over the picture (4); read the panel.
+     Button 3 (memory stress) keeps decoded frames until it stutters: it can make the TV browser reload, so it is last. -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: #fff;
+    font: 24px/1.35 ui-monospace, Menlo, monospace; }
+  canvas { position: absolute; inset: 0; }
+  #panel { position: absolute; left: 20px; top: 20px; z-index: 2; background: #000d; border: 2px solid #fff3; border-radius: 14px;
+    padding: 14px 20px; white-space: pre; max-width: 1180px; max-height: 1000px; overflow: hidden; }
+  #panel b { color: #ffe14d; }
+  #btns { position: absolute; right: 20px; top: 20px; z-index: 2; display: grid; gap: 14px; }
+  button { font: 700 28px system-ui, sans-serif; width: 360px; height: 110px; border-radius: 22px; background: #1d2a4a; color: #fff;
+    border: 3px solid #fff5; }
+  button:hover, button:focus { background: #2f6bff; border-color: #fff; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="panel">Atlas scrub probe — press 1 to load frames</div>
+<div id="btns">
+  <button id="b1">1 · Load + decode</button>
+  <button id="b2">2 · Auto scrub fps</button>
+  <button id="b4">4 · Wheel test (roll)</button>
+  <button id="b3">3 · Memory stress</button>
+</div>
+<script>
+const Q = new URLSearchParams(location.search);
+const FROM = +(Q.get('from') ?? 140), TO = +(Q.get('to') ?? 159), LEVEL = +(Q.get('level') ?? 0);
+const DIR = Q.get('dir') || '../games/atlas/assets/cosmos';
+const g = document.getElementById('c').getContext('2d', { alpha: false });
+const panel = document.getElementById('panel');
+const R = { ua: navigator.userAgent, from: FROM, to: TO, level: LEVEL, dpr: devicePixelRatio, deviceMemory: navigator.deviceMemory ?? null };
+const lines = {};
+function show(key, text) { lines[key] = text; panel.innerHTML = Object.values(lines).join('\n'); }
+const ms = x => x.toFixed(1);
+const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const mem = () => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB JS heap' : 'no performance.memory';
+
+// Frame list in journey order. Level L adds the in-betweens at k/16 for k = odd multiples of 16/2^L (doubling: 1 -> 2 -> 4 -> 8 -> 16).
+function names() {
+  const out = [];
+  const subs = [];
+  for (let L = 1; L <= LEVEL; L++) { const st = 16 >> L; for (let k = st; k < 16; k += 2 * st) subs.push(k); }
+  subs.sort((a, b) => a - b);
+  for (let i = FROM; i <= TO; i++) {
+    out.push(`f${String(i).padStart(3, '0')}.webp`);
+    if (i < TO) for (const k of subs) out.push(`f${String(i).padStart(3, '0')}_${String(k).padStart(2, '0')}.webp`);
+  }
+  return out;
+}
+show('head', `<b>${navigator.userAgent.slice(0, 110)}</b>\nframes f${FROM}..f${TO} level ${LEVEL} (${2 ** LEVEL}x) = ${names().length} files · dpr ${devicePixelRatio} · deviceMemory ${R.deviceMemory ?? '?'} GB`);
+
+let imgs = [];
+async function load() {
+  imgs = [];
+  const fetchMs = [], decMs = [], bytes = [];
+  const t0 = performance.now();
+  for (const n of names()) {
+    const a = performance.now();
+    const blob = await (await fetch(`${DIR}/${n}`, { cache: 'no-store' })).blob();
+    const b = performance.now();
+    const img = new Image(); img.decoding = 'async'; img.src = URL.createObjectURL(blob);
+    await img.decode();
+    const c = performance.now();
+    fetchMs.push(b - a); decMs.push(c - b); bytes.push(blob.size); imgs.push(img);
+    show('load', `<b>1 load</b> ${imgs.length}/${names().length}  decode ${ms(c - b)} ms`);
+  }
+  const tot = performance.now() - t0;
+  R.load = { n: imgs.length, mb: +(bytes.reduce((x, y) => x + y, 0) / 1048576).toFixed(2), kbAvg: Math.round(bytes.reduce((x, y) => x + y, 0) / bytes.length / 1024),
+    fetchMed: +ms(pct(fetchMs, .5)), decodeMed: +ms(pct(decMs, .5)), decodeP95: +ms(pct(decMs, .95)), decodeMax: +ms(Math.max(...decMs)), totalMs: Math.round(tot) };
+  show('load', `<b>1 load</b> ${R.load.n} frames ${R.load.mb} MB (${R.load.kbAvg} KB each) in ${R.load.totalMs} ms\n  fetch median ${R.load.fetchMed} ms · decode median <b>${R.load.decodeMed} ms</b> p95 ${R.load.decodeP95} max ${R.load.decodeMax} · ${mem()}\n  decoded size 1920x1080x4 = 7.9 MB per frame -> ${Math.round(imgs.length * 7.9)} MB if all stay decoded`);
+  g.drawImage(imgs[0], 0, 0, 1920, 1080);
+  log();
+}
+
+// Play the frames at a fixed rate (a new frame every `every` vsyncs), forward then back, and time every rAF.
+function playAt(every, passes = 4) {
+  return new Promise(res => {
+    const iv = [], draw = [];
+    let i = 0, dir = 1, pass = 0, tick = 0, last = 0;
+    function f(now) {
+      if (last) iv.push(now - last); last = now;
+      if (tick++ % every === 0) {
+        const a = performance.now(); g.drawImage(imgs[i], 0, 0, 1920, 1080); draw.push(performance.now() - a);
+        i += dir; if (i >= imgs.length || i < 0) { dir = -dir; i += 2 * dir; pass++; }
+      }
+      if (pass < passes) requestAnimationFrame(f);
+      else res({ iv, draw });
+    }
+    requestAnimationFrame(f);
+  });
+}
+async function scrub() {
+  if (!imgs.length) await load();
+  // display refresh first (idle rAF)
+  const idle = await new Promise(r => { const t = []; let l = 0; function f(n) { if (l) t.push(n - l); l = n; t.length < 60 ? requestAnimationFrame(f) : r(t); } requestAnimationFrame(f); });
+  const hz = 1000 / pct(idle, .5);
+  R.scrub = { hz: Math.round(hz) };
+  const out = [];
+  for (const every of [1, 2, 3]) {
+    const { iv, draw } = await playAt(every);
+    const med = pct(iv, .5), slow = iv.filter(x => x > med * 1.5).length;
+    const shown = (hz / every);
+    const fps = 1000 / (iv.reduce((a, b) => a + b, 0) / iv.length);
+    const r = { target: Math.round(shown), fps: +fps.toFixed(1), framesPerSec: +(fps / every).toFixed(1), p95: +ms(pct(iv, .95)), slow, drawMed: +ms(pct(draw, .5)), drawMax: +ms(Math.max(...draw)) };
+    R.scrub['every' + every] = r;
+    out.push(`  new frame every ${every} vsync (target ${r.target}/s): rAF ${r.fps} fps, <b>${r.framesPerSec} images/s</b>, p95 ${r.p95} ms, ${slow} slow, drawImage ${r.drawMed}/${r.drawMax} ms`);
+    show('scrub', `<b>2 scrub</b> display ${Math.round(hz)} Hz\n` + out.join('\n'));
+  }
+  log();
+}
+
+// Keep decoded ImageBitmaps of the loaded frames (cycling through them) until decode time triples or ?max= (200) are held.
+async function stress() {
+  if (!imgs.length) await load();
+  const held = []; let base = 0;
+  R.stress = { steps: [] };
+  const MAX = +(Q.get('max') ?? 200);
+  for (let k = 0; k < MAX; k++) {
+    const a = performance.now();
+    let bm;
+    try { bm = await createImageBitmap(imgs[k % imgs.length]); } catch (e) { R.stress.fail = `${k}: ${e}`; break; }
+    const d = performance.now() - a; held.push(bm);
+    if (k < 5) base = Math.max(base, d);
+    if (k % 10 === 9) {
+      const t0 = performance.now(); for (let j = 0; j < held.length; j += Math.max(1, held.length >> 4)) g.drawImage(held[j], 0, 0); const sweep = performance.now() - t0;
+      R.stress.steps.push({ held: held.length, mb: Math.round(held.length * 7.9), bitmapMs: +ms(d), sweepMs: +ms(sweep) });
+      show('stress', `<b>3 memory</b> holding ${held.length} decoded frames (~${Math.round(held.length * 7.9)} MB) · last bitmap ${ms(d)} ms · redraw sweep ${ms(sweep)} ms · ${mem()}`);
+      try { localStorage.setItem('atlasProbeStress', JSON.stringify(R.stress.steps.at(-1))); } catch {}
+      if (k > 30 && (d > base * 3 + 20 || sweep > 200)) { R.stress.stopAt = held.length; break; }
+      await new Promise(r => setTimeout(r, 30));
+    }
+  }
+  held.forEach(b => b.close());
+  log();
+}
+
+// Magic Remote wheel: what one notch sends, and how many frames Atlas's formula would move.
+function wheelTest() {
+  const ev = []; let pos = 0, target = 0, changes = 0, lastIdx = 0, t0 = 0, lastNow = 0;
+  if (!imgs.length) { show('wheel', '<b>4 wheel</b> press 1 first'); return; }
+  show('wheel', '<b>4 wheel</b> roll the wheel over the picture, one notch at a time, then fast');
+  addEventListener('wheel', e => {
+    e.preventDefault();
+    const now = performance.now(); if (!t0) t0 = now;
+    const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+    ev.push({ dy: e.deltaY, mode: e.deltaMode, gap: ev.length ? Math.round(now - lastNow) : 0 }); lastNow = now;
+    // same mapping as galaxy.js scroll(): frames per event = clamp(|dy|/22, 1, 6.5) (/28 in the Big Bang), scaled by the density level
+    const step = Math.sign(dy) * Math.min(6.5, Math.max(1, Math.abs(dy) / 22)) * 2 ** LEVEL;
+    target = Math.max(0, Math.min(imgs.length - 1, target + step));
+    const last = ev.slice(-8);
+    R.wheel = { events: ev.length, last };
+    show('wheel', `<b>4 wheel</b> ${ev.length} events · last deltaY ${e.deltaY} mode ${e.deltaMode} · ${ms(Math.abs(step))} frames per event\n  recent: ${last.map(x => x.dy + '@' + x.gap + 'ms').join('  ')}\n  images shown per second while rolling: <b>${(changes / Math.max(0.001, (now - t0) / 1000)).toFixed(1)}</b>`);
+  }, { passive: false });
+  let lt = 0;
+  (function f(now) {
+    const dt = lt ? Math.min(0.05, (now - lt) / 1000) : 0; lt = now;
+    pos += (target - pos) * (1 - Math.exp(-dt * 7.5));        // galaxy.js easing
+    const idx = Math.round(pos);
+    if (idx !== lastIdx) { g.drawImage(imgs[idx], 0, 0, 1920, 1080); lastIdx = idx; changes++; }
+    if (Math.abs(target - pos) < 0.02 && t0 && now - lastNow > 1500) { t0 = 0; changes = 0; }
+    requestAnimationFrame(f);
+  })(0);
+}
+
+function log() { console.log('ATLAS_PROBE ' + JSON.stringify(R)); }
+const B = { b1: load, b2: scrub, b3: stress, b4: wheelTest };
+for (const [id, fn] of Object.entries(B)) document.getElementById(id).addEventListener('click', () => fn());
+addEventListener('keydown', e => { const fn = B['b' + e.key]; if (fn) fn(); });
+if (Q.get('only') === 'stress') (async () => { await stress(); window.PROBE_DONE = R; })();
+else if (Q.get('auto') === '1') (async () => { await load(); await scrub(); if (Q.get('stress') === '1') await stress(); window.PROBE_DONE = R; })();
+</script>
+</body>
