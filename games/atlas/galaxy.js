@@ -11,7 +11,7 @@ const WORLD_COUNT = 250;   // f000..f249 (90 silky Sun -> All 8 Planets -> direc
 const DINO_TAIL = 60;      // d000..d059
 const DINO_COUNT = BRANCH + DINO_TAIL; // 255
 
-const COSMOS_VER = 11;
+const COSMOS_VER = 12;
 const DINO_VER = 1;
 const COSMOS_URL = i => `assets/cosmos/f${String(i).padStart(3, '0')}.webp?v=${COSMOS_VER}`;
 const DINO_URL = i => `assets/dino/d${String(i).padStart(3, '0')}.webp?v=${DINO_VER}`;
@@ -59,8 +59,8 @@ const EPOCHS_BY_STORY = {
 const WORDS = {
   hint: { pt: 'Roda para viajar', en: 'Scroll to travel' },
   scaleFar: {
-    pt: 'À distância real, os planetas ficam fora do ecrã · Roda para os aproximar',
-    en: 'At real distance, the planets are far off-screen · Scroll to bring them closer',
+    pt: 'Para ver o Sol e os planetas de perto, vamos aproximar e juntar os planetas',
+    en: 'To see the Sun and planets up close, let’s zoom in and bring them closer',
   },
   scalePull: pct => ({
     pt: `Tamanhos reais (Sol 109× a Terra) · A aproximar planetas: ${pct}%`,
@@ -238,15 +238,11 @@ function makeGalaxy(ctx, opts) {
     const img0 = getLoadedImg(story, idx) || nearestLoaded(story, idx, LAST);
     if (!img0) return pools.cosmos.loaded[0] === 2 ? drawFallback() : false;
 
-    // Smoothly fade pointer parallax to 0 near the final frame so dissolve into earth.js or dino.js is pixel-exact!
-    const parFade = pos > LAST - 14 ? Math.max(0, (LAST - pos) / 14) : 1;
-    const scale = 1 + 0.03 * parFade;
-    const w = 1920 * scale, h = 1080 * scale;
-    const ox = (1920 - w) / 2 - tx * 24 * parFade;
-    const oy = (1080 - h) / 2 - ty * 14 * parFade;
+    // Exact 1:1 native 1920x1080 pixel draw (zero 1.03x bilinear stretch blur on 65" OLED TVs!)
+    const scale = 1, ox = 0, oy = 0;
 
     g2d.globalAlpha = 1;
-    g2d.drawImage(img0, ox, oy, w, h);
+    g2d.drawImage(img0, 0, 0, 1920, 1080);
 
     // Subtle gray pointer callouts locked to exact Blender-projected planet pixels of this exact frame
     if (planetTracks && idx >= 160 && (story === 'world' ? idx <= 246 : idx < BRANCH)) {

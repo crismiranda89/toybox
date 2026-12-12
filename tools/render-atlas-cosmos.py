@@ -954,10 +954,11 @@ def build_milky_way_stars():
 
 
 def build_hero_sun():
-    """Blazing HDR NASA-SDO Sun: Voronoi granulation + limb darkening + crisp golden-yellow photosphere!"""
+    """Real NASA SDO 304A photographic Sun (sun.jpg) with high-contrast fiery grading & chromospheric limb glow (ZERO Voronoi dot noise!)."""
     bpy.ops.mesh.primitive_uv_sphere_add(segments=192, ring_count=96, radius=0.42, location=SUN_POS)
     sun = bpy.context.active_object
     sun.name = "HeroSun"
+    sun.rotation_euler = Euler((math.radians(-90.0), 0.0, math.radians(35.0)), "XYZ")
     for p in sun.data.polygons:
         p.use_smooth = True
 
@@ -965,76 +966,47 @@ def build_hero_sun():
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
-    tc = add_node(nt, "ShaderNodeTexCoord", (-1200, 0))
+    tc = add_node(nt, "ShaderNodeTexCoord", (-1100, 0))
 
-    # NASA SDO 304A EUV high-contrast fiery boiling plasma shader (deep crimson valleys -> molten orange -> white-gold active flares!)
-    # 1. Macro magnetic active regions & dark coronal holes (Scale=18)
-    n_mac = add_node(nt, "ShaderNodeTexNoise", (-1000, 300))
-    n_mac.inputs["Scale"].default_value = 18.0; n_mac.inputs["Detail"].default_value = 8.0
-    n_mac.inputs["Roughness"].default_value = 0.68; n_mac.inputs["Distortion"].default_value = 1.4
-    nt.links.new(tc.outputs["Object"], n_mac.inputs["Vector"])
-    mac_r = add_node(nt, "ShaderNodeMapRange", (-760, 300))
-    mac_r.inputs["From Min"].default_value = 0.28; mac_r.inputs["From Max"].default_value = 0.72
-    mac_r.inputs["To Min"].default_value = 0.12; mac_r.inputs["To Max"].default_value = 1.0
-    nt.links.new(n_mac.outputs["Fac"], mac_r.inputs["Value"])
+    # Load real smooth photographic NASA SDO Sun texture (zero procedural polka-dot artifacts under WebP!)
+    tex_sun = load_tex(nt, "sun.jpg", "sRGB", (-860, 120))
+    nt.links.new(tc.outputs["UV"], tex_sun.inputs["Vector"])
 
-    # 2. Medium turbulent boiling plasma filaments (Scale=75, high distortion)
-    n_med = add_node(nt, "ShaderNodeTexNoise", (-1000, 40))
-    n_med.inputs["Scale"].default_value = 75.0; n_med.inputs["Detail"].default_value = 14.0
-    n_med.inputs["Roughness"].default_value = 0.82; n_med.inputs["Distortion"].default_value = 2.0
-    nt.links.new(tc.outputs["Object"], n_med.inputs["Vector"])
-    med_r = add_node(nt, "ShaderNodeMapRange", (-760, 40))
-    med_r.inputs["From Min"].default_value = 0.24; med_r.inputs["From Max"].default_value = 0.76
-    med_r.inputs["To Min"].default_value = 0.0; med_r.inputs["To Max"].default_value = 1.0
-    nt.links.new(n_med.outputs["Fac"], med_r.inputs["Value"])
+    # Convert to luminance to drive crisp high-contrast NASA SDO 304A crimson -> lava-orange -> white-gold grading
+    bw = add_node(nt, "ShaderNodeRGBToBW", (-580, 120))
+    nt.links.new(tex_sun.outputs["Color"], bw.inputs["Color"])
 
-    # 3. Ultra-fine boiling cellular micro-granulation (Voronoi Scale=340)
-    vor = add_node(nt, "ShaderNodeTexVoronoi", (-1000, -200))
-    vor.inputs["Scale"].default_value = 340.0
-    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
-    gran = add_node(nt, "ShaderNodeMapRange", (-760, -200))
-    gran.inputs["From Min"].default_value = 0.0; gran.inputs["From Max"].default_value = 0.82
-    gran.inputs["To Min"].default_value = 1.0; gran.inputs["To Max"].default_value = 0.15
-    nt.links.new(vor.outputs["Distance"], gran.inputs["Value"])
+    # Boost contrast cleanly while keeping smooth organic plasma flow
+    con = add_node(nt, "ShaderNodeMapRange", (-380, 120))
+    con.inputs["From Min"].default_value = 0.14; con.inputs["From Max"].default_value = 0.88
+    con.inputs["To Min"].default_value = 0.0; con.inputs["To Max"].default_value = 1.0
+    nt.links.new(bw.outputs["Val"], con.inputs["Value"])
 
-    # Combine macro + medium + micro into rich high-contrast plasma intensity (0..1)
-    m0 = add_node(nt, "ShaderNodeMath", (-540, 140)); m0.operation = "MULTIPLY"
-    nt.links.new(mac_r.outputs["Result"], m0.inputs[0]); nt.links.new(med_r.outputs["Result"], m0.inputs[1])
-    m1 = add_node(nt, "ShaderNodeMath", (-360, 80)); m1.operation = "MULTIPLY"
-    nt.links.new(m0.outputs["Value"], m1.inputs[0]); nt.links.new(gran.outputs["Result"], m1.inputs[1])
-
-    # Subtle NASA SDO chromospheric limb glow (bright fiery orange rim right at the horizon!)
-    lw = add_node(nt, "ShaderNodeLayerWeight", (-760, -400)); lw.inputs["Blend"].default_value = 0.35
-    limb_p = add_node(nt, "ShaderNodeMath", (-540, -400)); limb_p.operation = "POWER"; limb_p.inputs[1].default_value = 2.6
+    # Subtle NASA SDO chromospheric limb glow right at the curving edge
+    lw = add_node(nt, "ShaderNodeLayerWeight", (-580, -180)); lw.inputs["Blend"].default_value = 0.34
+    limb_p = add_node(nt, "ShaderNodeMath", (-380, -180)); limb_p.operation = "POWER"; limb_p.inputs[1].default_value = 2.8
     nt.links.new(lw.outputs["Facing"], limb_p.inputs[0])
-    limb_s = add_node(nt, "ShaderNodeMath", (-360, -400)); limb_s.operation = "MULTIPLY"; limb_s.inputs[1].default_value = 0.36
+    limb_s = add_node(nt, "ShaderNodeMath", (-200, -180)); limb_s.operation = "MULTIPLY"; limb_s.inputs[1].default_value = 0.30
     nt.links.new(limb_p.outputs["Value"], limb_s.inputs[0])
 
-    # Normalize & boost contrast so active regions sparkle white-gold while valleys stay deep crimson!
-    t_raw = add_node(nt, "ShaderNodeMapRange", (-180, 80))
-    t_raw.inputs["From Min"].default_value = 0.04; t_raw.inputs["From Max"].default_value = 0.56
-    t_raw.inputs["To Min"].default_value = 0.0; t_raw.inputs["To Max"].default_value = 1.0
-    nt.links.new(m1.outputs["Value"], t_raw.inputs["Value"])
-
     t_fac = add_node(nt, "ShaderNodeMath", (-20, 40)); t_fac.operation = "ADD"; t_fac.use_clamp = True
-    nt.links.new(t_raw.outputs["Result"], t_fac.inputs[0]); nt.links.new(limb_s.outputs["Value"], t_fac.inputs[1])
+    nt.links.new(con.outputs["Result"], t_fac.inputs[0]); nt.links.new(limb_s.outputs["Value"], t_fac.inputs[1])
 
-    # Exact NASA SDO 304A fiery color ramp: obsidian-crimson -> blood-red -> molten lava-orange -> white-gold hotspots!
+    # Smooth NASA SDO 304A fiery palette: deep crimson -> rich molten red-orange -> glowing amber -> white-gold active regions
     col_r = add_node(nt, "ShaderNodeValToRGB", (140, 180))
     cr = col_r.color_ramp
-    cr.elements[0].position = 0.00; cr.elements[0].color = (0.06, 0.003, 0.0005, 1.0)
-    c1 = cr.elements.new(0.28); c1.color = (0.42, 0.028, 0.001, 1.0)
-    c2 = cr.elements.new(0.58); c2.color = (0.96, 0.20, 0.008, 1.0)
-    c3 = cr.elements.new(0.82); c3.color = (1.0, 0.58, 0.06, 1.0)
-    cr.elements[-1].position = 0.96; cr.elements[-1].color = (1.0, 0.94, 0.62, 1.0)
+    cr.elements[0].position = 0.00; cr.elements[0].color = (0.07, 0.005, 0.001, 1.0)
+    c1 = cr.elements.new(0.26); c1.color = (0.46, 0.038, 0.002, 1.0)
+    c2 = cr.elements.new(0.56); c2.color = (0.96, 0.24, 0.012, 1.0)
+    c3 = cr.elements.new(0.82); c3.color = (1.0, 0.62, 0.09, 1.0)
+    cr.elements[-1].position = 0.96; cr.elements[-1].color = (1.0, 0.95, 0.70, 1.0)
     nt.links.new(t_fac.outputs["Value"], col_r.inputs["Fac"])
 
-    # High-contrast HDR emission: dark crimson valleys (0.35) -> blazing white-gold flare ridges (5.2)!
-    em_p = add_node(nt, "ShaderNodeMath", (140, -100)); em_p.operation = "POWER"; em_p.inputs[1].default_value = 2.1
+    em_p = add_node(nt, "ShaderNodeMath", (140, -100)); em_p.operation = "POWER"; em_p.inputs[1].default_value = 1.9
     nt.links.new(t_fac.outputs["Value"], em_p.inputs[0])
     em_str = add_node(nt, "ShaderNodeMapRange", (300, -100))
     em_str.inputs["From Min"].default_value = 0.0; em_str.inputs["From Max"].default_value = 1.0
-    em_str.inputs["To Min"].default_value = 0.35; em_str.inputs["To Max"].default_value = 5.2
+    em_str.inputs["To Min"].default_value = 0.32; em_str.inputs["To Max"].default_value = 4.6
     nt.links.new(em_p.outputs["Value"], em_str.inputs["Value"])
 
     em = add_node(nt, "ShaderNodeEmission", (480, 60))
@@ -1244,16 +1216,27 @@ def make_planet_mesh(name, tex_file, radius, location, roughness=0.82):
 
 
 def animate_planet_inward(obj, final_pos, real_au, z_offset=0.0):
-    """Start each planet stretched far off-screen to the right (proportional to real AU!) at t=160..167,
-    then glide smoothly inward as the user scrolls (t=167..185) into the true-size lineup beside the Sun slice!"""
-    # Real astronomical stretch factor so at t=167 space beside the Sun slice is empty (Mercury starts far right, Earth/others way off-screen)
-    far_x = SUN_POS.x + 0.42 + 0.65 + real_au * 2.4
+    """At t=167 (wide Sun + Planets shot), planets sit stretched far out across the right side of the frame
+    in real-feel spacing (all visible as tiny dots alongside the whole Sun!), then as you scroll (t=167..185)
+    we zoom in to the giant Sun slice and pull all 8 planets smoothly inward into the true-size lineup!"""
+    # At t=167, wide camera spans x = SUN_POS.x - 0.55 .. SUN_POS.x + 3.45 (width = 4.0)
+    # Sun sits on left (-0.42..+0.42), planets stretch out across +0.72 .. +3.25!
+    stretch_map = {
+        0.39: 0.72,  # Mercury
+        0.72: 0.92,  # Venus
+        1.00: 1.12,  # Earth
+        1.52: 1.38,  # Mars
+        5.20: 1.92,  # Jupiter
+        9.54: 2.38,  # Saturn
+        19.2: 2.84,  # Uranus
+        30.1: 3.22,  # Neptune
+    }
+    far_x = SUN_POS.x + stretch_map.get(real_au, 0.72 + real_au * 0.08)
     far_pos = Vector((far_x, final_pos.y, final_pos.z + z_offset))
     obj.location = far_pos
     obj.keyframe_insert("location", frame=155)
     obj.keyframe_insert("location", frame=167)
-    # Midpoint ease for dramatic deceleration as planets lock into place
-    mid_pos = far_pos.lerp(final_pos, 0.72)
+    mid_pos = far_pos.lerp(final_pos, 0.58)
     obj.location = mid_pos
     obj.keyframe_insert("location", frame=176)
     obj.location = final_pos
@@ -1507,11 +1490,11 @@ def build_camera():
         (148, (SUN_POS.x + 2.8, 4.2, SUN_POS.z + 8.5), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 40.0),
         (160, (SUN_POS.x, SUN_POS.y, SUN_POS.z + 1.52), (SUN_POS.x, SUN_POS.y, SUN_POS.z), 42.0),
         # Act 5 (f161..220):
-        #  t=167: Giant curving Sun slice on left, empty pitch-black space on right (planets at real distance far off-screen!)
-        #  t=167..185: Hold beside Sun slice while user's scroll pulls all 8 true-size planets smoothly INWARD into lineup!
-        #  t=185..191: Brief steady hero beat with all 8 planets locked in place (Orbiting Planets pop-up!)
+        #  t=167: Wide establishing shot — WHOLE Sun on the left + ALL 8 planets stretched out as tiny dots on the same screen!
+        #  t=167..185: Scroll zooms in to the giant curving Sun slice while pulling all 8 true-size planets smoothly inward!
+        #  t=185..191: Hero beat with all 8 planets locked in place beside the Sun slice (Orbiting Planets pop-up!)
         #  t=191..220: Unbroken dive straight into pixel-matched Earth!
-        (167, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
+        (167, (SUN_POS.x + 1.45, SUN_POS.y, SUN_POS.z + 4.40), (SUN_POS.x + 1.45, SUN_POS.y, SUN_POS.z), 40.0),
         (185, (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z + 1.12), (SUN_POS.x + 0.74, SUN_POS.y, SUN_POS.z), 40.0),
         (191, (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z + 0.96), (SUN_POS.x + 0.72, SUN_POS.y, SUN_POS.z), 40.0),
         (200, (EARTH_POS.x + 0.03, EARTH_POS.y, EARTH_POS.z + 0.34), (EARTH_POS.x + 0.03, EARTH_POS.y, EARTH_POS.z), 37.5),
