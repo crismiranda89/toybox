@@ -3,7 +3,7 @@
 // branches at frame 195 into two storylines:
 //   'world': f195..f209 -> pixel-matched Earth -> seamless dissolve into interactive WebGL earth.js (countries & family photos)
 //   'dino':  d000..d059 -> glowing Comet -> blazing Meteor -> Chicxulub Impact -> Cretaceous Valley -> seamless dissolve into dino.js
-import { ctx, register, deeper } from './core.js';
+import { ctx, register, deeper, setPlaying } from './core.js';
 
 const T = ctx.T;
 const BRANCH = 195;        // shared frames: 0..194 (Big Bang -> Venus)
@@ -202,8 +202,13 @@ function makeGalaxy(ctx, opts) {
     scene: null,
     camera: null,
     S,
+    startAutoplay() {
+      if (S.pos >= LAST - 1.5) { S.pos = 0; S.target = 0; }
+      S.overScroll = 0;
+    },
     scroll(dy) {
       if (S.fly) return null;
+      if (ctx.playing) setPlaying(false);
       const scale = S.target < 55 ? 28 : 22;
       const step = Math.sign(dy) * Math.min(6.5, Math.max(1.0, Math.abs(dy) / scale));
       if (step > 0 && S.target >= LAST - 0.1) {
@@ -220,6 +225,7 @@ function makeGalaxy(ctx, opts) {
     },
     key(e) {
       if (S.fly) return;
+      if (ctx.playing && (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft')) setPlaying(false);
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         if (S.target >= LAST - 0.1) deeper();
         else S.target = Math.min(LAST, S.target + 6);
@@ -231,7 +237,18 @@ function makeGalaxy(ctx, opts) {
     },
     update(dt, now) {
       if (S.fly) S.fly(now);
-      else S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 7.5));
+      else if (ctx.playing) {
+        // Smooth cinematic autoplay (gentle 12.5 fps; slightly slower 9.5 fps during Sun -> Mercury -> Venus -> Earth / Comet showcase)
+        const rate = S.pos >= 158 ? 9.5 : 12.5;
+        S.target = Math.min(LAST, S.target + dt * rate);
+        S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 9.0));
+        if (S.pos >= LAST - 0.15) {
+          setPlaying(false);
+          deeper();
+        }
+      } else {
+        S.pos += (S.target - S.pos) * (1 - Math.exp(-dt * 7.5));
+      }
 
       const p = ctx.pointer;
       const tx = p.x >= 0 ? (p.x / 1920 - 0.5) : 0;
@@ -260,7 +277,7 @@ function makeGalaxy(ctx, opts) {
         }
       }
 
-      return !!(S.fly || Math.abs(S.pos - S.target) > 0.02 || Math.abs(S.tiltX - tx) + Math.abs(S.tiltY - ty) > 0.004 || !curLoaded);
+      return !!(S.fly || ctx.playing || Math.abs(S.pos - S.target) > 0.02 || Math.abs(S.tiltX - tx) + Math.abs(S.tiltY - ty) > 0.004 || !curLoaded);
     },
     leave() {
       const p0 = S.pos, t0 = performance.now();

@@ -40,8 +40,8 @@
   /* Atlas-only minimal smoked-glass controls anchored at the bottom so space animations stay unobstructed */
   .tb-bar { position: absolute; left: 28px; right: 28px; top: auto; bottom: 28px; width: auto; height: auto; z-index: 20;
     display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-  .tb-bar > .tb-left, .tb-bar > .tb-lang { pointer-events: auto; position: relative; left: auto; right: auto; top: auto; }
-  .tb-bar .tb-left { display: flex; align-items: center; gap: 12px; }
+  .tb-bar > .tb-left, .tb-bar > .tb-right { pointer-events: auto; position: relative; left: auto; right: auto; top: auto; display: flex; align-items: center; gap: 12px; }
+  .tb-bar .tb-lang { pointer-events: auto; position: relative; left: auto; right: auto; top: auto; }
   .tb-bar .tb-home, .tb-bar .tb-mode { position: relative; left: auto; top: auto; width: auto; min-width: 156px; height: 68px; padding: 0 22px 0 18px; border-radius: 34px;
     background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1.5px solid rgba(255, 255, 255, 0.14); box-shadow: none; color: rgba(198, 204, 218, 0.78);
@@ -51,6 +51,9 @@
   .tb-bar .tb-home.tb-hover, .tb-bar .tb-mode.tb-hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.30); color: rgba(236, 240, 248, 0.95); transform: translateY(-4px); }
   body[data-level="solar"] #solarToggle .lbl-solar, body:not([data-level="solar"]) #solarToggle .lbl-cosmos { display: none; }
   body[data-story="dino"] #storyToggle .lbl-dino, body:not([data-story="dino"]) #storyToggle .lbl-world { display: none; }
+  body[data-playing="1"] #playToggle .lbl-play, body[data-playing="1"] #playToggle .ico-play,
+  body:not([data-playing="1"]) #playToggle .lbl-pause, body:not([data-playing="1"]) #playToggle .ico-pause { display: none; }
+  body[data-playing="1"] #playToggle { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.34); color: rgba(242, 246, 255, 0.96); }
   .hit.dino { border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .dino-ring { width: 74px; height: 74px; border-radius: 50%; border: 4px solid rgba(255, 225, 77, 0.85); background: rgba(12, 10, 14, 0.28);
     box-shadow: 0 0 24px rgba(255, 180, 60, 0.55); transition: transform .2s, border-color .2s, background .2s; animation: dinopulse 2.2s ease-in-out infinite; }
@@ -175,9 +178,17 @@
       <span class="tb-label lbl-world" data-tb-pt="O Nosso Mundo" data-tb-en="Our World"></span>
     </div>
   </div>
-  <div class="tb-lang" role="group" aria-label="Língua / Language">
-    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
-    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  <div class="tb-right">
+    <div class="tb-mode" id="playToggle" data-dwell="1000" aria-label="Autoplay">
+      <svg class="ico-play" viewBox="0 0 48 48" aria-hidden="true"><polygon points="16,10 38,24 16,38" fill="currentColor"/></svg>
+      <svg class="ico-pause" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="10" width="8" height="28" rx="2" fill="currentColor"/><rect x="27" y="10" width="8" height="28" rx="2" fill="currentColor"/></svg>
+      <span class="tb-label lbl-play" data-tb-pt="Reproduzir" data-tb-en="Play"></span>
+      <span class="tb-label lbl-pause" data-tb-pt="Pausa" data-tb-en="Pause"></span>
+    </div>
+    <div class="tb-lang" role="group" aria-label="Língua / Language">
+      <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+      <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+    </div>
   </div>
 </header>
 

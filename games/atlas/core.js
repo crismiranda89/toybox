@@ -10,13 +10,19 @@ const QKEY = 'atlas.q';
 export const ctx = {
   THREE, T, Q, renderer: null, level: null, name: '', quality: 1, gl: true,
   story: Q.get('story') === 'dino' ? 'dino' : 'world',
+  playing: Q.get('autoplay') === '1',
   pointer: { x: -1, y: -1, down: false },
   lastInput: performance.now(), gliding: false,
 };
 document.body.dataset.story = ctx.story;
+document.body.dataset.playing = ctx.playing ? '1' : '0';
 export function setStory(s) {
   ctx.story = s === 'dino' ? 'dino' : 'world';
   document.body.dataset.story = ctx.story;
+}
+export function setPlaying(on) {
+  ctx.playing = !!on;
+  document.body.dataset.playing = ctx.playing ? '1' : '0';
 }
 const LEVELS = {};
 export function register(name, factory) { LEVELS[name] = factory; }
@@ -235,8 +241,23 @@ if (solarToggle) {
   solarToggle.addEventListener('choose', () => {
     if (ctx.gliding) return;
     T.beep(880, 90);
+    setPlaying(false);
     if (ctx.name === 'solar') go('galaxy', { from: -1 });
     else go('solar', { from: 1 });
+  });
+}
+const playToggle = document.getElementById('playToggle');
+if (playToggle) {
+  playToggle.addEventListener('choose', () => {
+    if (ctx.gliding) return;
+    T.beep(ctx.playing ? 520 : 880, 80);
+    if (ctx.playing) {
+      setPlaying(false);
+    } else {
+      setPlaying(true);
+      if (ctx.name !== 'galaxy') go('galaxy', { frame: 0 });
+      else ctx.level?.startAutoplay?.();
+    }
   });
 }
 const storyToggle = document.getElementById('storyToggle');
