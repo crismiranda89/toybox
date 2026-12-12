@@ -8,7 +8,7 @@
 <!-- #1215: how many 1920x1080 WebP frames can the TV decode, keep and scrub, and at what fps?
      Same loading/drawing as games/atlas/galaxy.js (new Image + async decode, one 2D canvas, 1:1 1920x1080 drawImage).
      Params: ?from=140&to=159 (cosmos frame range)  &level=0..4 (0 = existing frames only; 1 adds the _08 midpoints,
-     2 adds _04/_12, ... 4 = 16x)  &dir=<folder with the frames, relative to this page>  &auto=1 (run tests 1-3 on load).
+     2 adds _04/_12, ... 4 = 16x)  &dir=<folder with the frames, relative to this page>  &dirs=a,b,c (compare folders, one summary line each)  &auto=1 (run tests 1-3 on load).
      Grown-up use on the TV: open it, press 1 (load), 2 (scrub), then roll the wheel over the picture (4); read the panel.
      Button 3 (memory stress) keeps decoded frames until it stutters: it can make the TV browser reload, so it is last. -->
 <style>
@@ -36,7 +36,7 @@
 <script>
 const Q = new URLSearchParams(location.search);
 const FROM = +(Q.get('from') ?? 140), TO = +(Q.get('to') ?? 159), LEVEL = +(Q.get('level') ?? 0);
-const DIR = Q.get('dir') || '../games/atlas/assets/cosmos';
+let DIR = Q.get('dir') || '../games/atlas/assets/cosmos';
 const g = document.getElementById('c').getContext('2d', { alpha: false });
 const panel = document.getElementById('panel');
 const R = { ua: navigator.userAgent, from: FROM, to: TO, level: LEVEL, dpr: devicePixelRatio, deviceMemory: navigator.deviceMemory ?? null };
@@ -177,7 +177,18 @@ function log() { console.log('ATLAS_PROBE ' + JSON.stringify(R)); }
 const B = { b1: load, b2: scrub, b3: stress, b4: wheelTest };
 for (const [id, fn] of Object.entries(B)) document.getElementById(id).addEventListener('click', () => fn());
 addEventListener('keydown', e => { const fn = B['b' + e.key]; if (fn) fn(); });
-if (Q.get('only') === 'stress') (async () => { await stress(); window.PROBE_DONE = R; })();
+// ?dirs=a,b,c: load + scrub each folder in turn (e.g. 1080p / 720p / 540p copies) and keep one summary line each.
+if (Q.get('dirs')) (async () => {
+  R.dirs = [];
+  for (const d of Q.get('dirs').split(',')) {
+    DIR = d; await load(); await scrub();
+    const s = R.scrub, l = R.load, row = { dir: d, kb: l.kbAvg, decode: l.decodeMed, decodeMax: l.decodeMax, at60: s.every1.framesPerSec, slow60: s.every1.slow, at30: s.every2.framesPerSec, slow30: s.every2.slow };
+    R.dirs.push(row);
+    show('sum' + R.dirs.length, `<b>${d.split('/').pop()}</b>: ${row.kb} KB · decode ${row.decode} ms (max ${row.decodeMax}) · 60/s -> <b>${row.at60}</b> (${row.slow60} slow) · 30/s -> ${row.at30} (${row.slow30} slow)`);
+  }
+  window.PROBE_DONE = R; log();
+})();
+else if (Q.get('only') === 'stress') (async () => { await stress(); window.PROBE_DONE = R; })();
 else if (Q.get('auto') === '1') (async () => { await load(); await scrub(); if (Q.get('stress') === '1') await stress(); window.PROBE_DONE = R; })();
 </script>
 </body>
