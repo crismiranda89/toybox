@@ -1512,7 +1512,18 @@ def build_camera():
         cam_data.lens = lens; cam_data.keyframe_insert("lens", frame=f)
 
     make_smooth_fcurves(cam); make_smooth_fcurves(tgt); make_smooth_fcurves(cam_data)
+
+    # #1215: with world-Z as "up", TRACK_TO snaps the roll by ~122 deg at t=160, where the camera ends up looking straight
+    # down at the Sun (f158 -> f159 popped). Use the target's Z axis as "up" instead and tilt it from world +Z (t<=148, same
+    # as before) to world +Y (t>=160, what TRACK_TO already falls back to there), so the view spirals smoothly onto the
+    # t>=160 framing. ATLAS_ROLL_FIX=0 turns it off (to compare with the old camera).
+    if os.environ.get("ATLAS_ROLL_FIX", "1") != "0":
+        track.use_target_z = True
+        for f, deg in [(148.0, 0.0), (160.0, -90.0)]:
+            tgt.rotation_euler = (math.radians(deg), 0.0, 0.0)
+            tgt.keyframe_insert("rotation_euler", index=0, frame=f)
     return cam, tgt
+
 
 
 # ---------------------------------------------------------------------------
