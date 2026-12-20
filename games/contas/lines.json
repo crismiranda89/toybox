@@ -1,0 +1,462 @@
+{
+"hello": [
+"Olá! Eu sou o Tomé. Vamos brincar com números?",
+"Hi! I'm Tomé. Shall we play with numbers?"
+],
+"c-count": [
+"Quantos?",
+"How many?"
+],
+"c-take": [
+"Tira!",
+"Take away!"
+],
+"c-groups": [
+"Grupos!",
+"Groups!"
+],
+"q-how-many": [
+"Quantos há?",
+"How many are there?"
+],
+"q-quick": [
+"Olha bem! Daqui a pouco escondem-se.",
+"Look closely! They will hide soon."
+],
+"q-left": [
+"Quantos ficam?",
+"How many are left?"
+],
+"q-all": [
+"Quantos há ao todo?",
+"How many altogether?"
+],
+"hide": [
+"Os que ficam foram esconder-se. Pensa bem!",
+"The ones left are hiding. Think hard!"
+],
+"together": [
+"Vamos contar juntos!",
+"Let's count together!"
+],
+"try": [
+"Quase! Tenta outra vez.",
+"Almost! Try again."
+],
+"good1": [
+"Muito bem!",
+"Well done!"
+],
+"good2": [
+"Boa!",
+"Great!"
+],
+"good3": [
+"Isso mesmo!",
+"That's right!"
+],
+"good4": [
+"Fantástico!",
+"Fantastic!"
+],
+"level-up": [
+"Estás a ficar um craque! Vamos subir de nível.",
+"You're getting really good! Up a level."
+],
+"done": [
+"Acabaste! Ganhaste uma estrela.",
+"All done! You won a star."
+],
+"minus": [
+"menos",
+"minus"
+],
+"plus": [
+"mais",
+"plus"
+],
+"times": [
+"vezes",
+"times"
+],
+"equals": [
+"igual a",
+"equals"
+],
+"altogether": [
+"ao todo!",
+"altogether!"
+],
+"n-0": [
+"zero",
+"zero"
+],
+"n-1": [
+"um",
+"one"
+],
+"n-2": [
+"dois",
+"two"
+],
+"n-3": [
+"três",
+"three"
+],
+"n-4": [
+"quatro",
+"four"
+],
+"n-5": [
+"cinco",
+"five"
+],
+"n-6": [
+"seis",
+"six"
+],
+"n-7": [
+"sete",
+"seven"
+],
+"n-8": [
+"oito",
+"eight"
+],
+"n-9": [
+"nove",
+"nine"
+],
+"n-10": [
+"dez",
+"ten"
+],
+"n-11": [
+"onze",
+"eleven"
+],
+"n-12": [
+"doze",
+"twelve"
+],
+"n-13": [
+"treze",
+"thirteen"
+],
+"n-14": [
+"catorze",
+"fourteen"
+],
+"n-15": [
+"quinze",
+"fifteen"
+],
+"n-16": [
+"dezasseis",
+"sixteen"
+],
+"n-17": [
+"dezassete",
+"seventeen"
+],
+"n-18": [
+"dezoito",
+"eighteen"
+],
+"n-19": [
+"dezanove",
+"nineteen"
+],
+"n-20": [
+"vinte",
+"twenty"
+],
+"t-bal-2": [
+"Há dois balões.",
+"There are two balloons."
+],
+"t-sap-2": [
+"Há dois sapos.",
+"There are two frogs."
+],
+"t-mor-2": [
+"Há dois morangos.",
+"There are two strawberries."
+],
+"t-bal-3": [
+"Há três balões.",
+"There are three balloons."
+],
+"t-sap-3": [
+"Há três sapos.",
+"There are three frogs."
+],
+"t-mor-3": [
+"Há três morangos.",
+"There are three strawberries."
+],
+"t-bal-4": [
+"Há quatro balões.",
+"There are four balloons."
+],
+"t-sap-4": [
+"Há quatro sapos.",
+"There are four frogs."
+],
+"t-mor-4": [
+"Há quatro morangos.",
+"There are four strawberries."
+],
+"t-bal-5": [
+"Há cinco balões.",
+"There are five balloons."
+],
+"t-sap-5": [
+"Há cinco sapos.",
+"There are five frogs."
+],
+"t-mor-5": [
+"Há cinco morangos.",
+"There are five strawberries."
+],
+"t-bal-6": [
+"Há seis balões.",
+"There are six balloons."
+],
+"t-sap-6": [
+"Há seis sapos.",
+"There are six frogs."
+],
+"t-mor-6": [
+"Há seis morangos.",
+"There are six strawberries."
+],
+"t-bal-7": [
+"Há sete balões.",
+"There are seven balloons."
+],
+"t-sap-7": [
+"Há sete sapos.",
+"There are seven frogs."
+],
+"t-mor-7": [
+"Há sete morangos.",
+"There are seven strawberries."
+],
+"t-bal-8": [
+"Há oito balões.",
+"There are eight balloons."
+],
+"t-sap-8": [
+"Há oito sapos.",
+"There are eight frogs."
+],
+"t-mor-8": [
+"Há oito morangos.",
+"There are eight strawberries."
+],
+"t-bal-9": [
+"Há nove balões.",
+"There are nine balloons."
+],
+"t-sap-9": [
+"Há nove sapos.",
+"There are nine frogs."
+],
+"t-mor-9": [
+"Há nove morangos.",
+"There are nine strawberries."
+],
+"t-bal-10": [
+"Há dez balões.",
+"There are ten balloons."
+],
+"t-sap-10": [
+"Há dez sapos.",
+"There are ten frogs."
+],
+"t-mor-10": [
+"Há dez morangos.",
+"There are ten strawberries."
+],
+"r-bal-1": [
+"Voa um!",
+"One flies away!"
+],
+"r-sap-1": [
+"Salta um para a água!",
+"One jumps into the water!"
+],
+"r-mor-1": [
+"O Tomé come um!",
+"Tomé eats one!"
+],
+"r-bal-2": [
+"Voam dois!",
+"Two fly away!"
+],
+"r-sap-2": [
+"Saltam dois para a água!",
+"Two jump into the water!"
+],
+"r-mor-2": [
+"O Tomé come dois!",
+"Tomé eats two!"
+],
+"r-bal-3": [
+"Voam três!",
+"Three fly away!"
+],
+"r-sap-3": [
+"Saltam três para a água!",
+"Three jump into the water!"
+],
+"r-mor-3": [
+"O Tomé come três!",
+"Tomé eats three!"
+],
+"r-bal-4": [
+"Voam quatro!",
+"Four fly away!"
+],
+"r-sap-4": [
+"Saltam quatro para a água!",
+"Four jump into the water!"
+],
+"r-mor-4": [
+"O Tomé come quatro!",
+"Tomé eats four!"
+],
+"r-bal-5": [
+"Voam cinco!",
+"Five fly away!"
+],
+"r-sap-5": [
+"Saltam cinco para a água!",
+"Five jump into the water!"
+],
+"r-mor-5": [
+"O Tomé come cinco!",
+"Tomé eats five!"
+],
+"r-bal-6": [
+"Voam seis!",
+"Six fly away!"
+],
+"r-sap-6": [
+"Saltam seis para a água!",
+"Six jump into the water!"
+],
+"r-mor-6": [
+"O Tomé come seis!",
+"Tomé eats six!"
+],
+"r-bal-7": [
+"Voam sete!",
+"Seven fly away!"
+],
+"r-sap-7": [
+"Saltam sete para a água!",
+"Seven jump into the water!"
+],
+"r-mor-7": [
+"O Tomé come sete!",
+"Tomé eats seven!"
+],
+"r-bal-8": [
+"Voam oito!",
+"Eight fly away!"
+],
+"r-sap-8": [
+"Saltam oito para a água!",
+"Eight jump into the water!"
+],
+"r-mor-8": [
+"O Tomé come oito!",
+"Tomé eats eight!"
+],
+"r-bal-9": [
+"Voam nove!",
+"Nine fly away!"
+],
+"r-sap-9": [
+"Saltam nove para a água!",
+"Nine jump into the water!"
+],
+"r-mor-9": [
+"O Tomé come nove!",
+"Tomé eats nine!"
+],
+"g-plates-2": [
+"Há dois pratos.",
+"There are two plates."
+],
+"g-rows-2": [
+"Há dois filas de ovos.",
+"There are two rows of eggs."
+],
+"g-plates-3": [
+"Há três pratos.",
+"There are three plates."
+],
+"g-rows-3": [
+"Há três filas de ovos.",
+"There are three rows of eggs."
+],
+"g-plates-4": [
+"Há quatro pratos.",
+"There are four plates."
+],
+"g-rows-4": [
+"Há quatro filas de ovos.",
+"There are four rows of eggs."
+],
+"g-plates-5": [
+"Há cinco pratos.",
+"There are five plates."
+],
+"g-rows-5": [
+"Há cinco filas de ovos.",
+"There are five rows of eggs."
+],
+"g-each-1": [
+"Em cada prato há um morango.",
+"Each plate has one strawberry."
+],
+"g-each-2": [
+"Em cada prato há dois morangos.",
+"Each plate has two strawberries."
+],
+"g-each-3": [
+"Em cada prato há três morangos.",
+"Each plate has three strawberries."
+],
+"g-each-4": [
+"Em cada prato há quatro morangos.",
+"Each plate has four strawberries."
+],
+"g-each-5": [
+"Em cada prato há cinco morangos.",
+"Each plate has five strawberries."
+],
+"g-each-10": [
+"Em cada prato há dez morangos.",
+"Each plate has ten strawberries."
+],
+"g-perrow-2": [
+"Cada fila tem dois ovos.",
+"Each row has two eggs."
+],
+"g-perrow-3": [
+"Cada fila tem três ovos.",
+"Each row has three eggs."
+],
+"g-perrow-4": [
+"Cada fila tem quatro ovos.",
+"Each row has four eggs."
+],
+"g-perrow-5": [
+"Cada fila tem cinco ovos.",
+"Each row has five eggs."
+]
+}
