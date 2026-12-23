@@ -1,5 +1,5 @@
 {
-  "hello":      ["Olá! Eu sou o Chef Pipoca. Tenho tanta fome! O que vamos cozinhar hoje?", "Hello! I'm Chef Pipoca. I'm so hungry! What shall we cook today?"],
+  "hello":      ["Olá! O que vamos cozinhar hoje?", "Hello! What shall we cook today?"],
   "n-donut":    ["Donut!", "Donut!"],
   "n-pizza":    ["Pizza!", "Pizza!"],
   "n-salad":    ["Salada!", "Salad!"],
@@ -43,7 +43,7 @@
   "good2":      ["Muito bem!", "Well done!"],
   "good3":      ["Fantástico!", "Fantastic!"],
   "good4":      ["Isso mesmo!", "That's it!"],
-  "serve":      ["Hum! Que cheirinho! Posso provar?", "Mmm! It smells great! Can I try?"],
-  "yum":        ["Nham, nham! Que delícia! Obrigado, chef!", "Yum, yum! Delicious! Thank you, chef!"],
+  "serve":      ["Está pronto! Aponta para a comida e come tudo!", "It is ready! Point at the food and eat it all up!"],
+  "yum":        ["Nham, nham! Que delícia! Cozinhaste muito bem!", "Yum, yum! Delicious! You cooked so well!"],
   "again":      ["Vamos cozinhar outra vez?", "Shall we cook again?"]
 }
