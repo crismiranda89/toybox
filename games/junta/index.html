@@ -396,10 +396,23 @@
   }
 
   // ---------- 2. join the pieces and read ----------
+  let seen = [];   // words already played (kept between visits), so every word comes up before one repeats
+  try { seen = JSON.parse(localStorage.getItem('junta.seen')) || []; } catch (e) { }
+  function fresh(len, n) {
+    const all = DATA.words.filter(w => w[2].length === len), left = shuffle(all.filter(w => !seen.includes(w[0]))), out = left.slice(0, n);
+    if (out.length < n) {   // all played: start again, but hold back the dozen he has just had
+      const mine = seen.filter(x => all.some(w => w[0] === x)), keep = mine.slice(-12), got = out.map(w => w[0]);
+      seen = seen.filter(x => !mine.includes(x) || keep.includes(x));
+      out.push(...shuffle(all.filter(w => !keep.includes(w[0]) && !got.includes(w[0]))).slice(0, n - out.length));
+    }
+    out.forEach(w => { if (!seen.includes(w[0])) seen.push(w[0]); });
+    return out;
+  }
   function pickWords(n) {
-    const two = shuffle(DATA.words.filter(w => w[2].length === 2)), three = shuffle(DATA.words.filter(w => w[2].length === 3));
     const k3 = store.get('join') + store.get('miss') ? 2 : 1;   // more long words once he has a star
-    return shuffle(two.slice(0, n - k3)).concat(three.slice(0, k3));
+    const out = shuffle(fresh(2, n - k3)).concat(fresh(3, k3));
+    try { localStorage.setItem('junta.seen', JSON.stringify(seen)); } catch (e) { }
+    return out;
   }
   function lay(n, gap) { const w = 280, tot = n * w + (n - 1) * gap, x0 = 960 - tot / 2; return Array.from({ length: n }, (_, i) => x0 + i * (w + gap)); }
   function makePiece(syl, x) {
@@ -453,10 +466,12 @@
   // ---------- 3. which piece is missing? ----------
   let M = null;
   function startMiss() { M = { words: pickWords(ROUND), i: 0 }; again = startMiss; missWord(); }
+  // how a syllable sounds: ce = se, ge = je, and an s between vowels sounds like z, so those never compete as answers
+  const sound = x => { x = x.replace(/^c(?=[ei])/, 's').replace(/^g(?=[ei])/, 'j'); return x.replace(/^z/, 's'); };
   function distractors(s) {
     s = plain(s); const c = s[0], v = s.slice(1), vs = 'aeiou'.split('');
     const sameC = shuffle(vs.filter(x => x !== v).map(x => c + x)).filter(x => ALLSYL.includes(x));
-    const sameV = shuffle(Object.keys(FAM).map(L => L.toLowerCase() + v)).filter(x => x !== s && x[0] !== c && ALLSYL.includes(x));
+    const sameV = shuffle(Object.keys(FAM).map(L => L.toLowerCase() + v)).filter(x => sound(x) !== sound(s) && x[0] !== c && ALLSYL.includes(x));
     return [sameC[0], sameV[0]].filter(Boolean);
   }
   async function missWord() {
