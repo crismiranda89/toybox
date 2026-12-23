@@ -1,0 +1,386 @@
+{
+"at_kiritimati": [
+"O Pai Natal está em Kiritimati!",
+"Santa is in Kiritimati!"
+],
+"to_kiritimati": [
+"O Pai Natal está a voar para Kiritimati!",
+"Santa is flying to Kiritimati!"
+],
+"n_kiritimati": [
+"Kiritimati!",
+"Kiritimati!"
+],
+"at_auckland": [
+"O Pai Natal está em Auckland, na Nova Zelândia!",
+"Santa is in Auckland, New Zealand!"
+],
+"to_auckland": [
+"O Pai Natal está a voar para Auckland, na Nova Zelândia!",
+"Santa is flying to Auckland, New Zealand!"
+],
+"n_auckland": [
+"Auckland, na Nova Zelândia!",
+"Auckland, New Zealand!"
+],
+"at_fiji": [
+"O Pai Natal está nas Ilhas Fiji!",
+"Santa is in the Fiji Islands!"
+],
+"to_fiji": [
+"O Pai Natal está a voar para as Ilhas Fiji!",
+"Santa is flying to the Fiji Islands!"
+],
+"n_fiji": [
+"Ilhas Fiji!",
+"the Fiji Islands!"
+],
+"at_sydney": [
+"O Pai Natal está em Sydney, na Austrália!",
+"Santa is in Sydney, Australia!"
+],
+"to_sydney": [
+"O Pai Natal está a voar para Sydney, na Austrália!",
+"Santa is flying to Sydney, Australia!"
+],
+"n_sydney": [
+"Sydney, na Austrália!",
+"Sydney, Australia!"
+],
+"at_toquio": [
+"O Pai Natal está em Tóquio, no Japão!",
+"Santa is in Tokyo, Japan!"
+],
+"to_toquio": [
+"O Pai Natal está a voar para Tóquio, no Japão!",
+"Santa is flying to Tokyo, Japan!"
+],
+"n_toquio": [
+"Tóquio, no Japão!",
+"Tokyo, Japan!"
+],
+"at_pequim": [
+"O Pai Natal está em Pequim, na China!",
+"Santa is in Beijing, China!"
+],
+"to_pequim": [
+"O Pai Natal está a voar para Pequim, na China!",
+"Santa is flying to Beijing, China!"
+],
+"n_pequim": [
+"Pequim, na China!",
+"Beijing, China!"
+],
+"at_banguecoque": [
+"O Pai Natal está em Banguecoque, na Tailândia!",
+"Santa is in Bangkok, Thailand!"
+],
+"to_banguecoque": [
+"O Pai Natal está a voar para Banguecoque, na Tailândia!",
+"Santa is flying to Bangkok, Thailand!"
+],
+"n_banguecoque": [
+"Banguecoque, na Tailândia!",
+"Bangkok, Thailand!"
+],
+"at_deli": [
+"O Pai Natal está em Nova Deli, na Índia!",
+"Santa is in New Delhi, India!"
+],
+"to_deli": [
+"O Pai Natal está a voar para Nova Deli, na Índia!",
+"Santa is flying to New Delhi, India!"
+],
+"n_deli": [
+"Nova Deli, na Índia!",
+"New Delhi, India!"
+],
+"at_dubai": [
+"O Pai Natal está em Dubai!",
+"Santa is in Dubai!"
+],
+"to_dubai": [
+"O Pai Natal está a voar para Dubai!",
+"Santa is flying to Dubai!"
+],
+"n_dubai": [
+"Dubai!",
+"Dubai!"
+],
+"at_nairobi": [
+"O Pai Natal está em Nairobi, no Quénia!",
+"Santa is in Nairobi, Kenya!"
+],
+"to_nairobi": [
+"O Pai Natal está a voar para Nairobi, no Quénia!",
+"Santa is flying to Nairobi, Kenya!"
+],
+"n_nairobi": [
+"Nairobi, no Quénia!",
+"Nairobi, Kenya!"
+],
+"at_cairo": [
+"O Pai Natal está no Cairo, no Egito!",
+"Santa is in Cairo, Egypt!"
+],
+"to_cairo": [
+"O Pai Natal está a voar para o Cairo, no Egito!",
+"Santa is flying to Cairo, Egypt!"
+],
+"n_cairo": [
+"Cairo, no Egito!",
+"Cairo, Egypt!"
+],
+"at_roma": [
+"O Pai Natal está em Roma, em Itália!",
+"Santa is in Rome, Italy!"
+],
+"to_roma": [
+"O Pai Natal está a voar para Roma, em Itália!",
+"Santa is flying to Rome, Italy!"
+],
+"n_roma": [
+"Roma, em Itália!",
+"Rome, Italy!"
+],
+"at_paris": [
+"O Pai Natal está em Paris, em França!",
+"Santa is in Paris, France!"
+],
+"to_paris": [
+"O Pai Natal está a voar para Paris, em França!",
+"Santa is flying to Paris, France!"
+],
+"n_paris": [
+"Paris, em França!",
+"Paris, France!"
+],
+"at_madrid": [
+"O Pai Natal está em Madrid, em Espanha!",
+"Santa is in Madrid, Spain!"
+],
+"to_madrid": [
+"O Pai Natal está a voar para Madrid, em Espanha!",
+"Santa is flying to Madrid, Spain!"
+],
+"n_madrid": [
+"Madrid, em Espanha!",
+"Madrid, Spain!"
+],
+"at_lisboa": [
+"O Pai Natal está em Lisboa!",
+"Santa is in Lisbon!"
+],
+"to_lisboa": [
+"O Pai Natal está a voar para Lisboa!",
+"Santa is flying to Lisbon!"
+],
+"n_lisboa": [
+"Lisboa!",
+"Lisbon!"
+],
+"at_guimaraes": [
+"Chiu! O Pai Natal está em Guimarães! Fecha os olhos e dorme bem.",
+"Shh! Santa is in Guimarães! Close your eyes and sleep tight."
+],
+"to_guimaraes": [
+"O Pai Natal está a voar para Guimarães!",
+"Santa is flying to Guimarães!"
+],
+"n_guimaraes": [
+"Guimarães!",
+"Guimarães!"
+],
+"at_acores": [
+"O Pai Natal está nos Açores!",
+"Santa is in the Azores!"
+],
+"to_acores": [
+"O Pai Natal está a voar para os Açores!",
+"Santa is flying to the Azores!"
+],
+"n_acores": [
+"Açores!",
+"the Azores!"
+],
+"at_rio": [
+"O Pai Natal está no Rio de Janeiro, no Brasil!",
+"Santa is in Rio de Janeiro, Brazil!"
+],
+"to_rio": [
+"O Pai Natal está a voar para o Rio de Janeiro, no Brasil!",
+"Santa is flying to Rio de Janeiro, Brazil!"
+],
+"n_rio": [
+"Rio de Janeiro, no Brasil!",
+"Rio de Janeiro, Brazil!"
+],
+"at_novaiorque": [
+"O Pai Natal está em Nova Iorque!",
+"Santa is in New York!"
+],
+"to_novaiorque": [
+"O Pai Natal está a voar para Nova Iorque!",
+"Santa is flying to New York!"
+],
+"n_novaiorque": [
+"Nova Iorque!",
+"New York!"
+],
+"at_mexico": [
+"O Pai Natal está na Cidade do México!",
+"Santa is in Mexico City!"
+],
+"to_mexico": [
+"O Pai Natal está a voar para a Cidade do México!",
+"Santa is flying to Mexico City!"
+],
+"n_mexico": [
+"Cidade do México!",
+"Mexico City!"
+],
+"at_losangeles": [
+"O Pai Natal está em Los Angeles!",
+"Santa is in Los Angeles!"
+],
+"to_losangeles": [
+"O Pai Natal está a voar para Los Angeles!",
+"Santa is flying to Los Angeles!"
+],
+"n_losangeles": [
+"Los Angeles!",
+"Los Angeles!"
+],
+"at_alasca": [
+"O Pai Natal está no Alasca!",
+"Santa is in Alaska!"
+],
+"to_alasca": [
+"O Pai Natal está a voar para o Alasca!",
+"Santa is flying to Alaska!"
+],
+"n_alasca": [
+"Alasca!",
+"Alaska!"
+],
+"at_havai": [
+"O Pai Natal está no Havai!",
+"Santa is in Hawaii!"
+],
+"to_havai": [
+"O Pai Natal está a voar para o Havai!",
+"Santa is flying to Hawaii!"
+],
+"n_havai": [
+"Havai!",
+"Hawaii!"
+],
+"sleeps_1": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Falta uma noite para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 1 sleep until Christmas!"
+],
+"sleeps_2": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam duas noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 2 sleeps until Christmas!"
+],
+"sleeps_3": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 3 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 3 sleeps until Christmas!"
+],
+"sleeps_4": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 4 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 4 sleeps until Christmas!"
+],
+"sleeps_5": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 5 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 5 sleeps until Christmas!"
+],
+"sleeps_6": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 6 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 6 sleeps until Christmas!"
+],
+"sleeps_7": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 7 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 7 sleeps until Christmas!"
+],
+"sleeps_8": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 8 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 8 sleeps until Christmas!"
+],
+"sleeps_9": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 9 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 9 sleeps until Christmas!"
+],
+"sleeps_10": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 10 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 10 sleeps until Christmas!"
+],
+"sleeps_11": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 11 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 11 sleeps until Christmas!"
+],
+"sleeps_12": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 12 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 12 sleeps until Christmas!"
+],
+"sleeps_13": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 13 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 13 sleeps until Christmas!"
+],
+"sleeps_14": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 14 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 14 sleeps until Christmas!"
+],
+"sleeps_15": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 15 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 15 sleeps until Christmas!"
+],
+"sleeps_16": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 16 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 16 sleeps until Christmas!"
+],
+"sleeps_17": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 17 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 17 sleeps until Christmas!"
+],
+"sleeps_18": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 18 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 18 sleeps until Christmas!"
+],
+"sleeps_19": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 19 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 19 sleeps until Christmas!"
+],
+"sleeps_20": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 20 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 20 sleeps until Christmas!"
+],
+"sleeps_21": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 21 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 21 sleeps until Christmas!"
+],
+"sleeps_22": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 22 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 22 sleeps until Christmas!"
+],
+"sleeps_23": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 23 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 23 sleeps until Christmas!"
+],
+"sleeps_24": [
+"O Pai Natal está no Polo Norte a preparar os presentes. Faltam 24 noites para o Natal!",
+"Santa is at the North Pole, getting the presents ready. 24 sleeps until Christmas!"
+],
+"before": [
+"O Pai Natal está no Polo Norte, a preparar os presentes.",
+"Santa is at the North Pole, getting the presents ready."
+],
+"home": [
+"O Pai Natal já deu os presentes todos. Agora vai para casa!",
+"Santa has delivered all the presents. Now he is going home!"
+],
+"after": [
+"O Pai Natal está em casa, a descansar. Feliz Natal!",
+"Santa is at home, having a rest. Merry Christmas!"
+]
+}

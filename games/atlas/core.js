@@ -225,6 +225,7 @@ export function go(name, opts = {}) {
 export function out(toHub = false) {   // one level out; at the top only Back/Home leave for the hub
   if (ctx.name === 'solar') return go('galaxy', { from: -1 });
   if (ctx.name === 'dino') return go('galaxy', { from: -1, seamless: true });
+  if (ctx.name === 'santa') return go('earth');
   const i = ORDER.indexOf(ctx.name);
   for (let j = i - 1; j >= 0; j--) if (LEVELS[ORDER[j]]) return go(ORDER[j], { c: ctx.level?.country, seamless: ctx.name === 'earth' && ORDER[j] === 'galaxy' });
   if (toHub) home();
