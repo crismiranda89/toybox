@@ -25,6 +25,7 @@
   .pop { position: absolute; left: 1480px; top: 420px; transform: translate(-50%, -50%); z-index: 7; font-size: 150px; font-weight: 900; color: #fff; pointer-events: none;
     -webkit-text-stroke: 10px #2b2350; paint-order: stroke fill; text-shadow: 0 10px 0 #0003; animation: pop 1.5s ease-out forwards; }
   .pop small { display: block; font-size: 60px; -webkit-text-stroke: 7px #2b2350; }
+  .pop.miss svg { display: block; width: 260px; margin: 0 auto; }
   @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 25% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
   .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; font-size: 40px; background: #2b2350cc; padding: 14px 34px; border-radius: 36px; white-space: nowrap; }
 
@@ -101,7 +102,7 @@
     { name: { pt: 'Vento', en: 'Wind' }, hint: { pt: 'Aponta contra o vento!', en: 'Aim into the wind!' }, D: 24, R: 1.05, assist: 0.35, sway: 0.25, move: 0, wind: 1.5 },
   ];
   const TX = { title: { pt: 'Arco e Flecha', en: 'Bow & Arrow' }, again: { pt: 'Outra vez', en: 'Again' }, next: { pt: 'Seguinte', en: 'Next' }, levels: { pt: 'Níveis', en: 'Levels' },
-    bull: { pt: 'Na mosca!', en: 'Bullseye!' }, miss: { pt: 'Quase!', en: 'So close!' }, great: { pt: 'Boa!', en: 'Nice!' },
+    bull: { pt: 'Na mosca!', en: 'Bullseye!' }, miss: { pt: 'Ao lado!', en: 'Missed!' }, retry: { pt: 'Ao lado! Tenta outra vez.', en: 'Missed! Try again.' }, great: { pt: 'Boa!', en: 'Nice!' },
     line: { pt: (s, b) => s + ' pontos · ' + b + ' na mosca', en: (s, b) => s + ' points · ' + b + ' bullseye' + (b === 1 ? '' : 's') } };
   const tx = k => T.t(TX[k]);
 
@@ -122,6 +123,7 @@
     thunk(ring) { if (!audio()) return; const t = ac.currentTime; tone('sine', 160, 60, t, 0.2, 0.7); noise(t, 0.08, 0.4, 900);
       if (ring >= 4) [72, 76, 79, 84].forEach((m, i) => tone('triangle', 440 * Math.pow(2, (m - 69) / 12), 0, t + 0.1 + i * 0.08, 0.4, 0.15));
       else if (ring > 0) tone('triangle', 660 + ring * 110, 0, t + 0.1, 0.35, 0.15); },
+    miss() { if (!audio()) return; const t = ac.currentTime; noise(t, 0.16, 0.45, 700, 250); tone('triangle', 392, 370, t + 0.12, 0.22, 0.22); tone('triangle', 294, 247, t + 0.34, 0.4, 0.22); },
     plop() { if (!audio()) return; const t = ac.currentTime; tone('sine', 300, 120, t, 0.18, 0.4); },
     rewind() { if (!audio()) return; noise(ac.currentTime, 0.5, 0.12, 2600, 500); },
     creak(k) { if (!audio()) return; if (!creak) { creak = ac.createOscillator(); creak.type = 'sawtooth'; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 500; creak.g = ac.createGain(); creak.g.gain.value = 0; creak.connect(fl); fl.connect(creak.g); creak.g.connect(out); creak.start(); }
@@ -229,10 +231,12 @@
     SND.creak(0); SND.twang(); bowKick = 1; keyDraw = false;
     const hx = aimW.x + swayW.x + wind, hy = aimW.y + swayW.y, arrive = now + flightT() * 1000, tx = tgtX(arrive - t0);
     const dist = Math.hypot(hx - tx, hy - tgt.y) / L.R, ring = dist <= 1 ? Math.min(4, Math.floor((1 - dist) / 0.2)) : -1;
-    const end = ring >= 0 ? { x: hx, y: hy, z: L.D - 0.05 } : { x: hx, y: 0.02, z: L.D + 3 + Math.random() * 2 };
+    const end = ring >= 0 ? { x: hx, y: hy, z: L.D - 0.05 } : missSpot(hx, tx);
     fly = { t: 0, s: { x: 0.2, y: EYE - 0.25, z: 0.6 }, e: end, ring, tx, arc: L.D * 0.025 + (ring < 0 ? 0.6 : 0), prev: null, dir: { x: 0, y: 0, z: 1 } };
     state = 'fly'; draw = 0; SND.whoosh(flightT());
   }
+  // a miss must look like a miss: the arrow sticks in the grass beside the target, always in plain view
+  function missSpot(hx, tx) { const side = hx < tx ? -1 : 1, off = Math.max(L.R * 1.6, Math.min(L.R * 2.6, Math.abs(hx - tx))); return { x: tx + side * off, y: 0.02, z: L.D - 0.6, side }; }
   const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
   function flyTick(dt) {
     fly.t = Math.min(1, fly.t + dt / flightT()); const k = fly.t, s = fly.s, e = fly.e;
@@ -242,16 +246,22 @@
     tgt.x = tgtX(now - t0);
     // the camera rides behind the arrow and ends a few metres in front of where it lands
     const back = 2 + 2.6 * k * k, m = ease(k);
-    cam.z = Math.max(0, p.z - back); cam.x = (e.x * 0.9) * m; cam.y = EYE + (Math.max(0.6, e.y) + 0.05 - EYE) * m;
+    cam.z = Math.max(0, p.z - back); cam.x = (fly.ring < 0 ? (e.x + fly.tx) / 2 : e.x * 0.9) * m; cam.y = EYE + (Math.max(0.6, e.y) + 0.05 - EYE) * m;
     if (fly.t >= 1) land();
   }
   function land() {
     const r = fly.ring, e = fly.e; state = 'look'; fly.lookT = now;
     if (r >= 0) { stuck.push({ x: e.x - fly.tx, y: e.y, dir: { x: 0.28 + fly.dir.x, y: 0.32, z: 0.9 }, onT: true }); tgt.wob = 1; tgt.flash = 1; SND.thunk(r + 1); score += PTS[r]; if (r === 4) bulls++;
       popup(PTS[r] + '', r === 4 ? tx('bull') : r >= 2 ? tx('great') : ''); if (r === 4) T.speak(tx('bull')); }
-    else { stuck.push({ x: e.x, y: e.y, z: e.z, dir: { x: fly.dir.x, y: -0.5, z: 0.85 }, onT: false }); SND.plop(); popup('0', tx('miss')); }
+    else { stuck.push({ x: e.x, y: e.y, z: e.z, dir: { x: fly.dir.x, y: -0.5, z: 0.85 }, onT: false }); SND.miss(); fly.puff = 1; missSign(e.side); T.speak(tx('retry')); }
     $('quiver').children[shot].classList.add('used'); shot++; $('hudScore').textContent = score;
   }
+  function missSign(side) { const d = document.createElement('div'); d.className = 'pop miss'; const w = document.createElement('small'); w.textContent = tx('miss');
+    d.innerHTML = '<svg viewBox="0 0 200 110" style="transform:scaleX(' + side + ')"><path d="M190 40 H90 V10 L10 55 L90 100 V70 H190z" fill="#ffd23f" stroke="#3b3350" stroke-width="8" stroke-linejoin="round"/></svg>'; d.appendChild(w); document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
+  // bits of grass thrown up where the arrow lands
+  function drawPuff() { const k = (now - fly.lookT) / 700; if (k >= 1) return; const c = P(fly.e.x, 0.02, fly.e.z); if (!c) return;
+    for (let i = 0; i < 12; i++) { const a = Math.PI * (i + 0.5) / 12, v = 0.5 + (i * 7 % 5) * 0.12; g.globalAlpha = 1 - k; g.fillStyle = i % 3 ? '#3f9a35' : '#8a5a2b';
+      g.beginPath(); g.arc(c.x + Math.cos(a) * v * k * c.s, c.y - (Math.sin(a) * v * k * 1.6 - k * k * 0.6) * c.s, 0.045 * c.s, 0, 7); g.fill(); } g.globalAlpha = 1; }
   function popup(big, small) { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = big + (small ? '<small>' + small + '</small>' : ''); document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
   function lookTick() {
     tgt.x = tgtX(now - t0);
@@ -331,6 +341,7 @@
       if (fly && state === 'fly' && fly.p) items.push({ z: fly.p.z, f: () => drawArrow(fly.p.x, fly.p.y, fly.p.z, fly.dir.x, fly.dir.y, fly.dir.z) });
     }
     items.sort((a, b) => b.z - a.z); for (const it of items) it.f();
+    if (state === 'look' && fly && fly.puff) drawPuff();
     if (state === 'aim') drawBow(dt);
   }
 
