@@ -155,17 +155,15 @@
   .tag svg { width: 54px; height: 36px; border-radius: 6px; display: block; box-shadow: 0 0 0 2px #fff; }
   .hit.tb-hover .tag { border-color: #ffe14d; transform: translateY(-10px) scale(1.08); }
   .hit.landmark { border-radius: 34px; background: #000; border: 4px solid #ffffffb0; overflow: visible; display: flex; flex-direction: column; transition: opacity .3s; }
-  .hit.landmark .lm { flex: 1; overflow: hidden; border-radius: 30px 30px 0 0; }
-  .hit.landmark .lm svg { width: 100%; height: 100%; display: block; }
-  .hit.landmark b { display: block; font-size: 24px; line-height: 1.1; text-align: center; padding: 8px 8px 10px; }
+  .hit.landmark .lm { flex: 1; min-height: 0; overflow: hidden; border-radius: 30px; }
+  .hit.landmark .lm img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hit.landmark.tb-hover { border-color: #ffe14d; }
   .hit.landmark.dim { opacity: .35; }
   #leaders { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; transition: opacity .3s; }
   #leaders line { stroke: #ffffffb0; stroke-width: 3; }
   #leaders circle { fill: #ffe14d; stroke: #000; stroke-width: 3; }
-  .card.country .pic { height: 210px; }
+  .card.country { top: 70px; } .card.country .pic { height: 210px; }
   .card .flagpic svg { width: 300px; height: 200px; border-radius: 18px; box-shadow: 0 0 0 5px #fff; }
-  .card.landmark .pic svg { width: 560px; height: 300px; border-radius: 24px; }
   .hit.here { display: flex; align-items: center; justify-content: center; }
   .here-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 5px solid #ffe14d; animation: herepulse 1.6s ease-out infinite; }
   @keyframes herepulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
@@ -213,6 +211,19 @@
   .card .more { font-size: 26px; line-height: 1.3; color: #b9c2d8; margin: 0 0 20px; }
   .card .pic:empty, .card .more:empty, .card .kid:empty, .card .facts:empty { display: none; }
   .card .row { display: flex; gap: 20px; }
+  /* a place: its photo fills the screen, words and buttons at the bottom */
+  .card.photo { inset: 0; width: 1920px; height: 1080px; max-height: none; padding: 0; border: 0; border-radius: 0; background: #000; z-index: 30; overflow: hidden; }
+  .card.photo .pic { position: absolute; inset: 0; height: auto; margin: 0; }
+  .card.photo .pic img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 50% 35%; }
+  .card.photo .pic .blur { filter: blur(14px); transform: scale(1.05); }
+  .card.photo .pic .full { opacity: 0; transition: opacity .4s; }
+  .card.photo .pic .full.on { opacity: 1; }
+  .card.photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 460px; background: linear-gradient(transparent, #000c 65%); }
+  .card.photo h2, .card.photo .kid, .card.photo .more, .card.photo .row { position: absolute; z-index: 1; left: 70px; width: 1090px; margin: 0; }
+  .card.photo h2 { bottom: 190px; font-size: 80px; }
+  .card.photo .kid { top: 905px; font-size: 42px; }
+  .card.photo .more { bottom: 22px; font-size: 22px; color: #dfe5f2; }
+  .card.photo .row { left: auto; right: 60px; bottom: 60px; width: 640px; }
   .card .btn { flex: 1; height: 120px; border-radius: 30px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 36px; font-weight: 900;
     background: #1d2a4a; border: 3px solid #ffffff40; min-width: 220px; }
   .card .btn svg { width: 48px; height: 48px; }

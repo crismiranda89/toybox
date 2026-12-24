@@ -1,6 +1,6 @@
 // Atlas Earth globe level (spec §1.3, §3, §4): day map, night lights on the dark side, clouds, a fresnel rim.
 // Pointer in the outer 30% of the globe spins it that way (faster towards the rim, easing to a stop in the middle);
-// drag rotates with momentum; the wheel zooms in steps; D-pad turns it. Portugal and Spain light up and are picked by
+// drag rotates with momentum; the wheel zooms in steps; D-pad turns it. Portugal, Mexico and Japan light up and are picked by
 // dwell (DOM hit boxes ≥ 220 px follow them); every other country is dimmed and not pickable.
 import { ctx, register, tex, stars, makeHit, place, project, go, Card } from './core.js';
 import { attachCountry, family, countryCard } from './country.js';
@@ -23,11 +23,11 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let borders = null;
 const bordersReady = fetch('assets/borders.json').then(r => r.json()).then(j => (borders = j.countries)).catch(() => null);
 
-function maskTexture() {   // R = Portugal, G = Spain, inside the BOX (1024x512 canvas, filled rings)
+function maskTexture() {   // R = Portugal, inside the BOX (1024x512 canvas, filled rings)
   const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.globalCompositeOperation = 'lighter';
   const px = (lon, lat) => [(lon - BOX.lon0) / (BOX.lon1 - BOX.lon0) * W, (BOX.lat1 - lat) / (BOX.lat1 - BOX.lat0) * H];
-  for (const [k, col] of [['pt', '#ff0000'], ['es', '#00ff00']]) {
+  for (const [k, col] of [['pt', '#ff0000']]) {
     x.fillStyle = col;
     for (const ring of borders[k].rings) { x.beginPath(); ring.forEach(([lo, la], i) => { const [a, b] = px(lo, la); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.fill(); }
   }
@@ -61,7 +61,7 @@ function makeEarth(ctx, opts) {
   const S = {   // globe state
     yaw: yawFor(-6), pitch: 0.5, vYaw: 0, vPitch: 0, zi: START,
     dist: opts.seamless ? DIST[START] : (opts.from === -1 ? 1.6 : opts.from === 1 ? 12 : DIST[START]),
-    drag: null, glow: { pt: 0, es: 0, mx: 0 }, lit: { pt: 0, es: 0, mx: 0 }, mode: 'globe', fly: null, country: null,
+    drag: null, glow: { pt: 0, mx: 0, jp: 0 }, lit: { pt: 0, mx: 0, jp: 0 }, mode: 'globe', fly: null, country: null,
   };
   // #1215 opts.view {lon, lat, dist, zi}: open on the exact view the last rendered frame showed (the dino story's drift ends
   // close on Europe), so the dissolve has no jump; the globe then settles on the zoom step zi
@@ -81,12 +81,12 @@ function makeEarth(ctx, opts) {
     blending: THREE.AdditiveBlending, depthWrite: false, vertexShader: ATMO_VS, fragmentShader: ATMO_FS }));
   scene.add(atmo, stars(1400, 80));
 
-  // Portugal / Spain / Mexico: outline lines (one draw call each) + hit boxes with a flag tag
+  // Portugal / Mexico / Japan: outline lines (one draw call each) + hit boxes with a flag tag
   const lines = {}, boxes = {};
   bordersReady.then(b => {
     if (!b || !ctx.level || ctx.level.scene !== scene) return;
     mat.uniforms.mask.value = maskTexture();
-    for (const k of ['pt', 'es', 'mx']) {   // Mexico: outline only (the glow/dim mask covers Iberia)
+    for (const k of ['pt', 'mx', 'jp']) {   // outline (no Japan in borders.json yet)
       if (!b[k]) continue;
       const pts = [];
       for (const ring of b[k].rings) for (let i = 0; i < ring.length - 1; i++) pts.push(ll(...ring[i], 1.0025), ll(...ring[i + 1], 1.0025));
@@ -95,7 +95,7 @@ function makeEarth(ctx, opts) {
       globe.add(lines[k]);
     }
   });
-  for (const k of ['pt', 'es', 'mx']) {   // hit boxes with a flag tag
+  for (const k of ['pt', 'mx', 'jp']) {   // hit boxes with a flag tag
     boxes[k] = makeHit({ cls: 'country', data: { c: k }, html: `<span class="tag">${FLAGS[k]}<b></b></span>`,
       onChoose: () => level.pick(k) });
   }
@@ -103,8 +103,8 @@ function makeEarth(ctx, opts) {
   tagNames(); document.addEventListener('langchange', tagNames);
 
   // anchors for the boxes (mainland label points) and an east-west span to size them
-  const ANCHOR = { pt: [-8.0, 39.6], es: [-3.6, 40.2], mx: [-101.5, 23.5] },
-    SPAN = { pt: [[-9.3, 39.6], [-6.4, 39.6]], es: [[-8.6, 40.2], [3.0, 40.2]], mx: [[-110, 23.5], [-92, 23.5]] };
+  const ANCHOR = { pt: [-8.0, 39.6], mx: [-101.5, 23.5], jp: [138.2, 36.6] },
+    SPAN = { pt: [[-9.3, 39.6], [-6.4, 39.6]], mx: [[-110, 23.5], [-92, 23.5]], jp: [[131, 36.6], [142, 36.6]] };
   const camDir = new THREE.Vector3(), tmp = new THREE.Vector3();
   const rPx = () => 540 / Math.tan(FOV / 2 * Math.PI / 180) * Math.tan(Math.asin(Math.min(0.999, 1 / S.dist)));
 
@@ -169,7 +169,7 @@ function makeEarth(ctx, opts) {
       camera.position.set(0, 0, S.dist); camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld(); globe.updateMatrixWorld();
       mat.uniforms.pulse.value = Math.sin(now / 380);
-      const inCountry = S.mode === 'country' && S.country !== 'mx';   // Mexico has no mask: keep the globe as it is
+      const inCountry = S.mode === 'country' && S.country === 'pt';   // only Portugal has a mask: elsewhere keep the globe as it is
       mat.uniforms.dim.value += ((inCountry ? 0.45 : 0.62) - mat.uniforms.dim.value) * Math.min(1, dt * 4);
       cloudMat.uniforms.dim.value = inCountry ? 0.5 : 1;
       // boxes follow the countries; hover lights them up
@@ -183,16 +183,9 @@ function makeEarth(ctx, opts) {
         S.glow[k] += (Math.max(hov, S.lit[k]) - S.glow[k]) * Math.min(1, dt * 6);
         if (lines[k]) lines[k].material.opacity = 0.45 + 0.55 * S.glow[k];
       }
-      if (pa.pt && pa.es) {   // side by side: Portugal's box never covers Spain's (they meet between the two anchors)
-        const mid = (pa.pt.a.x + pa.es.a.x) / 2;
-        const ptR = Math.min(pa.pt.a.x + pa.pt.w / 2, mid), esL = Math.max(pa.es.a.x - pa.es.w / 2, mid);
-        const hp = Math.max(220, pa.pt.w * 1.2), he = Math.max(220, pa.es.w * 0.8);   // the name tag sits just under the country
-        place(boxes.pt, ptR - pa.pt.w / 2, pa.pt.a.y - hp / 2 + Math.max(60, hp * 0.3), pa.pt.w, hp, pa.pt.show);
-        place(boxes.es, esL + pa.es.w / 2, pa.es.a.y - he / 2 + Math.max(70, he * 0.45), pa.es.w, he, pa.es.show);
-      }
-      if (pa.mx) { const hm = Math.max(220, pa.mx.w * 0.7); place(boxes.mx, pa.mx.a.x, pa.mx.a.y + hm * 0.2, pa.mx.w, hm, pa.mx.show); }
-      mat.uniforms.glow.value.set(S.glow.pt, S.glow.es);
-      if (inCountry) mat.uniforms.keep.value.set(S.lit.pt, S.lit.es); else mat.uniforms.keep.value.set(1, 1);
+      for (const k in pa) { const h = Math.max(220, pa[k].w * 0.7); place(boxes[k], pa[k].a.x, pa[k].a.y + h * 0.2, pa[k].w, h, pa[k].show); }
+      mat.uniforms.glow.value.set(S.glow.pt, 0);
+      if (inCountry) mat.uniforms.keep.value.set(1, 0); else mat.uniforms.keep.value.set(1, 1);
       level.afterUpdate?.(dt, now);
       return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || (S.mode === 'globe' && Math.abs(S.dist - (S.rest ?? DIST[S.zi])) > 0.003));
     },
@@ -213,7 +206,8 @@ function makeEarth(ctx, opts) {
       const ps = family.places || [];
       if (!ps.length) { if (performance.now() - t0 < 6000) setTimeout(tryGo, 500); return; }
       if (S.fly || ctx.gliding) { if (performance.now() - t0 < 10000) setTimeout(tryGo, 300); return; }
-      const p = ps.find(q => family.has?.(q, opts.photos) && ['pt', 'es', 'mx'].includes(q.cc)) || ps.find(q => q.cc === 'pt') || ps[0];
+      const p = ps.find(q => family.has?.(q, opts.photos) && COUNTRIES[q.cc]) || ps.find(q => q.cc === 'pt') || ps.find(q => COUNTRIES[q.cc]);
+      if (!p) return;
       if (family.has?.(p, opts.photos)) family.setMode(opts.photos);
       level.pick(p.cc);
       setTimeout(() => { if (ctx.name === 'country') level.openPlace?.(p); }, 2400);
@@ -240,12 +234,12 @@ function makeEarth(ctx, opts) {
 // No WebGL: a still picture of the Earth and the same choices as DOM buttons.
 function fallback(level) {
   const still = document.getElementById('still');
-  still.innerHTML = `<div class="still-earth"></div><div class="still-row">${['pt', 'es', 'mx'].map(k => `<div class="still-btn" data-dwell="1300" data-c="${k}">${FLAGS[k]}<b></b></div>`).join('')}</div>`;
+  still.innerHTML = `<div class="still-earth"></div><div class="still-row">${Object.keys(COUNTRIES).map(k => `<div class="still-btn" data-dwell="1300" data-c="${k}">${FLAGS[k]}<b></b></div>`).join('')}</div>`;
   const nm = () => still.querySelectorAll('.still-btn').forEach(b => b.querySelector('b').textContent = T.t(COUNTRIES[b.dataset.c].name));
   nm(); document.addEventListener('langchange', nm);
   still.querySelectorAll('.still-btn').forEach(b => b.addEventListener('choose', () => level.pick(b.dataset.c)));
 }
 
 register('earth', makeEarth);
-register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: ['es', 'mx'].includes(opts.c) ? opts.c : 'pt' }));
+register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: COUNTRIES[opts.c] ? opts.c : 'pt' }));
 export { makeEarth, BOX };

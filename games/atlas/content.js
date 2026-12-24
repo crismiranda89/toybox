@@ -1,6 +1,7 @@
 // Atlas words (spec §7): everything a child hears or reads lives here, pt-PT + English, short lines.
 // The owner can change any line; keep each kid line short enough to read aloud in one breath.
-// Countries (Portugal, Spain; Mexico since #1215, for the family's places there). facts: capital, animal, food. landmarks: lon/lat of the place, and dx/dy = where
+// Countries: Portugal, Mexico, Japan. Each landmark has a photo in assets/places/ and a recorded line in audio/places/ (tools/make-places-audio.py).
+// facts: capital, animal, food. landmarks: lon/lat of the place, and dx/dy = where
 // its picture tile sits on screen, in px from the place (tiles are ≥ 220 px, so close places fan out with a thin line).
 export const COUNTRIES = {
   pt: { name: { pt: 'Portugal', en: 'Portugal' },
@@ -13,29 +14,16 @@ export const COUNTRIES = {
     landmarks: [
       { id: 'belem', lon: -9.216, lat: 38.692, dx: -330, dy: 120, name: { pt: 'Torre de Belém', en: 'Belém Tower' },
         line: { pt: 'Uma torre dentro do rio, de onde partiam os barcos dos navegadores.', en: 'A tower in the river, where the explorers\' ships set sail.' } },
-      { id: 'tram', lon: -9.136, lat: 38.712, dx: 300, dy: 170, name: { pt: 'Elétrico 28', en: 'Tram 28' },
+      { id: 'tram', lon: -9.136, lat: 38.712, dx: 300, dy: 170, name: { pt: 'Elétrico de Lisboa', en: 'Lisbon tram' },
         line: { pt: 'Um elétrico amarelo que sobe e desce as ruas de Lisboa.', en: 'A yellow tram that climbs up and down the streets of Lisbon.' } },
       { id: 'bridge', lon: -9.177, lat: 38.690, dx: 40, dy: 290, name: { pt: 'Ponte 25 de Abril', en: '25 April Bridge' },
         line: { pt: 'Uma ponte vermelha enorme por cima do rio Tejo.', en: 'A huge red bridge over the river Tagus.' } },
       { id: 'pena', lon: -9.390, lat: 38.788, dx: -330, dy: -140, name: { pt: 'Palácio da Pena, Sintra', en: 'Pena Palace, Sintra' },
         line: { pt: 'Um palácio colorido em cima de um monte, como num conto de fadas.', en: 'A colourful palace on a hill, like a fairy tale.' } },
-      { id: 'porto', lon: -8.612, lat: 41.141, dx: -330, dy: -190, name: { pt: 'Ribeira do Porto', en: 'Porto riverside' },
-        line: { pt: 'Casinhas coloridas junto ao rio Douro, com barcos rabelos.', en: 'Colourful little houses by the river Douro, with rabelo boats.' } },
-    ] },
-  es: { name: { pt: 'Espanha', en: 'Spain' },
-    kid: { pt: 'Espanha é a nossa vizinha, mesmo ao lado de Portugal.', en: 'Spain is our neighbour, right next to Portugal.' },
-    facts: [
-      { icon: 'capital', text: { pt: 'A capital é Madrid.', en: 'The capital is Madrid.' } },
-      { icon: 'animal', text: { pt: 'Um animal: a águia-imperial.', en: 'An animal: the Spanish imperial eagle.' } },
-      { icon: 'food', text: { pt: 'Uma comida: a paella!', en: 'A food: paella!' } },
-    ],
-    landmarks: [
-      { id: 'sagrada', lon: 2.174, lat: 41.404, dx: 0, dy: -40, name: { pt: 'Sagrada Família', en: 'Sagrada Família' },
-        line: { pt: 'Uma igreja gigante em Barcelona que ainda está a ser construída.', en: 'A giant church in Barcelona that is still being built.' } },
-      { id: 'alhambra', lon: -3.588, lat: 37.176, dx: 40, dy: 60, name: { pt: 'Alhambra', en: 'Alhambra' },
-        line: { pt: 'Um palácio vermelho com jardins e fontes, em Granada.', en: 'A red palace with gardens and fountains, in Granada.' } },
-      { id: 'palacio', lon: -3.714, lat: 40.418, dx: 0, dy: -60, name: { pt: 'Palácio Real de Madrid', en: 'Royal Palace of Madrid' },
-        line: { pt: 'O palácio do rei, com mais de três mil salas!', en: 'The king\'s palace, with more than three thousand rooms!' } },
+      { id: 'porto', lon: -8.612, lat: 41.141, dx: -330, dy: -190, name: { pt: 'Ponte Luís I, Porto', en: 'Luís I Bridge, Porto' },
+        line: { pt: 'Uma ponte de ferro muito alta, por cima do rio Douro.', en: 'A very tall iron bridge over the river Douro.' } },
+      { id: 'guimaraes', lon: -8.29, lat: 41.448, dx: 320, dy: -60, name: { pt: 'Castelo de Guimarães', en: 'Guimarães Castle' },
+        line: { pt: 'Um castelo de pedra muito antigo, onde Portugal começou.', en: 'A very old stone castle, where Portugal began.' } },
     ] },
   mx: { name: { pt: 'México', en: 'Mexico' },
     kid: { pt: 'O México fica do outro lado do mar, com praias quentes e pirâmides antigas.', en: 'Mexico is across the ocean, with warm beaches and ancient pyramids.' },
@@ -45,8 +33,35 @@ export const COUNTRIES = {
       { icon: 'food', text: { pt: 'Uma comida: os tacos!', en: 'A food: tacos!' } },
     ],
     landmarks: [
-      { id: 'chichen', lon: -88.569, lat: 20.683, dx: 0, dy: -60, name: { pt: 'Chichén Itzá', en: 'Chichén Itzá' },
-        line: { pt: 'Uma pirâmide de pedra feita pelos Maias há mais de mil anos.', en: 'A stone pyramid built by the Maya more than a thousand years ago.' } },
+      { id: 'chichen', lon: -88.569, lat: 20.683, dx: 120, dy: -190, name: { pt: 'Chichén Itzá', en: 'Chichén Itzá' },
+        line: { pt: 'Uma pirâmide de pedra feita pelos Maias há cerca de mil anos.', en: 'A stone pyramid built by the Maya about a thousand years ago.' } },
+      { id: 'guanajuato', lon: -101.257, lat: 21.019, dx: -60, dy: -220, name: { pt: 'Guanajuato', en: 'Guanajuato' },
+        line: { pt: 'Uma cidade com casinhas de todas as cores.', en: 'A town with little houses in every colour.' } },
+      { id: 'teotihuacan', lon: -98.844, lat: 19.692, dx: 200, dy: -170, name: { pt: 'Pirâmide do Sol', en: 'Pyramid of the Sun' },
+        line: { pt: 'Uma das maiores pirâmides do mundo.', en: 'One of the biggest pyramids in the world!' } },
+      { id: 'bellasartes', lon: -99.141, lat: 19.435, dx: -60, dy: 220, name: { pt: 'Palácio de Belas Artes', en: 'Palace of Fine Arts' },
+        line: { pt: 'Olha para cima! É o teto de um teatro, todo em vidro.', en: 'Look up! It is the ceiling of a theatre, all made of glass.' } },
+    ] },
+  jp: { name: { pt: 'Japão', en: 'Japan' },
+    kid: { pt: 'O Japão é feito de muitas ilhas, muito longe, do outro lado do mundo.', en: 'Japan is made of many islands, far away on the other side of the world.' },
+    facts: [
+      { icon: 'capital', text: { pt: 'A capital é Tóquio.', en: 'The capital is Tokyo.' } },
+      { icon: 'animal', text: { pt: 'Um animal: o macaco da neve.', en: 'An animal: the snow monkey.' } },
+      { icon: 'food', text: { pt: 'Uma comida: o sushi!', en: 'A food: sushi!' } },
+    ],
+    landmarks: [
+      { id: 'fuji', lon: 138.727, lat: 35.361, dx: -40, dy: -270, name: { pt: 'Monte Fuji', en: 'Mount Fuji' },
+        line: { pt: 'A montanha mais alta do Japão. É um vulcão!', en: 'The tallest mountain in Japan. It is a volcano!' } },
+      { id: 'tokyo', lon: 139.745, lat: 35.659, dx: 260, dy: -120, name: { pt: 'Torre de Tóquio', en: 'Tokyo Tower' },
+        line: { pt: 'Uma torre vermelha que brilha à noite no meio da cidade.', en: 'A red tower that shines at night in the middle of the city.' } },
+      { id: 'train', lon: 138.66, lat: 35.14, dx: 260, dy: 190, name: { pt: 'Comboio-bala', en: 'Bullet train' },
+        line: { pt: 'Um comboio muito, muito rápido, a passar ao pé do Monte Fuji.', en: 'A very, very fast train going past Mount Fuji.' } },
+      { id: 'torii', lon: 135.773, lat: 34.967, dx: 60, dy: 280, name: { pt: 'Portões vermelhos, Quioto', en: 'Red gates, Kyoto' },
+        line: { pt: 'Um caminho com milhares de portões vermelhos.', en: 'A path through thousands of red gates.' } },
+      { id: 'himeji', lon: 134.694, lat: 34.839, dx: -200, dy: 190, name: { pt: 'Castelo de Himeji', en: 'Himeji Castle' },
+        line: { pt: 'Um castelo branco enorme, com muitos telhados.', en: 'A huge white castle with lots of roofs.' } },
+      { id: 'bamboo', lon: 135.672, lat: 35.017, dx: -220, dy: -190, name: { pt: 'Floresta de bambu, Quioto', en: 'Bamboo forest, Kyoto' },
+        line: { pt: 'Uma floresta de bambus mais altos do que as casas.', en: 'A forest of bamboo, taller than houses.' } },
     ] },
 };
 

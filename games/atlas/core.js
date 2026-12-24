@@ -114,7 +114,8 @@ export const Card = {
     card.className = 'card on ' + (d.side || 'left') + (d.cls ? ' ' + d.cls : '');
     if (d.speak !== false) this.say();
   },
-  say() { const d = this.data; if (!d) return; T.speak([T.t(d.title), d.kid ? T.t(d.kid) : '', ...(d.facts || []).map(f => T.t(f.text))].filter(Boolean).join('. ')); },
+  say() { const d = this.data; if (!d) return; if (d.say) return d.say();   // a recorded voice
+    T.speak([T.t(d.title), d.kid ? T.t(d.kid) : '', ...(d.facts || []).map(f => T.t(f.text))].filter(Boolean).join('. ')); },
   render() {
     const d = this.data; if (!d) return;
     card.querySelector('.pic').innerHTML = d.pic || '';
