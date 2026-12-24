@@ -47,7 +47,7 @@ export const STOPS = [
   ['paris', 22.45, 22.50, 2.35, 48.86, ['Paris, em França', 'Paris, France'], 'eu-fr'],
   ['madrid', 22.57, 22.62, -3.7, 40.42, ['Madrid, em Espanha', 'Madrid, Spain'], 'eu-es'],
   ['lisboa', 22.72, 22.78, -9.1, 38.7, ['Lisboa', 'Lisbon'], 'belem'],
-  ['guimaraes', 23, 23.3, -8.29, 41.44, ['Guimarães', 'Guimarães'], 'guimaraes'],
+  ['guimaraes', 23, 23 + 1 / 60, -8.29, 41.44, ['Guimarães', 'Guimarães'], 'guimaraes'],
   ['acores', 23.9, 24.1, -25.7, 37.7, ['Açores', 'the Azores']],
   ['rio', 25.9, 26.15, -43.2, -22.9, ['Rio de Janeiro, no Brasil', 'Rio de Janeiro, Brazil']],
   ['novaiorque', 27.9, 28.15, -74.0, 40.7, ['Nova Iorque', 'New York']],
@@ -64,15 +64,15 @@ const START = 8.3, END = 34.2, HOME = STOPS.find(s => s.id === 'guimaraes'), pol
 const skew = ctx.Q.get('now') ? Date.parse(ctx.Q.get('now')) - Date.now() : 0;
 // "Review from Spain", only until 18:00 on 24 December 2026 (Lisbon = UTC): Santa's own clock goes to 22:34 that night and runs
 // ahead, so what plays is what plays at 23:00. [seconds after midnight, how fast], normal speed for the landing and the take-off.
-const REVIEW_END = Date.UTC(2026, 11, 24, 18), RUN = [[81253, 60], [82022, 260], [82796, 1], [82830, 240], [83875, 1], [83892, 0]];
+const REVIEW_END = Date.UTC(2026, 11, 24, 18), RUN = [[81253, 60], [82022, 260], [82796, 1], [82822, 12], [82854, 1], [82877, 0]];
 let run0 = 0;
 function runClock() {
   let t = (performance.now() - run0) / 1000;
   for (let i = 0; i < RUN.length - 1; i++) { const [a, v] = RUN[i], d = (RUN[i + 1][0] - a) / v; if (t < d) return Date.UTC(2026, 11, 24) + (a + t * v) * 1000; t -= d; }
   run0 = 0; return 0;
 }
-// The rehearsal: on 24 December 2026 the night runs 6 h 10 min early until 17:09:30, so he lands at 16:50 instead of 23:00.
-const early = () => { const n = Date.now(); return !skew && n > Date.UTC(2026, 11, 24, 16) && n < Date.UTC(2026, 11, 24, 17, 9, 30) ? 222e5 : 0; };
+// The rehearsal: on 24 December 2026 he lands early, at 16:50, 17:00 and 17:10; from 17:12 the page is back on the real time.
+const early = () => { const n = Date.now(), d = Date.UTC(2026, 11, 24); return skew || n < d + 576e5 || n >= d + 6192e4 ? 0 : d + 828e5 - [606e5, 612e5, 618e5].map(t => d + t).find(t => n < t + 12e4); };
 const clock = () => run0 && runClock() || Date.now() + (skew || early());
 const seasonYear = () => { const d = new Date(clock()); return d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 const eve = () => Date.UTC(seasonYear(), 11, 24);
@@ -168,6 +168,7 @@ css.textContent = `
   :is(.hit.santa.drop, .hit.santa.gifts) .gf:nth-of-type(3) { animation-delay: .9s; margin-left: 34px; } :is(.hit.santa.drop, .hit.santa.gifts) .gf:nth-of-type(4) { animation-delay: 1.8s; margin-left: -34px; }
   .hit.santa.east .gf { left: 12%; }
   .hit.santa.loop .bob { animation: saLoop 1.5s ease-in-out; }
+  .sa-home i { font-variant-numeric: tabular-nums; } .sa-ten { position: absolute; left: 0; right: 0; bottom: 108px; text-align: center; font-size: 230px; line-height: 1; font-weight: 800; color: #ffd66e; text-shadow: 0 8px 0 #7a1420, 0 0 50px rgba(10,18,44,.9); } .sa-ten.pop { animation: saPop .5s ease-out; } @keyframes saPop { 0% { transform: scale(1.5); opacity: .3; } 100% { transform: none; opacity: 1; } }
   .hit.pole svg { width: 100%; height: 100%; transform-origin: 50% 90%; } .hit.pole.tb-hover svg, .hit.pole.tb-focus svg { filter: drop-shadow(0 0 16px rgba(255,226,130,.9)); } .hit.pole.hop svg { animation: saHop .5s ease-in-out 3; }
   .hit.city .cg { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -58px 0 0 -46px; filter: drop-shadow(0 0 14px rgba(255,226,130,.9)); animation: saHop .9s ease-in-out infinite; transform-origin: 50% 90%; }
   .hit.city.got .cg { animation: saLand .8s cubic-bezier(.3,.1,.5,1) both; }
@@ -187,7 +188,7 @@ css.textContent = `
 document.head.appendChild(css);
 
 const ui = document.createElement('div'); ui.id = 'santaUI';
-ui.innerHTML = '<div class="sa-top"><b></b><span></span></div><div class="sa-home"><b></b><i></i><span></span></div>';
+ui.innerHTML = '<div class="sa-top"><b></b><span></span></div><div class="sa-home"><b></b><i></i><span></span></div><div class="sa-ten"></div>';
 document.getElementById('hits').before(ui);
 const el = s => ui.querySelector(s);
 const setText = (n, s) => { if (n.textContent !== s) n.textContent = s; };
@@ -203,6 +204,7 @@ const label = () => setText(btn.querySelector('.tb-label'), ctx.name === 'santa'
 document.addEventListener('langchange', label); setTimeout(label, 0);
 
 const hhmm = h => new Date(eve() + h * 3.6e6 - (run0 ? 0 : early())).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
+const count = s => `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;   // 5:50:12, 09:41
 const span = h => { const m = Math.max(1, Math.ceil(h * 60 - 1e-6)); return m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.floor(m % 1440 / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
 const sleeps = () => { const d = +new Date(clock()).toLocaleDateString('en-GB', { timeZone: 'Europe/Lisbon', day: 'numeric' }); return 25 - d; };
 
@@ -379,9 +381,12 @@ function makeSanta(ctx) {
     else if (w.toPole) { setText(T1, `${town(STOPS[STOPS.length - 1])} → ${L('Polo Norte', 'North Pole')}`); setText(T2, L('Está a voltar para casa. Feliz Natal!', 'He is flying home. Merry Christmas!')); }
     else if (w.pole === 'after') { setText(T1, L('O Pai Natal está a descansar', 'Santa is resting')); setText(T2, L('Feliz Natal!', 'Merry Christmas!')); }
     else { const s = sleeps(); setText(T1, L('O Pai Natal está no Polo Norte', 'Santa is at the North Pole')); setText(T2, L(`Sai daqui a ${span(START - h)}`, `He leaves in ${span(START - h)}`) + (s > 0 ? L(` · ${s === 1 ? 'falta 1 noite' : `faltam ${s} noites`}`, ` · ${s} sleep${s === 1 ? '' : 's'} to go`) : '')); }
-    const left = HOME.a - h; setText(el('.sa-home b'), 'Guimarães');
-    setText(el('.sa-home i'), left > 0 ? hhmm(23) : h < HOME.b ? L('Está aqui!', 'Here!') : L('Já passou!', 'Done!'));
-    setText(el('.sa-home span'), left > 0 ? (trip0 ? L('Já falta pouco', 'Getting closer') : L('faltam ', 'in ') + span(23 - h)) : h < HOME.b ? L('Chiu… a dormir!', 'Shh… sleep tight!') : L('Procura os presentes', 'Look for presents'));
+    const left = HOME.a - h, secs = Math.ceil(left * 3600 - .001), tick = !trip0 && secs > 0 && secs < 86400;
+    const ten = el('.sa-ten'), n10 = tick && !run0 && secs <= 10 && !Card.open ? String(secs) : '';   // the last ten seconds, big
+    if (ten.textContent !== n10) { ten.textContent = n10; if (n10) again(ten, 'pop', 900); }
+    setText(el('.sa-home b'), 'Guimarães');
+    setText(el('.sa-home i'), left > 0 ? (tick ? count(secs) : hhmm(23)) : h < HOME.b ? L('Está aqui!', 'Here!') : L('Já passou!', 'Done!'));
+    setText(el('.sa-home span'), left > 0 ? (trip0 ? L('Já falta pouco', 'Getting closer') : tick ? L('chega às ', 'comes at ') + hhmm(23) : L('faltam ', 'in ') + span(23 - h)) : h < HOME.b ? L('Chiu… a dormir!', 'Shh… sleep tight!') : L('Procura os presentes', 'Look for presents'));
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
     place(trip, 176, 400, 250, 240, !run0 && !ctx.gliding && !Card.open);
