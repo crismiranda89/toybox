@@ -1,7 +1,7 @@
 // The photos of the places (assets/places/): <id>-s.jpg for the map tile, <id>.jpg (1920) when it is opened,
 // <id>-4k.jpg (3840) only on a screen that really has more than 1080p. Credits: CREDITS.md.
 import { ctx } from './core.js';
-import '../../shared/voice.js';   // recorded Portuguese voice: T.speak, T.hush, T.talking
+import '../../shared/voice.js?v=2';   // recorded Portuguese voice: T.speak, T.hush, T.talking
 
 const T = ctx.T, DIR = 'assets/places/';
 const CREDIT = {   // author, licence
@@ -81,5 +81,5 @@ export function hush() { T.hush(); if (player) { player.pause(); player = null; 
 export function say(key, text) {
   hush();
   if (T.lang !== 'pt') return T.speak(text);
-  player = new Audio(`audio/places/${key}.mp3?v=2`); player.play().catch(() => {});
+  player = T.clip(`audio/places/${key}.mp3?v=2`); player.play().catch(() => {});
 }

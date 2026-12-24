@@ -11,6 +11,7 @@ import { makeEarth, ll, yawFor } from './earth.js';
 import { COUNTRIES } from './content.js';
 import { EUROPE } from './europe-content.js';
 import { makeHouse } from './santa-house.js';
+import '../../shared/voice.js?v=2';   // T.clip: one press opens the sound of the whole page
 import { photo, credit, say as sayPlace, hush as hushPlace } from './places.js';
 
 const T = window.Toybox;
@@ -106,11 +107,11 @@ async function say(key) {
   const l = lines?.[key]; if (!l || ctx.name !== 'santa') return;
   if (T.lang !== 'pt') return T.speak(l[1]);
   // recorded voice only: if a clip cannot play, silence is better than the device reading it in another accent
-  player = new Audio(`audio/santa/${key}.mp3?v=${VOICE}`); player.play().catch(() => {});
+  player = T.clip(`audio/santa/${key}.mp3?v=${VOICE}`); player.play().catch(() => {});
 }
 // a real laugh (audio/santa/laugh1..5.mp3, see CREDITS.md), another one each time, then a few words
 const LAUGHS = [4, 1, 5, 2, 3]; let laughed = 0;
-const laughClip = () => { const a = new Audio(`audio/santa/laugh${LAUGHS[laughed % LAUGHS.length]}.mp3`); a.preload = 'auto'; return a; };
+const laughClip = () => T.clip(`audio/santa/laugh${LAUGHS[laughed % LAUGHS.length]}.mp3`);
 let nextLaugh = null;
 function laugh(then) {
   hush(); try { speechSynthesis.cancel(); } catch (e) {}
@@ -171,7 +172,9 @@ css.textContent = `
   .hit.city .cn { position: absolute; left: 50%; top: 158px; transform: translateX(-50%); padding: 8px 26px 10px; border-radius: 26px; background: rgba(10,18,44,.88); border: 3px solid rgba(255,214,110,.8); color: #fff; font-size: 34px; font-weight: 800; white-space: nowrap; text-align: center; line-height: 1.15; }
   .hit.city.low .cn { top: auto; bottom: 158px; }
   .hit.city .cn i { display: block; font-style: normal; font-size: 26px; color: #ffe6a3; }
-  .sa-info { position: absolute; left: 690px; right: 460px; bottom: 34px; text-align: center; font: 600 22px/1.35 ui-monospace, Menlo, monospace; color: #dfe8ff; opacity: .75; white-space: pre; pointer-events: none; z-index: 9; } .sa-info[hidden] { display: none; }
+  .sa-mute { position: absolute; right: 36px; top: 470px; width: 330px; box-sizing: border-box; padding: 20px 24px; border-radius: 34px; background: rgba(10,18,44,.90); border: 4px solid #ffd66e; color: #fff; text-align: center; font-size: 30px; line-height: 1.25; font-weight: 700; pointer-events: none; z-index: 9; animation: sa-mute 1.6s ease-in-out infinite; } .sa-mute[hidden] { display: none; } .sa-mute svg { display: block; width: 72px; height: 72px; margin: 0 auto 8px; } @keyframes sa-mute { 50% { border-color: rgba(255,214,110,.25); } }
+  /* the review from Spain: only the picture, no words and no buttons */
+  .sa-film .sa-top, .sa-film .sa-home, .sa-film .sa-mute span, .sa-film .tb-bar, .sa-film #credits { visibility: hidden !important; pointer-events: none; } .sa-film .sa-mute { width: 120px; } .sa-film .sa-mute span { display: none; }
   .hit.trip { border-radius: 34px; background: rgba(10,18,44,.85); border: 4px solid rgba(255,214,110,.8); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 32px; font-weight: 800; text-align: center; line-height: 1.1; }
   .hit.trip svg { width: 84px; height: 84px; } .hit.trip.tb-hover { border-color: #ffe14d; background: rgba(40,58,110,.92); }
   @keyframes saBob { 0%,100% { transform: translateY(-9px) rotate(1.5deg); } 50% { transform: translateY(9px) rotate(-2deg); } }
@@ -250,10 +253,13 @@ function makeSanta(ctx) {
   let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
-  // until 18:00 on 24 December 2026: one small line with the numbers of this screen, for a photo of the TV
-  const info = Object.assign(document.createElement('div'), { className: 'sa-info' }), dpr = devicePixelRatio || 1; ui.append(info);
-  const showInfo = () => { info.hidden = clock() >= REVIEW_END; const c = ctx.renderer?.domElement; setText(info, `${innerWidth}x${innerHeight} x${+dpr.toFixed(2)} = ${Math.round(innerWidth * dpr)}x${Math.round(innerHeight * dpr)}  ·  screen ${screen.width}x${screen.height}\nglobe ${c?.width}x${c?.height}  ·  ${Math.round(ctx.fps?.() || 0)} fps`); };
-  const infoTimer = setInterval(showInfo, 1000);
+  // the TV blocks sound until someone presses OK once: say so, and ring the bells when it opens
+  const mute = Object.assign(document.createElement('div'), { className: 'sa-mute', hidden: true }); ui.append(mute);
+  mute.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18v12h8l11 9V9l-11 9z" fill="#ffd66e"/><path d="M33 18l10 12M43 18L33 30"/></svg><span></span>';
+  const showMute = () => { mute.hidden = T.soundOn(); setText(mute.querySelector('span'), L('Carrega em OK para ligar o som', 'Press OK to turn the sound on')); };
+  const onSound = () => { showMute(); if (landT && !leaveT) { if (performance.now() - landT > 7000) laugh(() => say('land')); } else if (!run0) jingle(); };
+  document.addEventListener('soundon', onSound);
+  const muteTimer = setInterval(showMute, 1000);
   // the whole trip in about 100 s: slower over Europe, where the stops are close together
   const pace = i => i === HOME.i ? [1.7, 15] : i >= EU0 && i <= EU1 ? [1.7, 1.2] : [1.7, 0.8];   // seconds per flight, per stop
   const tripHour = () => {
@@ -357,11 +363,12 @@ function makeSanta(ctx) {
       select(best);
     }
     const sp2 = sel && project(globe.localToWorld(sel.v.clone()), level.camera);
-    place(city, sp2 ? sp2.x : 0, sp2 ? sp2.y : 0, 220, 220, !!sel && !Card.open && !ctx.gliding && face(sel.v));
+    place(city, sp2 ? sp2.x : 0, sp2 ? sp2.y : 0, 220, 220, !!sel && !run0 && !Card.open && !ctx.gliding && face(sel.v));
     city.classList.toggle('low', !!sp2 && sp2.y > 800);   // near the bottom buttons the name goes above
     if (sel) { setText(city.querySelector('b'), T.t(sel.name)); setText(city.querySelector('.cn i'), h >= sel.a ? L('Já tem presentes!', 'Has its presents!') : L('O Pai Natal chega às ', 'Santa comes at ') + hhmm(sel.a)); }
 
     // words
+    document.body.classList.toggle('sa-film', !!run0);
     const key = keyOf(w), T1 = el('.sa-top b'), T2 = el('.sa-top span');
     if (w.at) { setText(T1, L('O Pai Natal chegou!', 'Santa is here!')); setText(T2, T.t(w.at.name) + (w.at === HOME ? L(' · Chiu… a dormir!', ' · Shh… sleep tight!') : '')); }
     else if (w.to) { setText(T1, L('O Pai Natal está a voar!', 'Santa is flying!')); setText(T2, L('A seguir: ', 'Next: ') + T.t(w.to.name) + (trip0 ? '' : ` · ${hhmm(w.to.a)}`)); }
@@ -373,7 +380,7 @@ function makeSanta(ctx) {
     setText(el('.sa-home span'), left > 0 ? (trip0 ? L('Já falta pouco', 'Getting closer') : L('faltam ', 'in ') + span(23 - h)) : h < HOME.b ? L('Chiu… a dormir!', 'Shh… sleep tight!') : L('Procura os presentes', 'Look for presents'));
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
-    place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
+    place(trip, 176, 400, 250, 240, !run0 && !ctx.gliding && !Card.open);
     if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever desde Espanha', 'Review from Spain')}`; }
     place(rev, 176, 670, 250, 240, !ctx.gliding && !Card.open && !trip0 && clock() < REVIEW_END);
     if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd)) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
@@ -383,7 +390,7 @@ function makeSanta(ctx) {
   level.scroll = undefined;
   level.wheel = d => { if (Card.open || landT) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
   level.switchTo = null; level.pick = () => {};
-  const drop = level.dispose; level.dispose = () => { run0 = 0; clearInterval(infoTimer); info.remove(); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
+  const drop = level.dispose; level.dispose = () => { run0 = 0; clearInterval(muteTimer); mute.remove(); document.removeEventListener('soundon', onSound); document.body.classList.remove('sa-film'); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
   return level;
 }
 register('santa', makeSanta);
