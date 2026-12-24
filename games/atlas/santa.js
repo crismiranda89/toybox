@@ -105,7 +105,7 @@ function laugh(then) {
   hush(); try { speechSynthesis.cancel(); } catch (e) {}
   const a = player = nextLaugh || laughClip(); laughed++; nextLaugh = laughClip(); laughEnd = performance.now() + 5000;
   a.onended = () => { if (player === a) { laughEnd = performance.now() + 1500; then(); } };
-  a.play().catch(() => { if (player === a) { laughEnd = 0; say('hoho'); } });
+  a.play().catch(() => { if (player === a) { laughEnd = 0; then(); } });
 }
 // sleigh bells: "Jingle Bells" (J. Pierpont, 1857, public domain)
 function jingle(vol = 1, wait = 0.05) {
@@ -232,12 +232,12 @@ function makeSanta(ctx) {
     pen.clearRect(0, 0, A.w, A.h); pen.drawImage(im, i % A.cols * A.w, Math.floor(i / A.cols) * A.h, A.w, A.h, 0, 0, A.w, A.h);
   };
   // the landing in Guimarães: when it began, when he left (ms; 0 = not now)
-  const home = makeHouse(ui.parentNode, GIFT, chime); let landT = 0, leaveT = 0, review = null, rt = null;
-  if (ctx.Q.get('review')) import('./santa-review.js').then(m => { review = m.makeReview(ui.parentNode); });   // a time bar to look at the landing
+  const home = makeHouse(ui.parentNode, GIFT, chime); let landT = 0, leaveT = 0, review = null, rv = null, rt = null;
+  if (ctx.Q.get('review')) import('./santa-review.js').then(m => { review = m.makeReview(ui.parentNode); });   // a clock to look at any hour of the night
   const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; zoomed = false; jingle(); } });
-  // "Review the landing" opens the time bar without typing an address; only until 18:00 on 24 December 2026 (Lisbon = UTC)
+  // "Review from Spain" opens that clock without typing an address; only until 18:00 on 24 December 2026 (Lisbon = UTC)
   const REVIEW_END = Date.UTC(2026, 11, 24, 18), rev = makeHit({ cls: 'trip rev', dwell: 1200, onChoose: () => { const q = new URLSearchParams(location.search); q.set('level', 'santa'); q.set('review', '1'); q.delete('trip'); location.search = q; } }); let revLabel = '';
-  let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
+  let trip0 = ctx.Q.get('trip') && !ctx.Q.get('review') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
   // until 18:00 on 24 December 2026: one small line with the numbers of this screen, for a photo of the TV
@@ -291,12 +291,13 @@ function makeSanta(ctx) {
   level.update = (dt, now) => {
     if (trip0 && (Card.open || busy || sel)) trip0 += now - last;   // the trip waits while a stop is chosen
     last = now;
-    rt = review && ctx.name === 'santa' ? review.tick(dt) : null;
-    const h = rt ? HOME.a + .02 : trip0 ? tripHour() : hoursNow(); w = where(h);
-    if (HOME.a - h < .4 && h < HOME.b) { home.load(); if (!still.src) still.src = IDLE.src; }
+    rv = review && ctx.name === 'santa' ? review.tick(dt) : null; rt = rv && rv.land;
+    const h = rv ? rv.h : trip0 ? tripHour() : hoursNow(); w = where(h);
+    if (rv || HOME.a - h < .4 && h < HOME.b) { home.load(); if (!still.src) still.src = IDLE.src; }
     const atHome = w.at === HOME; if (rt) { landT = now - rt[0] * 1000 - 1; leaveT = 0; if (rt[0] < 1.5) { home.hide(santa); globe.visible = snow.visible = true; } }
+    else if (rv && landT) { landT = leaveT = 0; home.hide(santa); S.rest = null; inEU = null; globe.visible = snow.visible = true; }
     if (atHome && !landT && !Card.open && !ctx.gliding) { landT = now; select(null); keys = false; free = 0; }
-    if (landT && !leaveT && !atHome) leaveT = now;
+    if (landT && !leaveT && !atHome && !rt) leaveT = now;
     if (landT && leaveT && (now - leaveT > 3400 || leaveT - landT < 2500)) { landT = leaveT = 0; home.hide(santa); S.rest = null; inEU = null; globe.visible = snow.visible = true; }
     ui.classList.toggle('home', !!landT && now - landT > 1500); ui.classList.toggle('away', !!leaveT || !!rt && rt[1] >= 0);
     const v = landT ? HOME.v.clone() : w.v.clone(), aim = keys && sel ? [sel.lon, sel.lat] : null, [lon, lat] = aim || lonLat(v);
@@ -333,7 +334,7 @@ function makeSanta(ctx) {
     if (w.to || w.toPole) { const q = project(globe.localToWorld((w.to ? w.to.v : poleV).clone()), level.camera); if (Math.abs(q.x - p.x) > 12) east = q.x > p.x; }
     santa.classList.toggle('east', east); santa.classList.toggle('drop', !!w.at && !landT);
     draw(rt ? rt[0] * 1000 : now, santa.classList.contains('landed'));
-    if (landT && now - landT > 1500) { east = false; santa.classList.remove('east'); globe.visible = snow.visible = !home.frame((now - landT) / 1000, rt ? rt[1] : leaveT ? (now - leaveT) / 1000 : -1, santa, () => say('land'), !ctx.gliding && !Card.open); }
+    if (landT && now - landT > 1500) { east = false; santa.classList.remove('east'); globe.visible = snow.visible = !home.frame((now - landT) / 1000, rt ? rt[1] : leaveT ? (now - leaveT) / 1000 : -1, santa, () => laugh(() => say('land')), !ctx.gliding && !Card.open); }
     else place(santa, p.x + (east ? 1 : -1) * 130 * k, p.y - (w.pole ? 40 : 110) * k + (w.pole ? 172 : 0), 540 * k, 270 * k, face(v) && !ctx.gliding && !Card.open);
     const hp = project(globe.localToWorld(poleV.clone()), level.camera); place(house, hp.x, hp.y - 60, 240 * k, 186 * k, !landT && !Card.open && face(poleV) && !ctx.gliding && (w.pole || w.toPole || hp.y > 330));
 
@@ -365,9 +366,9 @@ function makeSanta(ctx) {
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
     place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
-    if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever a aterragem', 'Review the landing')}`; }
+    if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever desde Espanha', 'Review from Spain')}`; }
     place(rev, 176, 670, 250, 240, !ctx.gliding && !Card.open && !trip0 && clock() < REVIEW_END);
-    if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd)) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
+    if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd) && !rv?.still) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
     label();
     return true;
   };
