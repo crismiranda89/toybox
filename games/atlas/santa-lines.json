@@ -382,5 +382,161 @@
 "after": [
 "O Pai Natal está em casa, a descansar. Feliz Natal!",
 "Santa is at home, having a rest. Merry Christmas!"
+],
+"at_atenas": [
+"O Pai Natal está em Atenas, na Grécia!",
+"Santa is in Athens, Greece!"
+],
+"to_atenas": [
+"O Pai Natal está a voar para Atenas, na Grécia!",
+"Santa is flying to Athens, Greece!"
+],
+"n_atenas": [
+"Atenas, na Grécia!",
+"Athens, Greece!"
+],
+"at_varsovia": [
+"O Pai Natal está em Varsóvia, na Polónia!",
+"Santa is in Warsaw, Poland!"
+],
+"to_varsovia": [
+"O Pai Natal está a voar para Varsóvia, na Polónia!",
+"Santa is flying to Warsaw, Poland!"
+],
+"n_varsovia": [
+"Varsóvia, na Polónia!",
+"Warsaw, Poland!"
+],
+"at_helsinquia": [
+"O Pai Natal está em Helsínquia, na Finlândia!",
+"Santa is in Helsinki, Finland!"
+],
+"to_helsinquia": [
+"O Pai Natal está a voar para Helsínquia, na Finlândia!",
+"Santa is flying to Helsinki, Finland!"
+],
+"n_helsinquia": [
+"Helsínquia, na Finlândia!",
+"Helsinki, Finland!"
+],
+"at_estocolmo": [
+"O Pai Natal está em Estocolmo, na Suécia!",
+"Santa is in Stockholm, Sweden!"
+],
+"to_estocolmo": [
+"O Pai Natal está a voar para Estocolmo, na Suécia!",
+"Santa is flying to Stockholm, Sweden!"
+],
+"n_estocolmo": [
+"Estocolmo, na Suécia!",
+"Stockholm, Sweden!"
+],
+"at_copenhaga": [
+"O Pai Natal está em Copenhaga, na Dinamarca!",
+"Santa is in Copenhagen, Denmark!"
+],
+"to_copenhaga": [
+"O Pai Natal está a voar para Copenhaga, na Dinamarca!",
+"Santa is flying to Copenhagen, Denmark!"
+],
+"n_copenhaga": [
+"Copenhaga, na Dinamarca!",
+"Copenhagen, Denmark!"
+],
+"at_berlim": [
+"O Pai Natal está em Berlim, na Alemanha!",
+"Santa is in Berlin, Germany!"
+],
+"to_berlim": [
+"O Pai Natal está a voar para Berlim, na Alemanha!",
+"Santa is flying to Berlin, Germany!"
+],
+"n_berlim": [
+"Berlim, na Alemanha!",
+"Berlin, Germany!"
+],
+"at_praga": [
+"O Pai Natal está em Praga, na Chéquia!",
+"Santa is in Prague, Czechia!"
+],
+"to_praga": [
+"O Pai Natal está a voar para Praga, na Chéquia!",
+"Santa is flying to Prague, Czechia!"
+],
+"n_praga": [
+"Praga, na Chéquia!",
+"Prague, Czechia!"
+],
+"at_viena": [
+"O Pai Natal está em Viena, na Áustria!",
+"Santa is in Vienna, Austria!"
+],
+"to_viena": [
+"O Pai Natal está a voar para Viena, na Áustria!",
+"Santa is flying to Vienna, Austria!"
+],
+"n_viena": [
+"Viena, na Áustria!",
+"Vienna, Austria!"
+],
+"at_berna": [
+"O Pai Natal está em Berna, na Suíça!",
+"Santa is in Bern, Switzerland!"
+],
+"to_berna": [
+"O Pai Natal está a voar para Berna, na Suíça!",
+"Santa is flying to Bern, Switzerland!"
+],
+"n_berna": [
+"Berna, na Suíça!",
+"Bern, Switzerland!"
+],
+"at_amesterdao": [
+"O Pai Natal está em Amesterdão, nos Países Baixos!",
+"Santa is in Amsterdam, the Netherlands!"
+],
+"to_amesterdao": [
+"O Pai Natal está a voar para Amesterdão, nos Países Baixos!",
+"Santa is flying to Amsterdam, the Netherlands!"
+],
+"n_amesterdao": [
+"Amesterdão, nos Países Baixos!",
+"Amsterdam, the Netherlands!"
+],
+"at_londres": [
+"O Pai Natal está em Londres, em Inglaterra!",
+"Santa is in London, England!"
+],
+"to_londres": [
+"O Pai Natal está a voar para Londres, em Inglaterra!",
+"Santa is flying to London, England!"
+],
+"n_londres": [
+"Londres, em Inglaterra!",
+"London, England!"
+],
+"at_dublin": [
+"O Pai Natal está em Dublin, na Irlanda!",
+"Santa is in Dublin, Ireland!"
+],
+"to_dublin": [
+"O Pai Natal está a voar para Dublin, na Irlanda!",
+"Santa is flying to Dublin, Ireland!"
+],
+"n_dublin": [
+"Dublin, na Irlanda!",
+"Dublin, Ireland!"
+],
+"hoho": [
+"Ho, ho, ho! Feliz Natal!",
+"Ho, ho, ho! Merry Christmas!"
+],
+"hoho2": [
+"Ho, ho, ho! As renas estão a voar muito depressa!",
+"Ho, ho, ho! The reindeer are flying very fast!"
+],
+"casa": [
+"Esta é a casa do Pai Natal, no Polo Norte. É aqui que se fazem os brinquedos!",
+"This is Santa's house, at the North Pole. This is where the toys are made!"
 ]
 }

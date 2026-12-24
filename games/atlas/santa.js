@@ -1,40 +1,61 @@
 // Santa mode (December to 6 January): follow Santa around the real globe on Christmas night.
 // The route is a fixed timetable in UTC, so the TV only needs its clock: each stop is near 23:00 local time,
 // moving west, and Santa is in Guimarães on 24 December at 23:00 (Portugal = UTC in winter).
-// ?level=santa opens it any day; ?now=2026-12-24T23:00Z fakes the clock (it keeps ticking); ?trip=1 plays the trip.
+// Every stop can be opened (pointer, or left/right along the route + Enter): a present falls and its photo opens.
+// ?level=santa opens it any day; ?now=2026-12-24T23:00Z fakes the clock (it keeps ticking); ?trip=1 plays the trip
+// (?trip=eu from Europe on).
 import * as THREE from './vendor/three.module.min.js';
-import { ctx, register, makeHit, place, project, glowTex, go } from './core.js';
+import { ctx, register, makeHit, place, project, glowTex, go, Card } from './core.js';
 import { makeEarth, ll, yawFor } from './earth.js';
+import { COUNTRIES } from './content.js';
+import { EUROPE } from './europe-content.js';
+import { photo, credit, say as sayPlace, hush as hushPlace } from './places.js';
 
 const T = window.Toybox;
 
-// id, arrive, leave (hours after 24 Dec 00:00 UTC), lon, lat, name
+// id, arrive, leave (hours after 24 Dec 00:00 UTC), lon, lat, name, photo card (places.js)
 const POLE = [-20, 88];
 export const STOPS = [
   ['kiritimati', 8.95, 9.1, -157.4, 1.9, ['Kiritimati', 'Kiritimati']],
   ['auckland', 9.95, 10.15, 174.8, -36.8, ['Auckland, na Nova Zelândia', 'Auckland, New Zealand']],
   ['fiji', 11.0, 11.15, 178.4, -18.1, ['Ilhas Fiji', 'the Fiji Islands']],
   ['sydney', 11.95, 12.2, 151.2, -33.9, ['Sydney, na Austrália', 'Sydney, Australia']],
-  ['toquio', 13.9, 14.2, 139.7, 35.7, ['Tóquio, no Japão', 'Tokyo, Japan']],
+  ['toquio', 13.9, 14.2, 139.7, 35.7, ['Tóquio, no Japão', 'Tokyo, Japan'], 'tokyo'],
   ['pequim', 14.95, 15.2, 116.4, 39.9, ['Pequim, na China', 'Beijing, China']],
   ['banguecoque', 15.95, 16.15, 100.5, 13.8, ['Banguecoque, na Tailândia', 'Bangkok, Thailand']],
   ['deli', 17.4, 17.65, 77.2, 28.6, ['Nova Deli, na Índia', 'New Delhi, India']],
   ['dubai', 18.9, 19.1, 55.3, 25.2, ['Dubai', 'Dubai']],
   ['nairobi', 19.95, 20.15, 36.8, -1.3, ['Nairobi, no Quénia', 'Nairobi, Kenya']],
-  ['cairo', 20.85, 21.05, 31.2, 30.0, ['Cairo, no Egito', 'Cairo, Egypt']],
-  ['roma', 21.5, 21.65, 12.5, 41.9, ['Roma, em Itália', 'Rome, Italy']],
-  ['paris', 21.95, 22.1, 2.35, 48.9, ['Paris, em França', 'Paris, France']],
-  ['madrid', 22.35, 22.5, -3.7, 40.4, ['Madrid, em Espanha', 'Madrid, Spain']],
-  ['lisboa', 22.68, 22.8, -9.1, 38.7, ['Lisboa', 'Lisbon']],
-  ['guimaraes', 22.95, 23.3, -8.29, 41.44, ['Guimarães', 'Guimarães']],
+  ['cairo', 20.45, 20.6, 31.2, 30.0, ['Cairo, no Egito', 'Cairo, Egypt']],
+  // Europe: one stop about every 8 minutes
+  ['atenas', 20.80, 20.85, 23.73, 37.98, ['Atenas, na Grécia', 'Athens, Greece'], 'eu-gr'],
+  ['varsovia', 20.93, 20.98, 21.01, 52.23, ['Varsóvia, na Polónia', 'Warsaw, Poland'], 'eu-pl'],
+  ['helsinquia', 21.05, 21.10, 24.94, 60.17, ['Helsínquia, na Finlândia', 'Helsinki, Finland'], 'eu-fi'],
+  ['estocolmo', 21.18, 21.23, 18.07, 59.33, ['Estocolmo, na Suécia', 'Stockholm, Sweden'], 'eu-se'],
+  ['copenhaga', 21.31, 21.36, 12.57, 55.68, ['Copenhaga, na Dinamarca', 'Copenhagen, Denmark'], 'eu-dk'],
+  ['berlim', 21.43, 21.48, 13.4, 52.52, ['Berlim, na Alemanha', 'Berlin, Germany'], 'eu-de'],
+  ['praga', 21.56, 21.61, 14.42, 50.09, ['Praga, na Chéquia', 'Prague, Czechia'], 'eu-cz'],
+  ['viena', 21.69, 21.74, 16.37, 48.21, ['Viena, na Áustria', 'Vienna, Austria'], 'eu-at'],
+  ['roma', 21.81, 21.86, 12.5, 41.9, ['Roma, em Itália', 'Rome, Italy'], 'eu-it'],
+  ['berna', 21.94, 21.99, 7.45, 46.95, ['Berna, na Suíça', 'Bern, Switzerland'], 'eu-ch'],
+  ['amesterdao', 22.07, 22.12, 4.9, 52.37, ['Amesterdão, nos Países Baixos', 'Amsterdam, the Netherlands'], 'eu-nl'],
+  ['londres', 22.19, 22.24, -0.13, 51.51, ['Londres, em Inglaterra', 'London, England'], 'eu-gb'],
+  ['dublin', 22.32, 22.37, -6.26, 53.35, ['Dublin, na Irlanda', 'Dublin, Ireland'], 'eu-ie'],
+  ['paris', 22.45, 22.50, 2.35, 48.86, ['Paris, em França', 'Paris, France'], 'eu-fr'],
+  ['madrid', 22.57, 22.62, -3.7, 40.42, ['Madrid, em Espanha', 'Madrid, Spain'], 'eu-es'],
+  ['lisboa', 22.72, 22.78, -9.1, 38.7, ['Lisboa', 'Lisbon'], 'belem'],
+  ['guimaraes', 22.95, 23.3, -8.29, 41.44, ['Guimarães', 'Guimarães'], 'guimaraes'],
   ['acores', 23.9, 24.1, -25.7, 37.7, ['Açores', 'the Azores']],
   ['rio', 25.9, 26.15, -43.2, -22.9, ['Rio de Janeiro, no Brasil', 'Rio de Janeiro, Brazil']],
   ['novaiorque', 27.9, 28.15, -74.0, 40.7, ['Nova Iorque', 'New York']],
-  ['mexico', 28.95, 29.15, -99.1, 19.4, ['Cidade do México', 'Mexico City']],
+  ['mexico', 28.95, 29.15, -99.1, 19.4, ['Cidade do México', 'Mexico City'], 'bellasartes'],
   ['losangeles', 30.9, 31.1, -118.2, 34.0, ['Los Angeles', 'Los Angeles']],
   ['alasca', 31.95, 32.1, -149.9, 61.2, ['Alasca', 'Alaska']],
   ['havai', 32.95, 33.15, -157.9, 21.3, ['Havai', 'Hawaii']],
-].map(([id, a, b, lon, lat, n]) => ({ id, a, b, v: ll(lon, lat), name: { pt: n[0], en: n[1] } }));
+].map(([id, a, b, lon, lat, n, card], i) => ({ id, a, b, i, lon, lat, card, v: ll(lon, lat), name: { pt: n[0], en: n[1] } }));
+const EU0 = STOPS.findIndex(s => s.id === 'atenas'), EU1 = STOPS.findIndex(s => s.id === 'guimaraes');
+// a stop's photo: a country of Europe, or one of the famous places
+const cardOf = id => id.startsWith('eu-') ? EUROPE[id.slice(3)] : Object.values(COUNTRIES).flatMap(c => c.landmarks).find(l => l.id === id);
 const START = 8.3, END = 34.2, HOME = STOPS.find(s => s.id === 'guimaraes'), poleV = ll(...POLE);
 
 const skew = ctx.Q.get('now') ? Date.parse(ctx.Q.get('now')) - Date.now() : 0;
@@ -67,7 +88,7 @@ const lonLat = v => [Math.atan2(v.z, -v.x) * 180 / Math.PI - 180, Math.asin(Math
 // ---------- voice: recorded pt-PT clips, the device's voice for English ----------
 let lines = null, player = null;
 const linesReady = fetch('santa-lines.json').then(r => r.json()).then(j => { lines = j; }).catch(() => {});
-function hush() { if (player) { player.pause(); player = null; } }
+function hush() { hushPlace(); if (player) { player.pause(); player = null; } }
 async function say(key) {
   await linesReady; hush();
   const l = lines?.[key]; if (!l || ctx.name !== 'santa') return;
@@ -88,22 +109,13 @@ function jingle() {
   }
 }
 
+// a present lands: three rising notes
+const chime = () => [784, 988, 1319].forEach((f, i) => setTimeout(() => T.beep(f, 160, 'sine', 0.09), i * 110));
+
 // ---------- drawings ----------
-const deer = (x, red) => `<g transform="translate(${x} 0)"><g class="legs"><path d="M52 92 l-16 26 M60 94 l-6 28 M92 92 l14 26 M86 94 l4 28" stroke="#7a4a26" stroke-width="7" stroke-linecap="round" fill="none"/></g>
-  <ellipse cx="72" cy="80" rx="34" ry="19" fill="#a8693a"/><ellipse cx="72" cy="88" rx="24" ry="9" fill="#c58a57"/><path d="M104 70 q12 -4 10 -14" stroke="#f5e6d3" stroke-width="8" stroke-linecap="round" fill="none"/>
-  <path d="M50 80 L30 46 L46 40 L66 66z" fill="#a8693a"/><ellipse cx="28" cy="44" rx="20" ry="13" fill="#b87545" transform="rotate(-14 28 44)"/>
-  <path d="M36 32 q2 -20 -10 -26 M34 20 q-10 0 -14 -8 M42 32 q8 -16 2 -28 M45 18 q10 -2 12 -10" stroke="#e8cfa6" stroke-width="5" stroke-linecap="round" fill="none"/>
-  <circle cx="30" cy="40" r="3.4" fill="#22130a"/><circle cx="9" cy="48" r="${red ? 8 : 5}" fill="${red ? '#ff3b30' : '#3a2314'}"/>${red ? '<circle cx="9" cy="48" r="15" fill="#ff5a40" opacity=".35"/>' : ''}
-  <path d="M50 62 q10 10 18 2" stroke="#d3212c" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="58" cy="72" r="5" fill="#ffd34d"/></g>`;
-const SLEIGH = `<svg viewBox="-12 -8 470 170" aria-hidden="true">${deer(0, true)}${deer(118)}
-  <path d="M60 68 Q190 60 300 86 M178 68 Q250 64 300 86" stroke="#ffd34d" stroke-width="3.5" fill="none"/>
-  <path d="M316 40 q-8 -26 26 -34 q40 -8 66 18 q22 22 14 50 l-60 6z" fill="#8a5a2b"/><path d="M340 12 l12 -14 14 10z" fill="#6d4420"/>
-  <rect x="376" y="16" width="30" height="28" rx="4" fill="#2fa866"/><path d="M391 16v28M376 30h30" stroke="#ffe9a8" stroke-width="5"/><rect x="404" y="34" width="28" height="26" rx="4" fill="#3b7de0"/><path d="M418 34v26M404 47h28" stroke="#fff" stroke-width="5"/>
-  <path d="M322 92 q-6 -46 22 -48 q32 -2 34 48z" fill="#d3212c"/><rect x="320" y="78" width="58" height="9" fill="#2a1a14"/><rect x="342" y="76" width="15" height="13" rx="2" fill="#ffd34d"/>
-  <circle cx="340" cy="34" r="17" fill="#ffd9bd"/><path d="M322 36 q-2 32 20 30 q20 -2 16 -32 q-8 12 -18 8 q-10 4 -18 -6z" fill="#fff"/><circle cx="325" cy="35" r="5" fill="#f39a86"/><circle cx="334" cy="29" r="2.8" fill="#22130a"/>
-  <path d="M324 22 q12 -34 46 -10 q-10 0 -12 14z" fill="#d3212c"/><rect x="320" y="18" width="42" height="10" rx="5" fill="#fff"/><circle cx="372" cy="14" r="8" fill="#fff"/><path d="M328 62 q-18 4 -26 18" stroke="#d3212c" stroke-width="13" stroke-linecap="round" fill="none"/><circle cx="301" cy="83" r="8" fill="#fff"/>
-  <path d="M296 88 q-22 -4 -20 -26 q-14 30 14 48 q20 16 60 16 h66 q30 -4 30 -50 q-24 16 -62 14z" fill="#c21a26"/><path d="M296 88 q40 6 88 2 q38 2 62 -14" stroke="#ffd34d" stroke-width="7" fill="none"/>
-  <path d="M320 124 l-6 16 M404 124 l6 16 M270 128 q4 14 24 14 h140 q14 0 18 -10" stroke="#ffd34d" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`;
+// Santa, sleigh and reindeer: 24 pictures of our own 3D model (tools/santa3d.py), one loop of two gallops
+const SHEET = { src: 'assets/santa.webp', w: 720, h: 360, cols: 5, n: 24, fps: 20 };
+const SLEIGH = `<i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><canvas width="${SHEET.w}" height="${SHEET.h}"></canvas>`;
 const GIFT = `<svg viewBox="0 0 40 40"><rect x="5" y="14" width="30" height="23" rx="3" fill="#e2323c"/><rect x="3" y="10" width="34" height="9" rx="3" fill="#f0505a"/><path d="M20 10v27" stroke="#ffe08a" stroke-width="6"/><path d="M20 10q-12 0 -9 -7q6 -2 9 7q3 -9 9 -7q3 7 -9 7" fill="#ffe08a"/></svg>`;
 const HOUSE = `<svg viewBox="0 0 220 170" aria-hidden="true"><ellipse cx="110" cy="150" rx="106" ry="18" fill="#e9f3ff"/><rect x="50" y="76" width="120" height="72" fill="#a5562c"/><path d="M50 92h120M50 110h120M50 128h120" stroke="#843f1c" stroke-width="4"/><path d="M34 84 L110 22 L186 84 q-10 12 -20 2 q-10 12 -20 1 q-10 12 -20 0 q-10 12 -20 0 q-10 12 -20 0 q-10 12 -20 0 q-10 10 -32 -3z" fill="#fff"/>
   <rect x="140" y="26" width="20" height="30" fill="#843f1c"/><rect x="136" y="20" width="28" height="10" rx="5" fill="#fff"/><rect x="94" y="102" width="32" height="46" rx="14" fill="#c21a26"/><circle cx="119" cy="126" r="3" fill="#ffd34d"/><rect x="62" y="98" width="24" height="24" rx="3" fill="#ffe487"/><rect x="134" y="98" width="24" height="24" rx="3" fill="#ffe487"/><path d="M74 98v24M62 110h24M146 98v24M134 110h24" stroke="#843f1c" stroke-width="3"/>
@@ -119,17 +131,28 @@ css.textContent = `
   .sa-top b { display: block; font-size: 50px; line-height: 1.15; font-weight: 800; } .sa-top span { display: block; margin-top: 6px; font-size: 30px; color: #ffe6a3; font-weight: 700; }
   .sa-home { position: absolute; right: 36px; top: 250px; width: 330px; box-sizing: border-box; padding: 22px 24px; border-radius: 34px; background: rgba(170,22,34,.90); border: 3px solid rgba(255,255,255,.55); color: #fff; text-align: center; }
   .sa-home b { display: block; font-size: 38px; } .sa-home i { display: block; font-style: normal; font-size: 52px; white-space: nowrap; font-weight: 800; line-height: 1.15; } .sa-home span { font-size: 27px; font-weight: 700; }
-  .hit.santa svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 0 12px rgba(255,226,150,.65)); }
+  .hit.santa canvas { position: relative; width: 100%; display: block; } .hit.santa .gf svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .hit.santa .sk { position: absolute; left: 80%; top: 78%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: radial-gradient(#fff 12%, rgba(255,214,110,.75) 34%, rgba(255,200,80,0) 70%); animation: saSpark 1.8s linear infinite; }
+  .hit.santa .sk:nth-child(2) { animation-delay: -.3s; top: 88%; } .hit.santa .sk:nth-child(3) { animation-delay: -.6s; top: 70%; } .hit.santa .sk:nth-child(4) { animation-delay: -.9s; top: 84%; } .hit.santa .sk:nth-child(5) { animation-delay: -1.2s; top: 92%; } .hit.santa .sk:nth-child(6) { animation-delay: -1.5s; top: 74%; }
+  @keyframes saSpark { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(190px, 26px) scale(1.15); } }
   .hit.santa .fly { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); } .hit.santa .bob { animation: saBob 2.4s ease-in-out infinite; }
-  .hit.santa.east .fly { transform: translateY(-50%) scaleX(-1); } .hit.santa .legs { animation: saLegs .5s ease-in-out infinite alternate; transform-origin: 72px 88px; }
-  .hit.santa .gf { position: absolute; left: 76%; top: 62%; width: 52px; height: 52px; opacity: 0; } .hit.santa.drop .gf { animation: saDrop 2.7s linear infinite; }
-  .hit.santa.drop .gf:nth-of-type(3) { animation-delay: .9s; margin-left: 34px; } .hit.santa.drop .gf:nth-of-type(4) { animation-delay: 1.8s; margin-left: -34px; }
+  .hit.santa.east .fly { transform: translateY(-50%) scaleX(-1); }
+  .hit.santa .gf { position: absolute; left: 76%; top: 62%; width: 52px; height: 52px; opacity: 0; } :is(.hit.santa.drop, .hit.santa.gifts) .gf { animation: saDrop 2.7s linear infinite; }
+  :is(.hit.santa.drop, .hit.santa.gifts) .gf:nth-of-type(3) { animation-delay: .9s; margin-left: 34px; } :is(.hit.santa.drop, .hit.santa.gifts) .gf:nth-of-type(4) { animation-delay: 1.8s; margin-left: -34px; }
   .hit.santa.east .gf { left: 12%; }
-  .hit.pole { pointer-events: none; } .hit.pole svg { width: 100%; height: 100%; }
+  .hit.santa.loop .bob { animation: saLoop 1.5s ease-in-out; }
+  .hit.pole svg { width: 100%; height: 100%; transform-origin: 50% 90%; } .hit.pole.tb-hover svg, .hit.pole.tb-focus svg { filter: drop-shadow(0 0 16px rgba(255,226,130,.9)); } .hit.pole.hop svg { animation: saHop .5s ease-in-out 3; }
+  .hit.city .cg { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -58px 0 0 -46px; filter: drop-shadow(0 0 14px rgba(255,226,130,.9)); animation: saHop .9s ease-in-out infinite; transform-origin: 50% 90%; }
+  .hit.city.got .cg { animation: saLand .8s cubic-bezier(.3,.1,.5,1) both; }
+  .hit.city .cn { position: absolute; left: 50%; top: 158px; transform: translateX(-50%); padding: 8px 26px 10px; border-radius: 26px; background: rgba(10,18,44,.88); border: 3px solid rgba(255,214,110,.8); color: #fff; font-size: 34px; font-weight: 800; white-space: nowrap; text-align: center; line-height: 1.15; }
+  .hit.city.low .cn { top: auto; bottom: 158px; }
+  .hit.city .cn i { display: block; font-style: normal; font-size: 26px; color: #ffe6a3; }
   .hit.trip { border-radius: 34px; background: rgba(10,18,44,.85); border: 4px solid rgba(255,214,110,.8); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 32px; font-weight: 800; text-align: center; line-height: 1.1; }
   .hit.trip svg { width: 84px; height: 84px; } .hit.trip.tb-hover { border-color: #ffe14d; background: rgba(40,58,110,.92); }
   @keyframes saBob { 0%,100% { transform: translateY(-9px) rotate(1.5deg); } 50% { transform: translateY(9px) rotate(-2deg); } }
-  @keyframes saLegs { from { transform: skewX(-13deg); } to { transform: skewX(13deg); } }
+  @keyframes saLoop { 0% { transform: rotate(0) translateY(0); } 50% { transform: translateY(-40px) rotate(180deg) scale(1.12); } 100% { transform: rotate(360deg); } }
+  @keyframes saHop { 0%,100% { transform: scale(1,1); } 30% { transform: scale(1.08,.92); } 60% { transform: translateY(-14px) scale(.96,1.06); } }
+  @keyframes saLand { 0% { transform: translateY(-330px) rotate(-30deg); } 60% { transform: translateY(0) rotate(0) scale(1.25,.75); } 80% { transform: translateY(-26px); } 100% { transform: none; } }
   @keyframes saDrop { 0% { opacity: 0; transform: translateY(0) scale(1); } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(190px) scale(.35) rotate(50deg); } }`;
 document.head.appendChild(css);
 
@@ -170,56 +193,131 @@ function makeSanta(ctx) {
   const done = new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), pm(0.13, 1));
   const ahead = new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), pm(0.07, 0.55));
   const lamps = new THREE.Points(new THREE.BufferGeometry().setFromPoints(STOPS.map(s => s.v.clone().multiplyScalar(1.014))), pm(0.36, 0.95));
-  globe.add(done, ahead, lamps);
-  const keep = new Set([globe.children[0], globe.children[1], done, ahead, lamps]);   // no country rings or borders here
+  // a present on every place that already has its own
+  const giftTex = new THREE.TextureLoader().load('data:image/svg+xml,' + encodeURIComponent(GIFT.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ')));
+  giftTex.colorSpace = THREE.SRGBColorSpace;
+  const gifts = new THREE.Points(new THREE.BufferGeometry().setFromPoints(STOPS.map(s => s.v.clone().multiplyScalar(1.016))), new THREE.PointsMaterial({ map: giftTex, size: 0.1, transparent: true, depthWrite: false }));
+  const given = new Set(); let giftKey = '';
+  globe.add(done, ahead, lamps, gifts);
+  const keep = new Set([globe.children[0], globe.children[1], done, ahead, lamps, gifts]);   // no country rings or borders here
   // snow in front of the camera
   const N = 150, sp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { sp[i * 3] = (Math.random() - .5) * 3.4; sp[i * 3 + 1] = (Math.random() - .5) * 2; sp[i * 3 + 2] = -1.2 - Math.random() * 1.4; }
   const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: glowTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 32), size: 0.045, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false }));
   snow.geometry.setAttribute('position', new THREE.BufferAttribute(sp, 3)); snow.frustumCulled = false; scene.add(snow);
 
-  const house = makeHit({ cls: 'pole', html: HOUSE }); delete house.dataset.dwell; house.removeAttribute('data-dwell'); house.removeAttribute('data-ring');
-  const santa = makeHit({ cls: 'santa', dwell: 900, html: `<div class="fly"><div class="bob">${SLEIGH}</div></div>` + `<div class="gf">${GIFT}</div>`.repeat(3), onChoose: () => { jingle(); tell(); } });
-  const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; jingle(); } });
-  let trip0 = ctx.Q.get('trip') === '1' ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
+  const again = (n, c, ms) => { n.classList.remove(c); void n.offsetWidth; n.classList.add(c); setTimeout(() => n.classList.remove(c), ms); };
+  const house = makeHit({ cls: 'pole', dwell: 1100, html: HOUSE, onChoose: () => { again(house, 'hop', 1600); chime(); say('casa'); } });
+  // one target for all the stops: it sits on the stop nearest to the pointer (in Europe they are close together)
+  const city = makeHit({ cls: 'city', dwell: 1100, html: `<div class="cg">${GIFT}</div><div class="cn"><b></b><i></i></div>`, onChoose: () => visit() });
+  let laughs = 0;
+  const santa = makeHit({ cls: 'santa', dwell: 900, html: `<div class="fly"><div class="bob">${SLEIGH}</div></div>` + `<div class="gf">${GIFT}</div>`.repeat(3),
+    onChoose: () => { again(santa, 'loop', 1550); again(santa, 'gifts', 4500); jingle(); const n = laughs++ % 3; if (n === 1) tell(); else say(n ? 'hoho2' : 'hoho'); } });
+  const film = new Image(), pen = santa.querySelector('canvas').getContext('2d'); let shown = -1; film.src = SHEET.src;
+  const draw = now => {   // the next picture of the loop
+    const i = Math.floor(now * SHEET.fps / 1000) % SHEET.n; if (i === shown || !film.complete || !film.naturalWidth) return; shown = i;
+    pen.clearRect(0, 0, SHEET.w, SHEET.h); pen.drawImage(film, i % SHEET.cols * SHEET.w, Math.floor(i / SHEET.cols) * SHEET.h, SHEET.w, SHEET.h, 0, 0, SHEET.w, SHEET.h);
+  };
+  const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; zoomed = false; jingle(); } });
+  let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
-  // the whole trip in about 80 s: 2.4 s per flight, 1 s per stop
+  // the whole trip in about 100 s: slower over Europe, where the stops are close together
+  const pace = i => i >= EU0 && i <= EU1 ? [1.7, 1.2] : [1.7, 0.8];   // seconds per flight, per stop
   const tripHour = () => {
     let t = (performance.now() - trip0) / 1000, h0 = START;
-    for (const s of STOPS) { if (t < 2.4) return h0 + (s.a - h0) * t / 2.4; t -= 2.4; if (t < 1) return s.a + (s.b - s.a) * t; t -= 1; h0 = s.b; }
+    for (const s of STOPS) { const [f, r] = pace(s.i); if (t < f) return h0 + (s.a - h0) * t / f; t -= f; if (t < r) return s.a + (s.b - s.a) * t / r; t -= r; h0 = s.b; }
     if (t < 3) return h0 + (END - h0) * t / 3; trip0 = 0; lastKey = ''; return hoursNow();
   };
+  if (ctx.Q.get('trip') === 'eu') for (const s of STOPS) if (s.i < EU0) trip0 -= 1000 * (pace(s.i)[0] + pace(s.i)[1]);
   const keyOf = w => w.at ? 'at_' + w.at.id : w.to ? 'to_' + w.to.id : w.toPole ? 'home' : w.pole === 'after' ? 'after' : sleeps() >= 1 && sleeps() <= 24 ? 'sleeps_' + sleeps() : 'before';
   function tell() { say(keyOf(w)); }
 
+  // ---------- the stops: choose one, a present falls on it, its photo opens ----------
+  let sel = null, keys = false, busy = false, armed = true, from = null, zoomed = false, inEU = null, last = 0;
+  function select(s) {
+    if (s === sel) return; sel = s; city.classList.remove('got');
+    if (s && T.hovered === city) { const nudge = () => dispatchEvent(new PointerEvent('pointermove', { clientX: T.pointer.x, clientY: T.pointer.y, pointerType: 'mouse' })); city.style.pointerEvents = 'none'; nudge(); city.style.pointerEvents = ''; nudge(); }   // the dwell starts again
+  }
+  // after a photo, a pointer that lies still chooses nothing
+  const rearm = () => { armed = false; from = { x: ctx.pointer.x, y: ctx.pointer.y }; if (!keys) select(null); };
+  function visit() {
+    const s = sel; if (!s || busy || Card.open || ctx.gliding) return;
+    busy = true; city.classList.add('got'); hush(); setTimeout(chime, 420);
+    setTimeout(() => {
+      busy = false; if (ctx.name !== 'santa') return; given.add(s.i);
+      const d = s.card && cardOf(s.card); if (!d) { say('n_' + s.id); rearm(); return; }
+      Card.show({ title: d.name, kid: d.line, more: credit(s.card), pic: photo(s.card), side: 'left', cls: 'photo', say: () => sayPlace(s.card, `${T.t(d.name)}. ${T.t(d.line)}`), onClose: () => { hush(); rearm(); } });
+    }, 950);
+  }
+  // left/right walk along the route, Enter opens; up/down go to the other buttons
+  function onKey(e) {
+    if (ctx.name !== 'santa' || Card.open || ctx.gliding) return;
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], f = document.querySelector('.tb-focus');
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { keys = false; select(null); free = 0; return; }
+    if (f && f.offsetParent && !f.closest('#hits')) return;
+    if ((e.key === 'Enter' || e.key === 'OK') && keys && sel) { e.stopPropagation(); e.preventDefault(); visit(); return; }
+    if (!d || busy) return;
+    e.stopPropagation(); e.preventDefault(); f?.classList.remove('tb-focus'); ctx.lastInput = performance.now();
+    const at = sel ? sel.i + d : Math.max(0, Math.min(STOPS.length - 1, w.at ? w.at.i : w.leg - (d < 0 ? 1 : 0)));
+    if (!STOPS[at]) { T.beep(196, 70, 'sine', 0.06); return; }
+    keys = true; from = { x: ctx.pointer.x, y: ctx.pointer.y }; select(STOPS[at]); T.beep(660, 50);
+  }
+  addEventListener('keydown', onKey, true);
+
   const base = level.update; let east = false, px = -1, py = -1, movedAt = 0;
   level.update = (dt, now) => {
+    if (trip0 && (Card.open || busy || sel)) trip0 += now - last;   // the trip waits while a stop is chosen
+    last = now;
     const h = trip0 ? tripHour() : hoursNow(); w = where(h);
-    const v = w.v.clone(), [lon, lat] = lonLat(v);
+    const v = w.v.clone(), aim = keys && sel ? [sel.lon, sel.lat] : null, [lon, lat] = aim || lonLat(v);
+    // closer over Europe, further away over the oceans, until someone zooms
+    const next = aim ? sel.i : w.at ? w.at.i : w.to ? w.leg - (w.k < .4 ? 1 : 0) : -1, eu = next >= EU0 && next <= EU1;
+    if (eu !== inEU) { inEU = eu; zoomed = false; }
+    if (!zoomed && S.zi !== (eu ? 6 : 3)) { S.zi = eu ? 6 : 3; S.rest = null; }
     if (S.drag || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.06) free = now;
-    if (now - free > 5000 || !free) {   // follow Santa, unless someone has just turned the globe
-      const e = 1 - Math.exp(-dt * 2.6); let dy = (yawFor(lon) - S.yaw) % (2 * Math.PI); if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
-      S.yaw += dy * e; S.pitch += (Math.max(-1, Math.min(1, lat * Math.PI / 180 - 0.06)) - S.pitch) * e; S.vYaw *= 1 - e; S.vPitch *= 1 - e;
+    if (sel && !keys) free = Math.max(free, now - 3500);   // hold still while a stop is being chosen
+    if (aim || now - free > 5000 || !free) {   // follow Santa, unless someone has just turned the globe
+      const e = 1 - Math.exp(-dt * (eu ? 3.6 : 2.6)); let dy = (yawFor(lon) - S.yaw) % (2 * Math.PI); if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+      S.yaw += dy * e; S.pitch += (Math.max(-1, Math.min(1.1, lat * Math.PI / 180 + (eu ? 0.075 : -0.06))) - S.pitch) * e; S.vYaw *= 1 - e; S.vPitch *= 1 - e;
     }
     // the pointer steers the globe only while it moves: a remote lying still must not push Santa out of view
     const P = ctx.pointer; if (Math.hypot(P.x - px, P.y - py) > 6) { px = P.x; py = P.y; movedAt = now; }
-    const x = P.x; if (now - movedAt > 1200) P.x = -1; base(dt, now); P.x = x;
+    // over Europe the cities are close together: only the screen's edges turn it, or a city would slide away from the pointer
+    const x = P.x, inside = (eu || w.pole) && P.x > 110 && P.x < 1810 && P.y > 50; if (sel || Card.open || inside || now - movedAt > 1200) P.x = -1; base(dt, now); P.x = x;
     mat.uniforms.dim.value = 1; mat.uniforms.keep.value.set(0, 0); mat.uniforms.glow.value.set(0, 0);
     globe.children.forEach(o => { if (!keep.has(o) && !o.material?.isShaderMaterial) o.visible = false; });
     // the real Sun for this hour (late December: 23.4 S), so night falls where it really falls
     sun.copy(ll((12 - ((h % 24) + 24) % 24) * 15, -23.4)).applyQuaternion(globe.quaternion);
     const n = Math.round((w.leg + w.k) * PER); done.geometry.setDrawRange(0, n); ahead.geometry.setDrawRange(n, pts.length);
     lamps.material.opacity = 0.75 + 0.25 * Math.sin(now / 420);
+    const z = Math.min(1, (S.dist - 1) / 2.4); done.material.size = 0.13 * z; ahead.material.size = (eu ? 0.15 : 0.07) * z; ahead.material.opacity = eu ? 0.8 : 0.55; lamps.material.size = 0.36 * z; gifts.material.size = 0.15 * z;
+    const got = STOPS.filter(s => h >= s.a || given.has(s.i)).map(s => s.i), gk = got.join();
+    if (gk !== giftKey) { giftKey = gk; gifts.geometry.setIndex(got); } gifts.visible = got.length > 0;
     for (let i = 0; i < N; i++) { const y = i * 3 + 1; sp[y] -= dt * (0.09 + (i % 7) * 0.012); sp[i * 3] += Math.sin(now / 1500 + i) * dt * 0.02; if (sp[y] < -1.05) sp[y] = 1.05; }
     snow.geometry.attributes.position.needsUpdate = true; snow.position.copy(level.camera.position);
 
     // Santa and his house, on the globe
     const cam = level.camera.position, face = u => { const g = globe.localToWorld(u.clone()); return g.dot(cam.clone().sub(g)) > 0; };
-    const p = project(globe.localToWorld(v.clone().multiplyScalar(1.07)), level.camera), k = Math.max(.8, Math.min(1.35, 3.4 / S.dist));
+    const p = project(globe.localToWorld(v.clone().multiplyScalar(1.07)), level.camera), k = Math.max(.8, Math.min(1.12, 3.4 / S.dist));
     if (w.to || w.toPole) { const q = project(globe.localToWorld((w.to ? w.to.v : poleV).clone()), level.camera); if (Math.abs(q.x - p.x) > 12) east = q.x > p.x; }
     santa.classList.toggle('east', east); santa.classList.toggle('drop', !!w.at);
-    place(santa, p.x + (east ? 1 : -1) * 118 * k, p.y - (w.pole ? 40 : 90) * k + (w.pole ? 150 : 0), 400 * k, 220 * k, face(v) && !ctx.gliding);
-    const hp = project(globe.localToWorld(poleV.clone()), level.camera); place(house, hp.x, hp.y - 60, 240 * k, 186 * k, face(poleV) && (w.pole || w.toPole || hp.y > 330));
+    draw(now); place(santa, p.x + (east ? 1 : -1) * 130 * k, p.y - (w.pole ? 40 : 110) * k + (w.pole ? 172 : 0), 540 * k, 270 * k, face(v) && !ctx.gliding && !Card.open);
+    const hp = project(globe.localToWorld(poleV.clone()), level.camera); place(house, hp.x, hp.y - 60, 240 * k, 186 * k, !Card.open && face(poleV) && !ctx.gliding && (w.pole || w.toPole || hp.y > 330));
+
+    // the stop nearest to the pointer, while the pointer is moving about
+    if (!armed && Math.hypot(P.x - from.x, P.y - from.y) > 40) armed = true;
+    if (keys && Math.hypot(P.x - from.x, P.y - from.y) > 40) { keys = false; armed = true; select(null); }
+    if (!keys && !busy) {
+      let best = null, bd = 95;
+      if (armed && !Card.open && P.x >= 0 && now - movedAt < 3000 && (!T.hovered || T.hovered === city)) for (const s of STOPS) {
+        if (!face(s.v)) continue; const q = project(globe.localToWorld(s.v.clone()), level.camera), d = Math.hypot(q.x - P.x, q.y - P.y) - (s === sel ? 14 : 0); if (d < bd) { bd = d; best = s; }
+      }
+      select(best);
+    }
+    const sp2 = sel && project(globe.localToWorld(sel.v.clone()), level.camera);
+    place(city, sp2 ? sp2.x : 0, sp2 ? sp2.y : 0, 220, 220, !!sel && !Card.open && !ctx.gliding && face(sel.v));
+    city.classList.toggle('low', !!sp2 && sp2.y > 800);   // near the bottom buttons the name goes above
+    if (sel) { setText(city.querySelector('b'), T.t(sel.name)); setText(city.querySelector('.cn i'), h >= sel.a ? L('Já tem presentes!', 'Has its presents!') : L('O Pai Natal chega às ', 'Santa comes at ') + hhmm(sel.a)); }
 
     // words
     const key = keyOf(w), T1 = el('.sa-top b'), T2 = el('.sa-top span');
@@ -233,15 +331,15 @@ function makeSanta(ctx) {
     setText(el('.sa-home span'), left > 0 ? (trip0 ? L('Já falta pouco', 'Getting closer') : L('faltam ', 'in ') + span(23 - h)) : h < HOME.b ? L('Chiu… a dormir!', 'Shh… sleep tight!') : L('Procura os presentes', 'Look for presents'));
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
-    place(trip, 176, 400, 250, 240, !ctx.gliding);
-    if (key !== lastKey && !ctx.gliding) { lastKey = key; if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
+    place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
+    if (key !== lastKey && !ctx.gliding && !Card.open && !busy) { lastKey = key; if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
     label();
     return true;
   };
   level.scroll = undefined;
-  level.wheel = d => { if (d > 0) S.zi = Math.min(5, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
+  level.wheel = d => { if (Card.open) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
   level.switchTo = null; level.pick = () => {};
-  const drop = level.dispose; level.dispose = () => { hush(); try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
+  const drop = level.dispose; level.dispose = () => { removeEventListener('keydown', onKey, true); hush(); try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
   return level;
 }
 register('santa', makeSanta);
