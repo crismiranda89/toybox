@@ -71,8 +71,8 @@ function runClock() {
   for (let i = 0; i < RUN.length - 1; i++) { const [a, v] = RUN[i], d = (RUN[i + 1][0] - a) / v; if (t < d) return Date.UTC(2026, 11, 24) + (a + t * v) * 1000; t -= d; }
   run0 = 0; return 0;
 }
-// The rehearsal: on 24 December 2026 the night runs 6 h 20 min early until 16:59:30, so he lands at 16:40 instead of 23:00.
-const early = () => { const n = Date.now(); return !skew && n > Date.UTC(2026, 11, 24, 16) && n < Date.UTC(2026, 11, 24, 16, 59, 30) ? 228e5 : 0; };
+// The rehearsal: on 24 December 2026 the night runs 6 h 10 min early until 17:09:30, so he lands at 16:50 instead of 23:00.
+const early = () => { const n = Date.now(); return !skew && n > Date.UTC(2026, 11, 24, 16) && n < Date.UTC(2026, 11, 24, 17, 9, 30) ? 222e5 : 0; };
 const clock = () => run0 && runClock() || Date.now() + (skew || early());
 const seasonYear = () => { const d = new Date(clock()); return d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 const eve = () => Date.UTC(seasonYear(), 11, 24);
