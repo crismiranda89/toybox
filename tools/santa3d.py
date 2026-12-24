@@ -1,5 +1,5 @@
 # Santa, his sleigh and two reindeer, modelled and animated here (no downloaded models).
-# blender -b --factory-startup -P tools/santa3d.py -- <outdir> [still|deer|sleigh] [width]
+# blender -b --factory-startup -P tools/santa3d.py -- <outdir> [still|loop|idle] [width] [first] [step]
 import bpy, math, sys, random
 from mathutils import Vector, Matrix, Euler
 A = sys.argv[sys.argv.index('--') + 1:]
@@ -201,6 +201,10 @@ def deer(x, y, phase, red):
             ball((-.015, 0, -L2 - .05), (.07, .058, .062), 'hoof', kn)
             legs.append((hip, kn, front, d))
     def pose(t):   # t 0..1, one gallop
+        if WHAT == 'idle':   # standing on a roof: breathing, looking about
+            v = 2 * pi * (t + phase); r.location.z = .93; b.rotation_euler = (0, .012 * math.sin(v), 0); h.rotation_euler = (.05 * math.sin(v), .07 * math.sin(v + 1), .16 * math.sin(v))
+            for hip, kn, front, d in legs: hip.rotation_euler = (0, .05 * d, 0); kn.rotation_euler = (0, -.05 * d, 0)
+            return
         w = 2 * pi * (t + phase)
         r.location.z = 1.12 + .075 * math.sin(w + .4); b.rotation_euler = (0, .10 * math.sin(w), 0); h.rotation_euler = (0, -.10 * math.sin(w + .5), 0)
         for hip, kn, front, d in legs:
@@ -248,8 +252,10 @@ if WHAT == 'measure': sys.exit()
 if WHAT == 'still':
     for p in poses: p(.1)
     sleighpose(.1); shoot('still')
-else:   # loop <first> <step>: every <step>-th of 24 frames, two gallops in one loop
+else:   # loop|idle <first> <step>: every <step>-th of 24 frames, two gallops in one loop
     N = 24; first, step = int(A[3]), int(A[4])
     for i in range(first, N, step):
-        for p in poses: p((2 * i / N) % 1)
-        sleighpose(i / N); shoot(f'f-{i:02d}')
+        for p in poses: p((2 * i / N) % 1 if WHAT == 'loop' else i / N)
+        sleighpose(i / N)
+        if WHAT == 'idle': root.location.z = 0; root.rotation_euler = (0, 0, 0)
+        shoot(f'{WHAT[0]}-{i:02d}')
