@@ -224,6 +224,8 @@ function makeSanta(ctx) {
   const home = makeHouse(ui.parentNode, GIFT, chime); let landT = 0, leaveT = 0, review = null, rt = null;
   if (ctx.Q.get('review')) import('./santa-review.js').then(m => { review = m.makeReview(ui.parentNode); });   // a time bar to look at the landing
   const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; zoomed = false; jingle(); } });
+  // "Review the landing" opens the time bar without typing an address; only until 18:00 on 24 December 2026 (Lisbon = UTC)
+  const REVIEW_END = Date.UTC(2026, 11, 24, 18), rev = makeHit({ cls: 'trip rev', dwell: 1200, onChoose: () => { const q = new URLSearchParams(location.search); q.set('level', 'santa'); q.set('review', '1'); q.delete('trip'); location.search = q; } }); let revLabel = '';
   let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
@@ -348,6 +350,8 @@ function makeSanta(ctx) {
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
     place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
+    if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever a aterragem', 'Review the landing')}`; }
+    place(rev, 176, 670, 250, 240, !ctx.gliding && !Card.open && !trip0 && clock() < REVIEW_END);
     if (key !== lastKey && !ctx.gliding && !Card.open && !busy) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
     label();
     return true;
