@@ -88,7 +88,7 @@ export function where(h) {
 const lonLat = v => [Math.atan2(v.z, -v.x) * 180 / Math.PI - 180, Math.asin(Math.max(-1, Math.min(1, v.y))) * 180 / Math.PI];
 
 // ---------- voice: recorded pt-PT clips, the device's voice for English ----------
-let lines = null, player = null;
+let lines = null, player = null, laughEnd = 0;
 const linesReady = fetch('santa-lines.json').then(r => r.json()).then(j => { lines = j; }).catch(() => {});
 function hush() { hushPlace(); if (player) { player.pause(); player = null; } }
 async function say(key) {
@@ -97,15 +97,25 @@ async function say(key) {
   if (T.lang !== 'pt') return T.speak(l[1]);
   player = new Audio(`audio/santa/${key}.mp3`); player.play().catch(() => T.speak(l[0]));
 }
+// a real laugh (audio/santa/laugh1..5.mp3, see CREDITS.md), another one each time, then a few words
+const LAUGHS = [4, 1, 5, 2, 3]; let laughed = 0;
+const laughClip = () => { const a = new Audio(`audio/santa/laugh${LAUGHS[laughed % LAUGHS.length]}.mp3`); a.preload = 'auto'; return a; };
+let nextLaugh = null;
+function laugh(then) {
+  hush(); try { speechSynthesis.cancel(); } catch (e) {}
+  const a = player = nextLaugh || laughClip(); laughed++; nextLaugh = laughClip(); laughEnd = performance.now() + 5000;
+  a.onended = () => { if (player === a) { laughEnd = performance.now() + 1500; then(); } };
+  a.play().catch(() => { if (player === a) { laughEnd = 0; say('hoho'); } });
+}
 // sleigh bells: "Jingle Bells" (J. Pierpont, 1857, public domain)
-function jingle() {
+function jingle(vol = 1, wait = 0.05) {
   const ac = T._ac; if (!ac || ac.state !== 'running') return;
   const n = [[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, .5], [659, 3]];
-  let t = ac.currentTime + 0.05;
+  let t = ac.currentTime + wait;
   for (const [f, d] of n) {
     for (const [m, g] of [[1, .07], [2.76, .022], [5.4, .01]]) {
       const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f * m; o.connect(a); a.connect(ac.destination);
-      a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0004, t + 0.7); o.start(t); o.stop(t + 0.75);
+      a.gain.setValueAtTime(g * vol, t); a.gain.exponentialRampToValueAtTime(0.0004, t + 0.7); o.start(t); o.stop(t + 0.75);
     }
     t += d * 0.2;
   }
@@ -150,6 +160,7 @@ css.textContent = `
   .hit.city .cn { position: absolute; left: 50%; top: 158px; transform: translateX(-50%); padding: 8px 26px 10px; border-radius: 26px; background: rgba(10,18,44,.88); border: 3px solid rgba(255,214,110,.8); color: #fff; font-size: 34px; font-weight: 800; white-space: nowrap; text-align: center; line-height: 1.15; }
   .hit.city.low .cn { top: auto; bottom: 158px; }
   .hit.city .cn i { display: block; font-style: normal; font-size: 26px; color: #ffe6a3; }
+  .sa-info { position: absolute; left: 690px; right: 460px; bottom: 34px; text-align: center; font: 600 22px/1.35 ui-monospace, Menlo, monospace; color: #dfe8ff; opacity: .75; white-space: pre; pointer-events: none; z-index: 9; } .sa-info[hidden] { display: none; }
   .hit.trip { border-radius: 34px; background: rgba(10,18,44,.85); border: 4px solid rgba(255,214,110,.8); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 32px; font-weight: 800; text-align: center; line-height: 1.1; }
   .hit.trip svg { width: 84px; height: 84px; } .hit.trip.tb-hover { border-color: #ffe14d; background: rgba(40,58,110,.92); }
   @keyframes saBob { 0%,100% { transform: translateY(-9px) rotate(1.5deg); } 50% { transform: translateY(9px) rotate(-2deg); } }
@@ -212,9 +223,9 @@ function makeSanta(ctx) {
   const house = makeHit({ cls: 'pole', dwell: 1100, html: HOUSE, onChoose: () => { again(house, 'hop', 1600); chime(); say('casa'); } });
   // one target for all the stops: it sits on the stop nearest to the pointer (in Europe they are close together)
   const city = makeHit({ cls: 'city', dwell: 1100, html: `<div class="cg">${GIFT}</div><div class="cn"><b></b><i></i></div>`, onChoose: () => visit() });
-  let laughs = 0;
+  let laughs = 0; nextLaugh ||= laughClip();
   const santa = makeHit({ cls: 'santa', dwell: 900, html: `<div class="fly"><div class="bob">${SLEIGH}</div></div>` + `<div class="gf">${GIFT}</div>`.repeat(3),
-    onChoose: () => { again(santa, 'loop', 1550); again(santa, 'gifts', 4500); jingle(); const n = laughs++ % 3; if (n === 1) tell(); else say(n ? 'hoho2' : 'hoho'); } });
+    onChoose: () => { again(santa, 'loop', 1550); again(santa, 'gifts', 4500); jingle(.3, .5); const n = laughs++ % 3; laugh(() => n === 1 ? tell() : say(n && w.to ? 'renas' : 'natal')); } });
   const film = new Image(), still = new Image(), pen = santa.querySelector('canvas').getContext('2d'); let shown = ''; film.src = SHEET.src;
   const draw = (now, idle) => {   // the next picture of the loop
     const [A, im] = idle && still.naturalWidth ? [IDLE, still] : [SHEET, film], i = Math.floor(now * A.fps / 1000) % A.n, k = A.src + i; if (k === shown || !im.complete || !im.naturalWidth) return; shown = k;
@@ -229,6 +240,10 @@ function makeSanta(ctx) {
   let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
+  // until 18:00 on 24 December 2026: one small line with the numbers of this screen, for a photo of the TV
+  const info = Object.assign(document.createElement('div'), { className: 'sa-info' }), dpr = devicePixelRatio || 1; ui.append(info);
+  const showInfo = () => { info.hidden = clock() >= REVIEW_END; const c = ctx.renderer?.domElement; setText(info, `${innerWidth}x${innerHeight} x${+dpr.toFixed(2)} = ${Math.round(innerWidth * dpr)}x${Math.round(innerHeight * dpr)}  ·  screen ${screen.width}x${screen.height}\nglobe ${c?.width}x${c?.height}  ·  ${Math.round(ctx.fps?.() || 0)} fps`); };
+  const infoTimer = setInterval(showInfo, 1000);
   // the whole trip in about 100 s: slower over Europe, where the stops are close together
   const pace = i => i === HOME.i ? [1.7, 15] : i >= EU0 && i <= EU1 ? [1.7, 1.2] : [1.7, 0.8];   // seconds per flight, per stop
   const tripHour = () => {
@@ -352,14 +367,14 @@ function makeSanta(ctx) {
     place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
     if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever a aterragem', 'Review the landing')}`; }
     place(rev, 176, 670, 250, 240, !ctx.gliding && !Card.open && !trip0 && clock() < REVIEW_END);
-    if (key !== lastKey && !ctx.gliding && !Card.open && !busy) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
+    if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd)) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
     label();
     return true;
   };
   level.scroll = undefined;
   level.wheel = d => { if (Card.open || landT) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
   level.switchTo = null; level.pick = () => {};
-  const drop = level.dispose; level.dispose = () => { removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
+  const drop = level.dispose; level.dispose = () => { clearInterval(infoTimer); info.remove(); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
   return level;
 }
 register('santa', makeSanta);

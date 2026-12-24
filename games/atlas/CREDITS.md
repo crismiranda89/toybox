@@ -108,3 +108,6 @@ Outlines of the European countries (`assets/europe.json`) and of Japan (`assets/
 https://www.naturalearthdata.com/ (made simpler with `tools/make-europe-borders.py`).
 
 Voice of the places (`audio/places/`): recorded by us with `tools/make-places-audio.py`.
+
+Santa's laughs (`audio/santa/laugh1..5.mp3`): "Santa Claus, Oh Oh Oh" #1 to #5, Joseph Sardin, BigSoundBank, CC0 (public domain),
+https://bigsoundbank.com/santa-claus-oh-oh-oh-4-s2077.html (made deeper and warmer with `tools/make-santa-laughs.py`).
