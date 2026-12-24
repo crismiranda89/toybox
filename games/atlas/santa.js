@@ -64,14 +64,16 @@ const START = 8.3, END = 34.2, HOME = STOPS.find(s => s.id === 'guimaraes'), pol
 const skew = ctx.Q.get('now') ? Date.parse(ctx.Q.get('now')) - Date.now() : 0;
 // "Review from Spain", only until 18:00 on 24 December 2026 (Lisbon = UTC): Santa's own clock goes to 22:34 that night and runs
 // ahead, so what plays is what plays at 23:00. [seconds after midnight, how fast], normal speed for the landing and the take-off.
-const REVIEW_END = Date.UTC(2026, 11, 24, 18), RUN = [[81253, 60], [82790, 1], [82830, 240], [83875, 1], [83892, 0]];
+const REVIEW_END = Date.UTC(2026, 11, 24, 18), RUN = [[81253, 60], [82022, 260], [82796, 1], [82830, 240], [83875, 1], [83892, 0]];
 let run0 = 0;
 function runClock() {
   let t = (performance.now() - run0) / 1000;
   for (let i = 0; i < RUN.length - 1; i++) { const [a, v] = RUN[i], d = (RUN[i + 1][0] - a) / v; if (t < d) return Date.UTC(2026, 11, 24) + (a + t * v) * 1000; t -= d; }
   run0 = 0; return 0;
 }
-const clock = () => run0 && runClock() || Date.now() + (skew || 0);
+// The rehearsal: on 24 December 2026 the night runs 6 h 20 min early until 16:59:30, so he lands at 16:40 instead of 23:00.
+const early = () => { const n = Date.now(); return !skew && n > Date.UTC(2026, 11, 24, 16) && n < Date.UTC(2026, 11, 24, 16, 59, 30) ? 228e5 : 0; };
+const clock = () => run0 && runClock() || Date.now() + (skew || early());
 const seasonYear = () => { const d = new Date(clock()); return d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 const eve = () => Date.UTC(seasonYear(), 11, 24);
 const hoursNow = () => (clock() - eve()) / 3.6e6;
@@ -200,7 +202,7 @@ const L = (pt, en) => T.lang === 'pt' ? pt : en;
 const label = () => setText(btn.querySelector('.tb-label'), ctx.name === 'santa' ? L('Planeta Terra', 'Planet Earth') : L('Pai Natal', 'Santa'));
 document.addEventListener('langchange', label); setTimeout(label, 0);
 
-const hhmm = h => new Date(eve() + h * 3.6e6).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
+const hhmm = h => new Date(eve() + h * 3.6e6 - (run0 ? 0 : early())).toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' });
 const span = h => { const m = Math.max(1, Math.ceil(h * 60 - 1e-6)); return m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.floor(m % 1440 / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
 const sleeps = () => { const d = +new Date(clock()).toLocaleDateString('en-GB', { timeZone: 'Europe/Lisbon', day: 'numeric' }); return 25 - d; };
 
@@ -283,13 +285,15 @@ function makeSanta(ctx) {
     const s = sel; if (!s || busy || landT || Card.open || ctx.gliding) return;
     busy = true; city.classList.add('got'); hush(); setTimeout(chime, 420);
     setTimeout(() => {
-      busy = false; if (ctx.name !== 'santa') return; given.add(s.i);
+      busy = false; if (ctx.name !== 'santa' || landT) return; given.add(s.i);   // no photo over the landing
+     
       const d = s.card && cardOf(s.card); if (!d) { say('n_' + s.id); rearm(); return; }
       Card.show({ title: d.name, kid: d.line, more: credit(s.card), pic: photo(s.card), side: 'left', cls: 'photo', say: () => sayPlace(s.card, `${T.t(d.name)}. ${T.t(d.line)}`), onClose: () => { hush(); rearm(); } });
     }, 950);
   }
   // left/right walk along the route, Enter opens; up/down go to the other buttons
   function onKey(e) {
+    if (ctx.name === 'santa' && (run0 || landT && performance.now() - landT < 25000) && T.soundOn() && /^(Arrow|Enter|OK)/.test(e.key)) { e.stopPropagation(); e.preventDefault(); return; }   // nothing to choose in the review or while he lands
     if (ctx.name !== 'santa' || landT || Card.open || ctx.gliding) return;
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], f = document.querySelector('.tb-focus');
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { keys = false; select(null); free = 0; return; }
@@ -310,7 +314,7 @@ function makeSanta(ctx) {
     const h = trip0 ? tripHour() : hoursNow(); w = where(h);
     if (HOME.a - h < .4 && h < HOME.b) { home.load(); if (!still.src) still.src = IDLE.src; }
     const atHome = w.at === HOME;
-    if (atHome && !landT && !Card.open && !ctx.gliding) { landT = now; select(null); keys = false; free = 0; }
+    if (atHome && !landT && !ctx.gliding) { Card.hide(); landT = now; select(null); keys = false; free = 0; }
     if (landT && !leaveT && !atHome) leaveT = now;
     if (landT && leaveT && (now - leaveT > 3400 || leaveT - landT < 2500)) { landT = leaveT = 0; home.hide(santa); S.rest = null; inEU = null; globe.visible = snow.visible = true; }
     ui.classList.toggle('home', !!landT && now - landT > 1500); ui.classList.toggle('away', !!leaveT);
@@ -369,14 +373,14 @@ function makeSanta(ctx) {
 
     // words
     document.body.classList.toggle('sa-film', !!run0);
-    const key = keyOf(w), T1 = el('.sa-top b'), T2 = el('.sa-top span');
+    const town = s => T.t(s.name).split(',')[0], key = keyOf(w), T1 = el('.sa-top b'), T2 = el('.sa-top span');
     if (w.at) { setText(T1, L('O Pai Natal chegou!', 'Santa is here!')); setText(T2, T.t(w.at.name) + (w.at === HOME ? L(' · Chiu… a dormir!', ' · Shh… sleep tight!') : '')); }
-    else if (w.to) { setText(T1, L('O Pai Natal está a voar!', 'Santa is flying!')); setText(T2, L('A seguir: ', 'Next: ') + T.t(w.to.name) + (trip0 ? '' : ` · ${hhmm(w.to.a)}`)); }
-    else if (w.toPole) { setText(T1, L('Está a voltar para casa', 'He is flying home')); setText(T2, L('Feliz Natal!', 'Merry Christmas!')); }
+    else if (w.to) { setText(T1, `${w.leg ? town(STOPS[w.leg - 1]) : L('Polo Norte', 'North Pole')} → ${town(w.to)}`); setText(T2, trip0 ? L('O Pai Natal está a voar!', 'Santa is flying!') : L('O Pai Natal chega às ', 'Santa comes at ') + hhmm(w.to.a)); }
+    else if (w.toPole) { setText(T1, `${town(STOPS[STOPS.length - 1])} → ${L('Polo Norte', 'North Pole')}`); setText(T2, L('Está a voltar para casa. Feliz Natal!', 'He is flying home. Merry Christmas!')); }
     else if (w.pole === 'after') { setText(T1, L('O Pai Natal está a descansar', 'Santa is resting')); setText(T2, L('Feliz Natal!', 'Merry Christmas!')); }
     else { const s = sleeps(); setText(T1, L('O Pai Natal está no Polo Norte', 'Santa is at the North Pole')); setText(T2, L(`Sai daqui a ${span(START - h)}`, `He leaves in ${span(START - h)}`) + (s > 0 ? L(` · ${s === 1 ? 'falta 1 noite' : `faltam ${s} noites`}`, ` · ${s} sleep${s === 1 ? '' : 's'} to go`) : '')); }
     const left = HOME.a - h; setText(el('.sa-home b'), 'Guimarães');
-    setText(el('.sa-home i'), left > 0 ? '23:00' : h < HOME.b ? L('Está aqui!', 'Here!') : L('Já passou!', 'Done!'));
+    setText(el('.sa-home i'), left > 0 ? hhmm(23) : h < HOME.b ? L('Está aqui!', 'Here!') : L('Já passou!', 'Done!'));
     setText(el('.sa-home span'), left > 0 ? (trip0 ? L('Já falta pouco', 'Getting closer') : L('faltam ', 'in ') + span(23 - h)) : h < HOME.b ? L('Chiu… a dormir!', 'Shh… sleep tight!') : L('Procura os presentes', 'Look for presents'));
     const tl = (trip0 ? 'x' : 'p') + T.lang;
     if (tl !== tripLabel) { tripLabel = tl; trip.innerHTML = trip0 ? `<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="4" fill="#ffd66e"/></svg>${L('Parar', 'Stop')}` : `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#ffd66e" stroke-width="4"/><path d="M19 14l15 10-15 10z" fill="#ffd66e"/></svg>${L('Ver a viagem', 'See the trip')}`; }
@@ -388,7 +392,7 @@ function makeSanta(ctx) {
     return true;
   };
   level.scroll = undefined;
-  level.wheel = d => { if (Card.open || landT) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
+  level.wheel = d => { if (Card.open || landT || run0) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
   level.switchTo = null; level.pick = () => {};
   const drop = level.dispose; level.dispose = () => { run0 = 0; clearInterval(muteTimer); mute.remove(); document.removeEventListener('soundon', onSound); document.body.classList.remove('sa-film'); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
   return level;
