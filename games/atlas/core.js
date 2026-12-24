@@ -5,7 +5,7 @@ import * as THREE from './vendor/three.module.min.js';
 const T = window.Toybox;
 const Q = new URLSearchParams(location.search);
 const ORDER = ['galaxy', 'earth', 'country'];   // main continuous scroll path: Big Bang -> Earth -> Country ('solar' is an optional glass toggle!)
-const QKEY = 'atlas.q';
+try { localStorage.removeItem('atlas.q'); } catch (e) {}   // it used to keep the lower quality for ever
 
 export const ctx = {
   THREE, T, Q, renderer: null, level: null, name: '', quality: 1, gl: true,
@@ -31,7 +31,7 @@ export function register(name, factory) { LEVELS[name] = factory; }
 const loader = new THREE.TextureLoader();
 export function tex(file, srgb = true) {
   const t = loader.load('assets/' + file);
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = localStorage.getItem(QKEY) === '0.75' ? 2 : 8;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = ctx.quality < 1 ? 2 : 8;
   return t;
 }
 export function glowTex(inner, outer, size = 128) {
@@ -159,12 +159,11 @@ function makeRenderer() {
   try {
     const t = document.createElement('canvas');
     if (!t.getContext('webgl2')) return null;   // three r187 needs WebGL 2 (A0)
-    return new THREE.WebGLRenderer({ canvas, antialias: localStorage.getItem(QKEY) !== '0.75', powerPreference: 'high-performance' });
+    return new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) { return null; }
 }
 ctx.renderer = makeRenderer();
 ctx.gl = !!ctx.renderer;
-ctx.quality = localStorage.getItem(QKEY) === '0.75' ? 0.75 : 1;
 function applyQuality() { if (ctx.renderer) { ctx.renderer.setPixelRatio(ctx.quality); ctx.renderer.setSize(1920, 1080, false); } }
 applyQuality();
 if (ctx.renderer) {
@@ -329,7 +328,7 @@ addEventListener('keydown', e => { ctx.lastInput = performance.now(); ctx.level?
 // ---------- loop: pauses (10 fps) when nothing moves for 10 s ----------
 const probe = Q.get('probe') === '1' ? document.getElementById('probe') : null;
 if (probe) probe.style.display = 'block';
-let last = performance.now(), frames = [], slowSince = 0, lastRender = 0;
+let last = performance.now(), frames = [], slowSince = 0, lastRender = 0, seen = null, settled = 0;
 function fps(now, ms = 1000) { const f = frames.filter(t => t >= now - ms); return f.length > 1 ? (f.length - 1) * 1000 / (f[f.length - 1] - f[0]) : 0; }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -342,11 +341,12 @@ function loop(now) {
   if (ctx.renderer && ctx.level.scene) ctx.renderer.render(ctx.level.scene, ctx.level.camera);
   frames.push(now); while (frames.length && frames[0] < now - 3000) frames.shift();
   if (!busy) { slowSince = 0; return; }
-  // automatic quality step: < 40 fps for 2 s → 0.75 canvas scale (stored)
+  // automatic quality step: < 40 fps for 4 s, not while a level is still loading → 0.75 canvas scale until the page is opened again
+  if (ctx.level !== seen) { seen = ctx.level; settled = now + 8000; slowSince = 0; }
   const f = fps(now);
-  if (ctx.renderer && ctx.quality === 1 && frames.length > 30 && f < 40) {
+  if (ctx.renderer && ctx.quality === 1 && now > settled && frames.length > 8 && f < 40) {
     if (!slowSince) slowSince = now;
-    else if (now - slowSince > 2000) { ctx.quality = 0.75; localStorage.setItem(QKEY, '0.75'); applyQuality(); slowSince = 0; ctx.level.qualityChanged?.(); }
+    else if (now - slowSince > 4000) { ctx.quality = 0.75; applyQuality(); slowSince = 0; ctx.level.qualityChanged?.(); }
   } else slowSince = 0;
 }
 if (probe) setInterval(() => {
@@ -354,6 +354,7 @@ if (probe) setInterval(() => {
   window.atlasProbe = { level: ctx.name, fps: +fps(now).toFixed(1), calls: info?.calls ?? 0, tris: info?.triangles ?? 0, quality: ctx.quality };
   probe.textContent = `level ${ctx.name}  fps ${fps(now).toFixed(1)}  draw calls ${info?.calls ?? '-'}  quality ${ctx.quality}${ctx.gl ? '' : '  (no WebGL)'}`;
 }, 500);
+ctx.fps = () => fps(performance.now());
 window.atlas = ctx;
 
 export function start(first, opts) {
