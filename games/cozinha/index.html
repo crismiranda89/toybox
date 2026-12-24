@@ -104,6 +104,7 @@
 </section>
 
 <script src="../../shared/remote.js"></script>
+<script src="../../shared/voice.js"></script>
 <script src="art.js"></script>
 <script>
 (() => {
@@ -128,7 +129,7 @@
       .then(a => a && ctx() ? new Promise(ok => ctx().decodeAudioData(a, ok, () => ok(null))) : null).catch(() => null);
     return bufs[n];
   }
-  function stop() { token++; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } try { speechSynthesis.cancel(); } catch (e) { } document.body.classList.remove('talk'); }
+  function stop() { token++; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } T.hush(); document.body.classList.remove('talk'); }
   const line = k => (LINES[k] ? (T.lang === 'en' ? LINES[k][1] : LINES[k][0]) : '');
   async function clip(n, my) {
     if (T.lang === 'en' || AUTO) {   // TV voice for English; the bot doesn't wait for audio

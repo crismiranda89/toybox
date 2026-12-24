@@ -1,9 +1,9 @@
 """Recorded voice for the 20-minute round (shared/round.js): English with Kokoro (local, af_heart),
-Portuguese (Portugal) with the house's Azure vault voice pt-PT-RaquelNeural (the voice Jarvis speaks with).
+Portuguese (Portugal) with Duarte, the voice Jarvis speaks with (duarte.py).
 Run EN:  HF_HOME=".../kokoro-tts/hf" ".../kokoro-tts/.venv/bin/python" round-voice.py en
 Run PT:  /usr/bin/python3 round-voice.py pt
 Writes ../shared/sounds/<line>-<lang>.mp3 (silence trimmed, loudness matched)."""
-import sys, subprocess, tempfile, urllib.request, json
+import sys, subprocess, tempfile
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / 'shared' / 'sounds'
@@ -32,13 +32,10 @@ def en():
 
 
 def pt():
-    card = (Path.home() / 'house-messages' / 'data' / 'private' / 'azure_card').read_text().strip()
+    from duarte import say
     for k, v in LINES.items():
-        r = urllib.request.Request('http://127.0.0.1:8797/tts', json.dumps({'voice': 'pt-PT-RaquelNeural', 'text': v['pt'], 'rate': 1.0}).encode(),
-                                   {'Content-Type': 'application/json', 'X-Access-Card': card})
-        body = urllib.request.urlopen(r, timeout=60).read()
-        with tempfile.NamedTemporaryFile(suffix='.audio') as f:
-            f.write(body); f.flush(); finish(f.name, OUT / f'{k}-pt.mp3')
+        with tempfile.NamedTemporaryFile(suffix='.mp3') as f:
+            f.write(say(v['pt'])); f.flush(); finish(f.name, OUT / f'{k}-pt.mp3')
 
 
 if __name__ == '__main__':

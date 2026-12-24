@@ -204,6 +204,7 @@
 <div class="say" id="say"></div>
 
 <script src="../../shared/remote.js"></script>
+<script src="../../shared/voice.js"></script>
 <script>
 (function () {
   'use strict';
@@ -244,7 +245,7 @@
       .then(a => a && ctx() ? new Promise(ok => ctx().decodeAudioData(a, ok, () => ok(null))) : null).catch(() => null);
     return bufs[n];
   }
-  function stop() { token++; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } document.body.classList.remove('talk'); }
+  function stop() { token++; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } T.hush(); document.body.classList.remove('talk'); }
   async function clip(n, my) {
     const b = await load(n);
     if (my !== token || !b || !ctx()) { if (!b && SAYS[n]) T.speak(SAYS[n], 'pt'); return; }

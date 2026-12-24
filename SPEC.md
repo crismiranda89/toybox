@@ -10,7 +10,7 @@ clicking is hard for little hands, so **nothing needs a click**: hover = choose,
 - Include `shared/remote.js` (relative path). Choosable things get `data-dwell`; react with `el.addEventListener('choose', …)`.
   Clicks, Enter and D-pad arrows also work through it. `document` gets a `back` event for the remote's Back button.
 - Language: `Toybox.lang` ('pt' | 'en'), `Toybox.setLang()`, `Toybox.t({pt, en})`, `langchange` event. Default pt. Every page shows a PT/EN toggle (flags or "PT | EN").
-- `Toybox.speak(text)` reads aloud (best effort, the TV may have no voice); always show the text too. `Toybox.beep()` for sfx.
+- `Toybox.speak(text)` reads aloud; always show the text too. Portuguese is recorded (Duarte): `shared/voice.js` after `remote.js`, and every new Portuguese line goes in `tools/make-voice-audio.py`, then run it (a line with no recording warns in the console). English uses the device's voice. `Toybox.hush()` stops it, `Toybox.talking()` asks. `Toybox.beep()` for sfx.
 - Every game has a big Home button (top-left) back to the landing page `../../index.html` (Wonder Lab games go back to `../../lab/index.html`).
 - No losing, no timers that punish, no scary things. Celebrate (confetti, sounds) on success.
 - Performance: the TV is a weak Mali-G52 GPU. Prefer DOM/SVG or a single 2D canvas; no full-screen blur/shadow filters animating every frame; keep it smooth.

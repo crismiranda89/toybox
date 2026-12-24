@@ -2,12 +2,11 @@
 """Make the pre-recorded voice clips for games/junta (Junta e Lê).
 Voice: Jarvis's /api/say (pt-PT neural voice), trimmed and slowed a little with ffmpeg.
 Existing clips are kept; delete one to remake it. Usage: python3 tools/make-junta-audio.py"""
-import json, os, ssl, subprocess, sys, tempfile, unicodedata, urllib.parse, urllib.request
+import json, os, subprocess, sys, tempfile, unicodedata
+from duarte import say
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "games", "junta")
 OUT = os.path.join(ROOT, "audio")
-SAY = "https://localhost:8444/api/say?text="
-CTX = ssl._create_unverified_context()          # Jarvis's local self-signed certificate
 
 
 def slug(t):
@@ -39,7 +38,7 @@ def make(name, text, tempo):
     dst = os.path.join(OUT, name + ".mp3")
     if os.path.exists(dst):
         return False
-    raw = urllib.request.urlopen(SAY + urllib.parse.quote(text), context=CTX, timeout=60).read()
+    raw = say(text)
     with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
         f.write(raw); f.flush()
         trim = "silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.06"

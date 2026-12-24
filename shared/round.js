@@ -5,7 +5,7 @@
 // - A thin sunny bar along the top edge fills as the round goes; one minute before the end a voice says so.
 // - At the end: a celebration (stars, chime, "Great job!") and one big Home button. Nothing is lost:
 //   the page gets a 'tb-roundend' event first (Magic Paint saves the drawing there).
-// - Voice: recorded clips in shared/sounds/<line>-<en|pt>.mp3 (Kokoro EN, pt-PT Raquel; tools/round-voice.py) and a
+// - Voice: recorded clips in shared/sounds/<line>-<en|pt>.mp3 (Kokoro EN, pt-PT Duarte; tools/round-voice.py) and a
 //   jingle (yay.mp3, ACE-Step; tools/round-sfx.py), in the chosen language. TVs often have no speech voices.
 // - Grown-ups: a small dark button on the end screen asks the Pulse Rail quiz ("What is the meaning of the
 //   universe?", 42, typed with the number keys or the on-screen pad) and gives a fresh 20 minutes.
@@ -23,7 +23,7 @@
   function clip(name) { return clips[name] || (clips[name] = Object.assign(new Audio(SND + name + '.mp3'), { preload: 'auto' })); }
   // play a recorded line in the current language; fall back to the TV's speech voice if the file cannot play
   function say(line, text) {
-    try { speechSynthesis.cancel(); } catch (e) { }
+    if (T.hush) T.hush(); else try { speechSynthesis.cancel(); } catch (e) { }
     const a = clip(line + '-' + (T.lang === 'pt' ? 'pt' : 'en'));
     a.currentTime = 0;
     const p = a.play(); if (p && p.catch) p.catch(() => T.speak(T.t(text)));

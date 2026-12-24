@@ -65,7 +65,7 @@
   }
   function clearSleepTimers(el) { (sleepTimers.get(el) || []).forEach(clearTimeout); sleepTimers.delete(el); }
   // card speech still going (or about to start): waking Hear/Close now would cut the fact off
-  const busyTalking = () => { if (sayPending) return true; try { return speechSynthesis.speaking || speechSynthesis.pending; } catch (e) { return false; } };
+  const busyTalking = () => { if (sayPending) return true; return T.talking(); };
   function sleepTile(el) {
     gate(el, 'sleep', true); sleeping.add(el); el.classList.add('asleep');
     clearSleepTimers(el);
@@ -291,7 +291,7 @@
     home.dataset.dwell = '800';
     fieldTiles().forEach(t => { t.dataset.dwell = ''; gate(t, 'modal', false); });
     if (fieldFocus && fieldFocus.isConnected) fieldFocus.classList.add('tb-focus'); fieldFocus = null;
-    try { speechSynthesis.cancel(); } catch (e) { }
+    T.hush();
     // the wand is now resting on Home or some animal: don't let it fire by itself
     sleepUnder(fieldTiles().concat(home));
     maybeParty();
@@ -509,7 +509,7 @@
   function regreet() {
     if (greeted) return; greeted = true;
     removeEventListener('pointermove', regreet); removeEventListener('keydown', regreet);
-    try { if (!speechSynthesis.speaking && !speechSynthesis.pending) greet(); } catch (e) { }
+    if (!T.talking()) greet();
   }
   addEventListener('pointermove', regreet, { passive: true });
   addEventListener('keydown', regreet);

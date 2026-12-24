@@ -1,6 +1,7 @@
 // The photos of the places (assets/places/): <id>-s.jpg for the map tile, <id>.jpg (1920) when it is opened,
 // <id>-4k.jpg (3840) only on a screen that really has more than 1080p. Credits: CREDITS.md.
 import { ctx } from './core.js';
+import '../../shared/voice.js';   // recorded Portuguese voice: T.speak, T.hush, T.talking
 
 const T = ctx.T, DIR = 'assets/places/';
 const CREDIT = {   // author, licence
@@ -76,10 +77,9 @@ export const credit = id => { const c = CREDIT[id], s = `${c[0]} · Wikimedia Co
 
 // recorded pt-PT voice; English is read by the device's own voice
 let player = null;
-export function hush() { if (player) { player.pause(); player = null; } }
+export function hush() { T.hush(); if (player) { player.pause(); player = null; } }
 export function say(key, text) {
   hush();
   if (T.lang !== 'pt') return T.speak(text);
-  const p = player = new Audio(`audio/places/${key}.mp3`);
-  p.play().catch(() => { if (player === p) T.speak(text); });
+  player = new Audio(`audio/places/${key}.mp3?v=2`); player.play().catch(() => {});
 }

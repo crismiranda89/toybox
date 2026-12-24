@@ -88,14 +88,16 @@ export function where(h) {
 const lonLat = v => [Math.atan2(v.z, -v.x) * 180 / Math.PI - 180, Math.asin(Math.max(-1, Math.min(1, v.y))) * 180 / Math.PI];
 
 // ---------- voice: recorded pt-PT clips, the device's voice for English ----------
+const VOICE = 5;   // one up whenever clips or lines change, or browsers mix old clips with new words for ten minutes
 let lines = null, player = null, laughEnd = 0;
-const linesReady = fetch('santa-lines.json').then(r => r.json()).then(j => { lines = j; }).catch(() => {});
+const linesReady = fetch('santa-lines.json?v=' + VOICE).then(r => r.json()).then(j => { lines = j; }).catch(() => {});
 function hush() { hushPlace(); if (player) { player.pause(); player = null; } }
 async function say(key) {
   await linesReady; hush();
   const l = lines?.[key]; if (!l || ctx.name !== 'santa') return;
   if (T.lang !== 'pt') return T.speak(l[1]);
-  player = new Audio(`audio/santa/${key}.mp3`); player.play().catch(() => T.speak(l[0]));
+  // recorded voice only: if a clip cannot play, silence is better than the device reading it in another accent
+  player = new Audio(`audio/santa/${key}.mp3?v=${VOICE}`); player.play().catch(() => {});
 }
 // a real laugh (audio/santa/laugh1..5.mp3, see CREDITS.md), another one each time, then a few words
 const LAUGHS = [4, 1, 5, 2, 3]; let laughed = 0;

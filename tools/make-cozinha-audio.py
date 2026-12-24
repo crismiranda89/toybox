@@ -2,19 +2,18 @@
 """Make the pt-PT voice clips for games/cozinha (Pequeno Chef) from games/cozinha/lines.json.
 Voice: Jarvis's /api/say (pt-PT neural voice), trimmed with ffmpeg. English is read by the TV's own voice.
 Existing clips are kept; delete one to remake it. Usage: python3 tools/make-cozinha-audio.py"""
-import json, os, ssl, subprocess, tempfile, urllib.parse, urllib.request
+import json, os, subprocess, tempfile
+from duarte import say
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "games", "cozinha")
 OUT = os.path.join(ROOT, "audio")
-SAY = "https://localhost:8444/api/say?text="
-CTX = ssl._create_unverified_context()          # Jarvis's local self-signed certificate
 
 
 def make(name, text, tempo=0.95):
     dst = os.path.join(OUT, name + ".mp3")
     if os.path.exists(dst):
         return False
-    raw = urllib.request.urlopen(SAY + urllib.parse.quote(text), context=CTX, timeout=60).read()
+    raw = say(text)
     with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
         f.write(raw); f.flush()
         trim = "silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.06"

@@ -13,7 +13,7 @@
   const load = n => bufs[n] = bufs[n] || fetch('audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
     .then(a => a && ctx() ? new Promise(ok => ac.decodeAudioData(a, ok, () => ok(null))) : null).catch(() => null);
   const line = k => LINES[k] ? LINES[k][T.lang === 'en' ? 1 : 0] : '';
-  function hush() { token++; if (cur) try { cur.stop(); } catch (e) { } cur = null; talking = false; try { speechSynthesis.cancel(); } catch (e) { } }
+  function hush() { token++; if (cur) try { cur.stop(); } catch (e) { } cur = null; talking = false; T.hush(); }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   async function say(...keys) {                               // clips in order; a new say() cuts the old one
     hush(); const my = token; await ready;
