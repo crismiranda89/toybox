@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Turma do Trilho</title>
+<meta name="tb-title" data-pt="Turma do Trilho" data-en="Trail Pals">
+<meta name="viewport" content="width=1920, height=1080">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../shared/toybox.css">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; touch-action: none; }
+  body { background: #8fd3ff; font-family: "Toybox Round", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: #24405e; user-select: none; }
+  .hidden { display: none !important; }
+  #cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  #veil { position: absolute; inset: 0; background: rgba(28, 60, 110, .42); }
+  body.play #veil, body.play .tb-home, body.play .tb-lang, body.play #music { display: none; }
+  body.play { cursor: none; }
+  .back { position: absolute; left: 248px; top: 24px; width: 150px; height: 104px; border-radius: 30px; background: #ff9f1c; box-shadow: 0 8px 0 #c46f00; display: flex; align-items: center; justify-content: center; z-index: 20; }
+  body.play .back { left: 32px; }
+  .back svg { width: 70px; height: 70px; }
+  .tb-home { position: absolute; left: 32px; top: 24px; z-index: 20; } .tb-lang { position: absolute; right: 32px; top: 24px; z-index: 20; }
+  #music { position: absolute; right: 40px; bottom: 36px; width: 120px; height: 120px; border-radius: 60px; background: #fffaf0; box-shadow: 0 8px 0 #7c9cc4; display: flex; align-items: center; justify-content: center; }
+  #music svg { width: 66px; } #music.off path { opacity: .3; } #music:not(.off) line { display: none; }
+  h1 { position: absolute; left: 0; right: 0; top: 150px; margin: 0; text-align: center; font-size: 96px; line-height: 1.05; color: #fff; text-shadow: 0 8px 0 #234a86; }
+  #title h1 { top: 190px; font-size: 170px; }
+  .row { position: absolute; left: 60px; right: 60px; display: flex; gap: 40px; justify-content: center; }
+  .card { box-sizing: border-box; border-radius: 46px; background: #fffaf0; box-shadow: 0 14px 0 #7c9cc4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; overflow: hidden; }
+  .card b { font-size: 52px; line-height: 1.05; text-align: center; padding: 14px 10px 24px; }
+  .card canvas { display: block; }
+  .card.locked { filter: grayscale(.9) brightness(.86); } .card.taken { opacity: .35; }
+  .num { font-size: 40px; font-weight: 900; color: #b86a00; padding-bottom: 20px; }
+  #title .row { top: 560px; } #title .card { width: 470px; height: 380px; }
+  #heroes .row { top: 330px; } #heroes .card { width: 410px; height: 560px; }
+  #hint { position: absolute; left: 0; right: 0; top: 960px; text-align: center; font-size: 40px; font-weight: 800; color: #fff; }
+  #worlds .row { top: 330px; gap: 28px; } #worlds .card { width: 336px; height: 560px; } #worlds .card b { font-size: 42px; min-height: 92px; display: flex; align-items: center; }
+  #levels .row { top: 350px; } #levels .card { width: 400px; height: 520px; }
+  .stars { height: 92px; display: flex; gap: 6px; } .stars svg { width: 82px; height: 82px; } .stars .no { opacity: .22; filter: grayscale(1); }
+  #result .panel { position: absolute; left: 410px; top: 170px; width: 1100px; height: 760px; border-radius: 70px; background: #fffaf0; box-shadow: 0 18px 0 #7c9cc4; }
+  #result h2 { margin: 50px 30px 0; text-align: center; font-size: 72px; white-space: nowrap; }
+  #result .stars { justify-content: center; height: 200px; margin-top: 34px; } #result .stars svg { width: 200px; height: 200px; }
+  #result .stars svg.yes { animation: pop .5s backwards cubic-bezier(.3, 1.8, .5, 1); }
+  @keyframes pop { from { transform: scale(0) rotate(-90deg); } }
+  #result .row { top: 460px; left: 40px; right: 40px; }
+  #again { order: -1; }
+  .btn { width: 270px; height: 230px; border-radius: 50px; display: flex; align-items: center; justify-content: center; background: #5fc8ff; box-shadow: 0 12px 0 #2d8fc4; }
+  .btn svg { width: 130px; height: 130px; } #next { width: 360px; background: #5fd36a; box-shadow: 0 12px 0 #2f9a3c; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div id="veil"></div>
+<section id="title" class="scr hidden"><h1 data-l="Turma do Trilho|Trail Pals"></h1><div class="row"></div></section>
+<section id="heroes" class="scr hidden"><h1 id="who"></h1><div class="row"></div><div id="hint"></div></section>
+<section id="worlds" class="scr hidden"><h1 data-l="Para onde vamos?|Where shall we go?"></h1><div class="row"></div></section>
+<section id="levels" class="scr hidden"><h1 id="wname"></h1><div class="row"></div></section>
+<section id="result" class="scr hidden"><div class="panel"><h2 id="rtext"></h2><div class="stars" id="rstars"></div><div class="row">
+  <div class="btn" id="next" data-dwell="1200" aria-label="Seguinte"><svg viewBox="0 0 100 100"><path d="M10 50 H76 M50 20 L82 50 L50 80" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="btn" id="again" data-dwell="1200" aria-label="Outra vez"><svg viewBox="0 0 100 100"><path d="M78 34 A34 34 0 1 0 84 56" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M88 14 V42 H60 Z" fill="#fff"/></svg></div>
+  <div class="btn" id="map" data-dwell="1200" aria-label="Mapa"><svg viewBox="0 0 100 100"><path d="M10 24 L36 12 L64 24 L90 12 V76 L64 88 L36 76 L10 88 Z" fill="#fff"/><path d="M36 14 V74 M64 26 V86" stroke="#5fc8ff" stroke-width="5"/></svg></div>
+</div></div></section>
+<header>
+  <div class="tb-home" id="home" data-dwell="1200" aria-label="Home">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><path d="M20 38 V72 H64 V38" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M10 42 L42 14 L74 42" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="50" width="13" height="22" rx="3" fill="#ff7a59"/></svg>
+    <span class="tb-label" data-tb-pt="Início" data-tb-en="Home"></span>
+  </div>
+  <div class="tb-lang" role="group" aria-label="Língua / Language">
+    <div class="tb-seg" data-dwell="1200" data-lang="pt" aria-label="Português"><svg viewBox="0 0 30 20" aria-hidden="true"><rect width="12" height="20" fill="#046a38"/><rect x="12" width="18" height="20" fill="#da291c"/><circle cx="12" cy="10" r="4.2" fill="#ffe14d" stroke="#046a38" stroke-width=".6"/></svg><b>PT</b></div>
+    <div class="tb-seg" data-dwell="1200" data-lang="en" aria-label="English"><svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg><b>EN</b></div>
+  </div>
+</header>
+<div class="back hidden" id="back" data-dwell="1200" aria-label="Voltar"><svg viewBox="0 0 70 70"><path d="M44 14 L22 35 L44 56" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="music" data-dwell="1200" aria-label="Música"><svg viewBox="0 0 66 66"><path d="M22 50 V14 L54 8 V44" fill="none" stroke="#24405e" stroke-width="7"/><path d="M4 51 a10 8 0 1 0 20 0 a10 8 0 1 0 -20 0 M36 45 a10 8 0 1 0 20 0 a10 8 0 1 0 -20 0" fill="#24405e"/><line x1="8" y1="8" x2="58" y2="60" stroke="#ff4f5e" stroke-width="8" stroke-linecap="round"/></svg></div>
+<script src="../../shared/remote.js"></script>
+<script src="levels.js"></script>
+<script src="physics.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>
