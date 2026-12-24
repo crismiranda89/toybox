@@ -31,7 +31,7 @@ export function register(name, factory) { LEVELS[name] = factory; }
 const loader = new THREE.TextureLoader();
 export function tex(file, srgb = true) {
   const t = loader.load('assets/' + file);
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 2;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = localStorage.getItem(QKEY) === '0.75' ? 2 : 8;
   return t;
 }
 export function glowTex(inner, outer, size = 128) {
@@ -159,7 +159,7 @@ function makeRenderer() {
   try {
     const t = document.createElement('canvas');
     if (!t.getContext('webgl2')) return null;   // three r187 needs WebGL 2 (A0)
-    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    return new THREE.WebGLRenderer({ canvas, antialias: localStorage.getItem(QKEY) !== '0.75', powerPreference: 'high-performance' });
   } catch (e) { return null; }
 }
 ctx.renderer = makeRenderer();

@@ -34,18 +34,22 @@ function maskTexture() {   // R = Portugal, inside the BOX (1024x512 canvas, fil
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
 
-const EARTH_VS = `varying vec2 vUv; varying vec3 vN;
-  void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+const EARTH_VS = `varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+  void main(){ vUv=uv; vP=(modelMatrix*vec4(position,1.)).xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const EARTH_FS = `uniform sampler2D day, night, mask, detail; uniform vec3 sunDir; uniform vec4 box; uniform vec2 glow, keep; uniform float dim, pulse;
-  varying vec2 vUv; varying vec3 vN;
+  varying vec2 vUv; varying vec3 vN; varying vec3 vP;
   void main(){
-    float l=dot(normalize(vN),sunDir); float k=smoothstep(-0.12,0.28,l);
+    vec3 N=normalize(vN), V=normalize(cameraPosition-vP); float l=dot(N,sunDir); float k=smoothstep(-0.12,0.28,l);
     vec3 d=texture2D(day,vUv).rgb, nt=texture2D(night,vUv).rgb;
     vec2 mu=(vUv-box.xy)/(box.zw-box.xy); vec2 m=vec2(0.0);
     // sampled outside any branch (no derivative seams); faded in at the box edge
     vec2 mc=clamp(mu,0.0,1.0); float ib=smoothstep(0.0,0.02,mu.x)*smoothstep(1.0,0.98,mu.x)*smoothstep(0.0,0.03,mu.y)*smoothstep(1.0,0.97,mu.y);
     m=texture2D(mask,mc).rg*step(0.001,ib); d=mix(d,texture2D(detail,mc).rgb,ib);   // sharper Iberia crop
     vec3 c=mix(nt*vec3(1.25,1.1,0.9), d*(0.3+1.0*max(l,0.0)), k);
+    float sea=smoothstep(0.02,0.12,d.b-d.r)*(1.0-smoothstep(0.35,0.6,d.r));   // the sun glints on the sea, dusk is warm, the edge is hazy
+    c+=vec3(0.45,0.72,1.0)*(pow(max(dot(N,normalize(sunDir+V)),0.0),40.0)*0.26*sea*k);
+    c+=d*vec3(1.0,0.38,0.1)*(smoothstep(-0.12,0.04,l)*(1.0-smoothstep(0.04,0.26,l))*0.55);
+    c=mix(c,vec3(0.36,0.62,1.0)*(0.10+0.90*k),pow(1.0-max(dot(N,V),0.0),3.0)*0.62);
     float inside=max(m.r*keep.x,m.g*keep.y), hl=dot(m,glow);
     c*=mix(dim,1.0,inside);
     c+=vec3(1.0,0.74,0.2)*hl*(0.20+0.10*pulse)*(0.4+0.6*k);
@@ -53,8 +57,10 @@ const EARTH_FS = `uniform sampler2D day, night, mask, detail; uniform vec3 sunDi
 const CLOUD_FS = `uniform sampler2D clouds; uniform vec3 sunDir; uniform float dim; varying vec2 vUv; varying vec3 vN;
   void main(){ float l=dot(normalize(vN),sunDir); float a=texture2D(clouds,vUv).r; a=smoothstep(0.15,0.9,a)*0.85;
     float k=smoothstep(-0.1,0.3,l); gl_FragColor=vec4(vec3(1.0)*(0.25+0.85*max(l,0.0))*dim, a*(0.06+0.94*k)); }`;
-const ATMO_VS = `varying vec3 vN; varying vec3 vV; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`;
-const ATMO_FS = `varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-abs(dot(vN,vV)),3.2); gl_FragColor=vec4(0.28,0.58,1.0,1.0)*f*1.15; }`;
+const ATMO_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vW=normalize(mat3(modelMatrix)*normal); vec4 p=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`;
+// brightest at the planet's edge, fading to nothing outside; stronger on the day side
+const ATMO_FS = `uniform vec3 sunDir; varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ float f=clamp(abs(dot(normalize(vN),normalize(vV)))/0.45,0.0,1.0); f=f*f*f;
+  gl_FragColor=vec4(0.28,0.58,1.0,1.0)*f*(0.30+0.75*smoothstep(-0.35,0.45,dot(normalize(vW),sunDir))); }`;
 
 function makeEarth(ctx, opts) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 200);
@@ -77,8 +83,8 @@ function makeEarth(ctx, opts) {
   const cloudMat = new THREE.ShaderMaterial({ uniforms: { clouds: { value: tex('earth_clouds.jpg', false) }, sunDir: { value: SUN }, dim: { value: 1 } },
     vertexShader: EARTH_VS, fragmentShader: CLOUD_FS, transparent: true, depthWrite: false });
   const cloud = new THREE.Mesh(new THREE.SphereGeometry(1.008, 96, 64), cloudMat); globe.add(cloud);
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.055, 64, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true,
-    blending: THREE.AdditiveBlending, depthWrite: false, vertexShader: ATMO_VS, fragmentShader: ATMO_FS }));
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.12, 64, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { sunDir: { value: SUN } }, vertexShader: ATMO_VS, fragmentShader: ATMO_FS }));
   scene.add(atmo, stars(1400, 80));
 
   // Portugal / Mexico / Japan: outline lines (one draw call each) + hit boxes with a flag tag
