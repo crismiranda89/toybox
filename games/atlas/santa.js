@@ -192,7 +192,7 @@ function makeSanta(ctx) {
   const keyOf = w => w.at ? 'at_' + w.at.id : w.to ? 'to_' + w.to.id : w.toPole ? 'home' : w.pole === 'after' ? 'after' : sleeps() >= 1 && sleeps() <= 24 ? 'sleeps_' + sleeps() : 'before';
   function tell() { say(keyOf(w)); }
 
-  const base = level.update; let east = false;
+  const base = level.update; let east = false, px = -1, py = -1, movedAt = 0;
   level.update = (dt, now) => {
     const h = trip0 ? tripHour() : hoursNow(); w = where(h);
     const v = w.v.clone(), [lon, lat] = lonLat(v);
@@ -201,7 +201,9 @@ function makeSanta(ctx) {
       const e = 1 - Math.exp(-dt * 2.6); let dy = (yawFor(lon) - S.yaw) % (2 * Math.PI); if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
       S.yaw += dy * e; S.pitch += (Math.max(-1, Math.min(1, lat * Math.PI / 180 - 0.06)) - S.pitch) * e; S.vYaw *= 1 - e; S.vPitch *= 1 - e;
     }
-    base(dt, now);
+    // the pointer steers the globe only while it moves: a remote lying still must not push Santa out of view
+    const P = ctx.pointer; if (Math.hypot(P.x - px, P.y - py) > 6) { px = P.x; py = P.y; movedAt = now; }
+    const x = P.x; if (now - movedAt > 1200) P.x = -1; base(dt, now); P.x = x;
     mat.uniforms.dim.value = 1; mat.uniforms.keep.value.set(0, 0); mat.uniforms.glow.value.set(0, 0);
     globe.children.forEach(o => { if (!keep.has(o) && !o.material?.isShaderMaterial) o.visible = false; });
     // the real Sun for this hour (late December: 23.4 S), so night falls where it really falls
