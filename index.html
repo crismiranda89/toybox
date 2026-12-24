@@ -49,6 +49,12 @@
   @keyframes bounce { 0%, 100% { transform: none; } 30% { transform: translateY(-50px); } 55% { transform: none; } 75% { transform: translateY(-16px); } }
   .toys .toy.boop { animation: toywig .7s ease-out; }
   .toys .ball.boop { animation: bounce .8s ease-out; }
+  /* bottom-right: the gamepad opens the multiplayer games site (karts, tanks, bombs...) */
+  .pad { position: absolute; right: 36px; bottom: 14px; width: 250px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border-radius: 34px; border: 6px solid #fff; background: linear-gradient(180deg, #ff6f91, #c4314b); color: #fff; box-shadow: 0 8px 0 #0002; }
+  .pad svg { width: 118px; height: 80px; }
+  .pad .label { font-size: 30px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+  .phone .pad { position: static; order: 99; margin: 24px auto; }
 </style>
 </head>
 <body>
@@ -254,6 +260,12 @@
   <path d="M300 300 q60 -40 120 0 M360 240 q-30 60 0 120" stroke="#ff7a1f" stroke-width="10" fill="none"/></g>
   </g>
 </svg>
+
+<div class="pad" data-dwell="1200" data-edge data-bg="#c4314b" data-href="https://games.m2g-labs.workers.dev/" data-say-pt="Mais jogos" data-say-en="More games">
+  <svg viewBox="0 0 118 80" aria-hidden="true"><path d="M34 12h50c18 0 28 20 30 42 1 16-14 22-24 10l-8-10H36l-8 10C18 76 3 70 4 54 6 32 16 12 34 12z" fill="#fff"/>
+    <path d="M36 24v20M26 34h20" stroke="#c4314b" stroke-width="7" stroke-linecap="round"/><circle cx="78" cy="40" r="5.5" fill="#1fa4ff"/><circle cx="90" cy="28" r="5.5" fill="#29c46b"/></svg>
+  <div class="label" data-pt="Mais jogos" data-en="More games"></div>
+</div>
 
 <script src="shared/remote.js"></script>
 <script src="assets/hub.js"></script>
