@@ -186,7 +186,7 @@ function makeEarth(ctx, opts) {
       for (const k in pa) { const h = Math.max(220, pa[k].w * 0.7); place(boxes[k], pa[k].a.x, pa[k].a.y + h * 0.2, pa[k].w, h, pa[k].show); }
       mat.uniforms.glow.value.set(S.glow.pt, 0);
       if (inCountry) mat.uniforms.keep.value.set(1, 0); else mat.uniforms.keep.value.set(1, 1);
-      level.afterUpdate?.(dt, now);
+      level.afterUpdate?.(dt, now, pa);
       return !!(S.drag || S.fly || Math.abs(S.vYaw) + Math.abs(S.vPitch) > 0.003 || (S.mode === 'globe' && Math.abs(S.dist - (S.rest ?? DIST[S.zi])) > 0.003));
     },
     leave(dir) {   // glide out (dir -1: away to the solar system) or in
@@ -196,7 +196,7 @@ function makeEarth(ctx, opts) {
     dispose() { document.removeEventListener('langchange', tagNames); level.disposeCountry?.(); },
   };
   // arrive: glide from far (or near) to the rest distance
-  attachCountry({ level, S, camera, globe, ll, yawFor, DIST });
+  attachCountry({ level, S, camera, globe, cloud, ll, yawFor, DIST });
   if (opts.country && ctx.gl) { S.mode = 'country'; level.enterCountry(opts.country, 1400); }
   else if (opts.photos && ctx.gl) {
     // #1215 end of the dino story: fly to the family photos, in the chosen version (Raptors) where a place has it
@@ -241,5 +241,5 @@ function fallback(level) {
 }
 
 register('earth', makeEarth);
-register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: COUNTRIES[opts.c] ? opts.c : 'pt' }));
+register('country', (ctx, opts) => makeEarth(ctx, { ...opts, country: COUNTRIES[opts.c] || opts.c === 'eu' ? opts.c : 'pt' }));
 export { makeEarth, BOX };

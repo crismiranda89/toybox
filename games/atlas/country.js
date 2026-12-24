@@ -7,6 +7,7 @@ import { COUNTRIES } from './content.js';
 import { FLAGS } from './flags.js';
 import { ICONS } from './landmarks.js';
 import { thumb, photo, credit, say, hush } from './places.js';
+import { attachEurope } from './europe.js';
 
 const T = ctx.T;
 const VIEW = { pt: { lon: -8.0, lat: 39.7, dist: 1.33 }, mx: { lon: -95.0, lat: 20.5, dist: 1.55 }, jp: { lon: 137.2, lat: 35.6, dist: 1.4 } };
@@ -48,10 +49,11 @@ export function attachCountry(k) {
       S.offX = o0 + (offX - o0) * e;
     }, () => { S.fly = null; cancel = null; done?.(); });
   }
+  const europe = attachEurope(k, flyTo);
   const view = c => [yawFor(VIEW[c].lon), VIEW[c].lat * Math.PI / 180, VIEW[c].dist, OFF_X];
 
   function makeTiles(c) {
-    clearTiles();
+    clearTiles(); if (!COUNTRIES[c]) return;   // Europe has no tiles
     leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     leaders.id = 'leaders'; leaders.setAttribute('viewBox', '0 0 1920 1080');
     document.getElementById('hits').appendChild(leaders);
@@ -146,11 +148,14 @@ export function attachCountry(k) {
   };
 
   function enter(c, ms, done) {
+    if (c === 'eu') { clearTiles(); return europe.enter(ms, done); }
+    europe.leave();
     S.mode = 'country'; S.country = c; for (const n in S.lit) S.lit[n] = c === n ? 1 : 0; S.vYaw = S.vPitch = 0;
     Card.hide(); clearTiles();
     flyTo(...view(c), ms, () => { makeTiles(c); Card.show(countryCard(c)); done?.(); });
   }
   function exit(done) {
+    europe.leave();
     S.mode = 'globe'; S.country = null; for (const n in S.lit) S.lit[n] = 0; focusIdx = -1;
     Card.hide(); clearTiles();
     flyTo(S.yaw, Math.max(-1.1, Math.min(1.1, S.pitch)), DIST[S.zi], 0, 1100, done);
@@ -159,6 +164,7 @@ export function attachCountry(k) {
   // Scroll forward in Country view zooms smoothly into the pictures (or landmarks); scroll back steps out!
   level.countryWheel = dir => {
     const c = S.country;
+    if (c === 'eu') return europe.wheel(dir);
     if (!c) return dir < 0 ? 'out' : null;
     if (dir > 0) {
       if (!tiles.length) return null;
@@ -172,14 +178,15 @@ export function attachCountry(k) {
   };
 
   level.switchTo = (name, opts, done) => {
-    if (name === 'country' && opts.c && S.mode === 'globe') { enter(opts.c, 1200, done); return true; }
+    if (name === 'country' && opts.c && (S.mode === 'globe' || S.country === 'eu')) { enter(opts.c, 1200, done); return true; }
     if (name === 'earth' && S.mode === 'country') { exit(done); return true; }
     return false;
   };
   level.enterCountry = enter;
   level.openPlace = p => { const i = tiles.findIndex(t => t.kind === 'family' && t.p === p); if (i >= 0 && S.country) openTile(S.country, i); return i >= 0; };
-  level.afterUpdate = () => {
+  level.afterUpdate = (dt, now, pa) => {
     if (S.offX) camera.setViewOffset(1920, 1080, S.offX, 0, 1920, 1080); else camera.clearViewOffset();
+    europe.update(dt, pa.pt);
     if (!tiles.length) return;
     const show = !S.fly || focusIdx >= 0;
     for (const t of tiles) {
@@ -192,7 +199,7 @@ export function attachCountry(k) {
     leaders.style.opacity = S.fly ? '0' : '1';
   };
   level.disposeCountry = () => {
-    cancel?.(); clearTiles();
+    cancel?.(); clearTiles(); europe.dispose();
     document.removeEventListener('langchange', names);
     family.onLoaded = null; family.onMode = null;
     camera.clearViewOffset();
