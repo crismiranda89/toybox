@@ -1,6 +1,6 @@
 // The landing in Santa mode: the globe zooms in on Guimarães, clouds part, and Santa lands on the roof of a snowy toy house
 // and drops presents down the chimney.
-// Everything Santa does here is worked out from the time alone, so the review page (santa-review.js) can run it backwards.
+// Everything Santa does here is worked out from the time alone, so any moment can be shown.
 import { makeHit, place } from './core.js';
 
 const T = window.Toybox;

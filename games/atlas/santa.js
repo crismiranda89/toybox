@@ -61,7 +61,16 @@ const cardOf = id => id.startsWith('eu-') ? EUROPE[id.slice(3)] : Object.values(
 const START = 8.3, END = 34.2, HOME = STOPS.find(s => s.id === 'guimaraes'), poleV = ll(...POLE);
 
 const skew = ctx.Q.get('now') ? Date.parse(ctx.Q.get('now')) - Date.now() : 0;
-const clock = () => Date.now() + (skew || 0);
+// "Review from Spain", only until 18:00 on 24 December 2026 (Lisbon = UTC): Santa's own clock goes to 22:34 that night and runs
+// ahead, so what plays is what plays at 23:00. [seconds after midnight, how fast], normal speed for the landing and the take-off.
+const REVIEW_END = Date.UTC(2026, 11, 24, 18), RUN = [[81253, 60], [82790, 1], [82830, 240], [83875, 1], [83892, 0]];
+let run0 = 0;
+function runClock() {
+  let t = (performance.now() - run0) / 1000;
+  for (let i = 0; i < RUN.length - 1; i++) { const [a, v] = RUN[i], d = (RUN[i + 1][0] - a) / v; if (t < d) return Date.UTC(2026, 11, 24) + (a + t * v) * 1000; t -= d; }
+  run0 = 0; return 0;
+}
+const clock = () => run0 && runClock() || Date.now() + (skew || 0);
 const seasonYear = () => { const d = new Date(clock()); return d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 const eve = () => Date.UTC(seasonYear(), 11, 24);
 const hoursNow = () => (clock() - eve()) / 3.6e6;
@@ -234,12 +243,11 @@ function makeSanta(ctx) {
     pen.clearRect(0, 0, A.w, A.h); pen.drawImage(im, i % A.cols * A.w, Math.floor(i / A.cols) * A.h, A.w, A.h, 0, 0, A.w, A.h);
   };
   // the landing in Guimarães: when it began, when he left (ms; 0 = not now)
-  const home = makeHouse(ui.parentNode, GIFT, chime); let landT = 0, leaveT = 0, review = null, rv = null, rt = null;
-  if (ctx.Q.get('review')) import('./santa-review.js').then(m => { review = m.makeReview(ui.parentNode); });   // a clock to look at any hour of the night
-  const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; zoomed = false; jingle(); } });
-  // "Review from Spain" opens that clock without typing an address; only until 18:00 on 24 December 2026 (Lisbon = UTC)
-  const REVIEW_END = Date.UTC(2026, 11, 24, 18), rev = makeHit({ cls: 'trip rev', dwell: 1200, onChoose: () => { const q = new URLSearchParams(location.search); q.set('level', 'santa'); q.set('review', '1'); q.delete('trip'); location.search = q; } }); let revLabel = '';
-  let trip0 = ctx.Q.get('trip') && !ctx.Q.get('review') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
+  const home = makeHouse(ui.parentNode, GIFT, chime); let landT = 0, leaveT = 0;
+  const trip = makeHit({ cls: 'trip', dwell: 1200, onChoose: () => { run0 = 0; trip0 = trip0 ? 0 : performance.now(); lastKey = ''; free = 0; zoomed = false; jingle(); } });
+  const review = () => { trip0 = 0; free = 0; zoomed = false; lastKey = ''; run0 = performance.now(); };
+  const rev = makeHit({ cls: 'trip rev', dwell: 1200, onChoose: review }); let revLabel = '';
+  let trip0 = ctx.Q.get('trip') ? performance.now() : 0, tripLabel = '', free = 0, lastKey = '', w = where(hoursNow());
   setTimeout(() => ctx.name === 'santa' && jingle(), 900);
 
   // until 18:00 on 24 December 2026: one small line with the numbers of this screen, for a photo of the TV
@@ -293,15 +301,13 @@ function makeSanta(ctx) {
   level.update = (dt, now) => {
     if (trip0 && (Card.open || busy || sel)) trip0 += now - last;   // the trip waits while a stop is chosen
     last = now;
-    rv = review && ctx.name === 'santa' ? review.tick(dt) : null; rt = rv && rv.land;
-    const h = rv ? rv.h : trip0 ? tripHour() : hoursNow(); w = where(h);
-    if (rv || HOME.a - h < .4 && h < HOME.b) { home.load(); if (!still.src) still.src = IDLE.src; }
-    const atHome = w.at === HOME; if (rt) { landT = now - rt[0] * 1000 - 1; leaveT = 0; if (rt[0] < 1.5) { home.hide(santa); globe.visible = snow.visible = true; } }
-    else if (rv && landT) { landT = leaveT = 0; home.hide(santa); S.rest = null; inEU = null; globe.visible = snow.visible = true; }
+    const h = trip0 ? tripHour() : hoursNow(); w = where(h);
+    if (HOME.a - h < .4 && h < HOME.b) { home.load(); if (!still.src) still.src = IDLE.src; }
+    const atHome = w.at === HOME;
     if (atHome && !landT && !Card.open && !ctx.gliding) { landT = now; select(null); keys = false; free = 0; }
-    if (landT && !leaveT && !atHome && !rt) leaveT = now;
+    if (landT && !leaveT && !atHome) leaveT = now;
     if (landT && leaveT && (now - leaveT > 3400 || leaveT - landT < 2500)) { landT = leaveT = 0; home.hide(santa); S.rest = null; inEU = null; globe.visible = snow.visible = true; }
-    ui.classList.toggle('home', !!landT && now - landT > 1500); ui.classList.toggle('away', !!leaveT || !!rt && rt[1] >= 0);
+    ui.classList.toggle('home', !!landT && now - landT > 1500); ui.classList.toggle('away', !!leaveT);
     const v = landT ? HOME.v.clone() : w.v.clone(), aim = keys && sel ? [sel.lon, sel.lat] : null, [lon, lat] = aim || lonLat(v);
     // closer over Europe, further away over the oceans, until someone zooms
     const next = aim ? sel.i : w.at ? w.at.i : w.to ? w.leg - (w.k < .4 ? 1 : 0) : -1, eu = next >= EU0 && next <= EU1;
@@ -335,8 +341,8 @@ function makeSanta(ctx) {
     const p = project(globe.localToWorld(v.clone().multiplyScalar(1.07)), level.camera), k = Math.max(.8, Math.min(1.12, 3.4 / S.dist));
     if (w.to || w.toPole) { const q = project(globe.localToWorld((w.to ? w.to.v : poleV).clone()), level.camera); if (Math.abs(q.x - p.x) > 12) east = q.x > p.x; }
     santa.classList.toggle('east', east); santa.classList.toggle('drop', !!w.at && !landT);
-    draw(rt ? rt[0] * 1000 : now, santa.classList.contains('landed'));
-    if (landT && now - landT > 1500) { east = false; santa.classList.remove('east'); globe.visible = snow.visible = !home.frame((now - landT) / 1000, rt ? rt[1] : leaveT ? (now - leaveT) / 1000 : -1, santa, () => laugh(() => say('land')), !ctx.gliding && !Card.open); }
+    draw(now, santa.classList.contains('landed'));
+    if (landT && now - landT > 1500) { east = false; santa.classList.remove('east'); globe.visible = snow.visible = !home.frame((now - landT) / 1000, leaveT ? (now - leaveT) / 1000 : -1, santa, () => laugh(() => say('land')), !ctx.gliding && !Card.open); }
     else place(santa, p.x + (east ? 1 : -1) * 130 * k, p.y - (w.pole ? 40 : 110) * k + (w.pole ? 172 : 0), 540 * k, 270 * k, face(v) && !ctx.gliding && !Card.open);
     const hp = project(globe.localToWorld(poleV.clone()), level.camera); place(house, hp.x, hp.y - 60, 240 * k, 186 * k, !landT && !Card.open && face(poleV) && !ctx.gliding && (w.pole || w.toPole || hp.y > 330));
 
@@ -370,14 +376,14 @@ function makeSanta(ctx) {
     place(trip, 176, 400, 250, 240, !ctx.gliding && !Card.open);
     if (T.lang !== revLabel) { revLabel = T.lang; rev.innerHTML = `<svg viewBox="0 0 48 48"><path d="M4 24L24 7l20 17M10 21v20h28V21" fill="none" stroke="#ffd66e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 25l10 6-10 6z" fill="#ffd66e"/></svg>${L('Rever desde Espanha', 'Review from Spain')}`; }
     place(rev, 176, 670, 250, 240, !ctx.gliding && !Card.open && !trip0 && clock() < REVIEW_END);
-    if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd) && !rv?.still) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
+    if (key !== lastKey && !ctx.gliding && !Card.open && !busy && (w.at === HOME || now > laughEnd)) { lastKey = key; if (w.at === HOME) hush(); else if (trip0) { if (w.at) say('n_' + w.at.id); } else tell(); }
     label();
     return true;
   };
   level.scroll = undefined;
   level.wheel = d => { if (Card.open || landT) return null; zoomed = true; if (d > 0) S.zi = Math.min(6, S.zi + 1); else if (S.zi > 1) S.zi--; else return 'out'; S.rest = null; };
   level.switchTo = null; level.pick = () => {};
-  const drop = level.dispose; level.dispose = () => { clearInterval(infoTimer); info.remove(); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
+  const drop = level.dispose; level.dispose = () => { run0 = 0; clearInterval(infoTimer); info.remove(); removeEventListener('keydown', onKey, true); hush(); home.hide(santa); landT = leaveT = 0; ui.classList.remove('home'); globe.visible = snow.visible = true; try { speechSynthesis.cancel(); } catch (e) {} drop?.(); setTimeout(label, 0); };
   return level;
 }
 register('santa', makeSanta);
